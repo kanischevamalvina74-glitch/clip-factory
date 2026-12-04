@@ -15,13 +15,15 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
-from .config import SettingsStore, default_data_dir
+from .config import ProjectAudio, SettingsStore, TTSSettings, default_data_dir
 from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
 from .product import PRODUCT
 from .render import preview_png, render_video
 from .script import TEMPLATES, Script, clean_text, generate_script, revise_script
 from .store import Store
-from .tts import make_tts, voices_info
+from .music import MusicLibrary
+from .tts import PiperTTS, make_tts, voices_info
+from .voices import VoiceManager, clamp_speed, length_scale
 
 log = logging.getLogger("clipfactory")
 
@@ -44,6 +46,42 @@ class ProjectIn(BaseModel):
 class ProjectPatch(BaseModel):
     title: Optional[str] = None
     script: Optional[Script] = None
+    audio: Optional[dict] = None  # частичное обновление ProjectAudio
+
+
+AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4",
+               ".aac": "audio/aac", ".flac": "audio/flac"}
+
+
+def resolve_voice(audio: ProjectAudio, tts: TTSSettings, voices: VoiceManager):
+    """Движок озвучки для проекта или None. Ошибка, если выбран голос из каталога, а он не скачан."""
+    vid = audio.voice_id
+    if vid is None:
+        if tts.engine != "piper":
+            return None
+        vid = tts.default_voice or "custom"
+    if vid == "none":
+        return None
+    speed = clamp_speed(audio.voice_speed if audio.voice_speed is not None else tts.default_speed)
+    if vid == "custom":
+        engine = make_tts(TTSSettings(**{**tts.model_dump(), "engine": "piper"}), length_scale=length_scale(speed))
+        return engine if engine.available() else None
+    model = voices.model_path(vid)
+    if not model:
+        raise RuntimeError("Голос не скачан: откройте «Голоса» и нажмите «Скачать»")
+    engine = make_tts(tts, model=str(model), length_scale=length_scale(speed))
+    if not engine.available():
+        raise RuntimeError("Piper не найден: установите piper или пакет piper-tts")
+    return engine
+
+
+def resolve_music(audio: ProjectAudio, project: dict, library: MusicLibrary) -> Optional[Path]:
+    src = audio.music_source or ("upload" if project.get("music_path") else "none")
+    if src == "library" and audio.music_id:
+        return library.ensure(audio.music_id)
+    if src == "upload" and project.get("music_path"):
+        return Path(project["music_path"])
+    return None
 
 
 class ChatIn(BaseModel):
@@ -51,12 +89,15 @@ class ChatIn(BaseModel):
 
 
 def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[], LLMClient]] = None,
-               start_worker: bool = True, render_scale: float = 1.0) -> FastAPI:
+               start_worker: bool = True, render_scale: float = 1.0, voices: Optional[VoiceManager] = None,
+               music_lib: Optional[MusicLibrary] = None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     (data / "renders").mkdir(parents=True, exist_ok=True)
     (data / "uploads").mkdir(parents=True, exist_ok=True)
     settings = SettingsStore(data)
     store = Store(data / "clipfactory.sqlite3")
+    voices = voices or VoiceManager(data)
+    music_lib = music_lib or MusicLibrary(data)
     gen_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cf-gen")
     wake = threading.Event()
 
@@ -73,6 +114,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     )
     app.state.store = store
     app.state.settings = settings
+    app.state.voices = voices
+    app.state.music = music_lib
 
     # ---------- worker ----------
     def run_job(job: dict) -> None:
@@ -93,12 +136,13 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
         try:
             script = Script.model_validate(p["script"])
-            tts = make_tts(s.tts)
-            if tts.name != "none" and not tts.available():
-                tts = None
-            music = p.get("music_path")
-            render_video(script, s.brand, out, tts=tts, music=Path(music) if music else None,
-                         music_volume=s.tts.music_volume, scale=render_scale, progress=cb)
+            audio = ProjectAudio.model_validate(p.get("audio") or {})
+            tts = resolve_voice(audio, s.tts, voices)
+            music = resolve_music(audio, p, music_lib)
+            vol = audio.music_volume if audio.music_volume is not None else s.tts.music_volume
+            render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
+                         music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
+                         music_start=audio.music_start_s, scale=render_scale, progress=cb)
             store.update_project(pid, video_path=str(out))
             store.set_job(jid, status="done", progress=1.0)
         except Exception as e:  # noqa: BLE001
@@ -189,8 +233,71 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         return [{"id": k, "description": v} for k, v in TEMPLATES.items()]
 
     @app.get("/api/voices")
-    def voices():
-        return voices_info(settings.load().tts)
+    def list_voices():
+        s = settings.load().tts
+        return {**voices_info(s), "default_voice": s.default_voice, "default_speed": s.default_speed,
+                "custom_model": s.piper_model, "catalog": voices.list()}
+
+    def known_voice(vid: str):
+        if not voices.get(vid):
+            raise HTTPException(404, "Нет такого голоса")
+
+    @app.post("/api/voices/{vid}/download")
+    def download_voice(vid: str):
+        known_voice(vid)
+        return voices.start_download(vid)
+
+    @app.delete("/api/voices/{vid}")
+    def delete_voice(vid: str):
+        known_voice(vid)
+        voices.delete(vid)
+        s = settings.load().tts
+        if s.default_voice == vid:
+            settings.update({"tts": {"default_voice": ""}})
+        return {"ok": True}
+
+    @app.get("/api/voices/{vid}/preview.wav")
+    def preview_voice(vid: str, speed: float = 1.0):
+        known_voice(vid)
+        if not voices.installed(vid):
+            raise HTTPException(409, "Голос ещё не скачан")
+        tts_s = settings.load().tts
+        if not PiperTTS(tts_s.piper_path, "")._cmd():
+            raise HTTPException(409, "Piper не найден: установите piper или пакет piper-tts")
+        try:
+            wav = voices.preview(vid, speed, lambda model, ls: PiperTTS(tts_s.piper_path, model, ls))
+        except RuntimeError as e:
+            raise HTTPException(500, str(e)) from None
+        return FileResponse(wav, media_type="audio/wav")
+
+    # ---------- music library ----------
+    @app.get("/api/music")
+    def list_music():
+        return music_lib.list()
+
+    def known_track(tid: str):
+        if not music_lib.get(tid):
+            raise HTTPException(404, "Нет такого трека")
+
+    @app.post("/api/music/{tid}/download")
+    def download_track(tid: str):
+        known_track(tid)
+        return music_lib.start_download(tid)
+
+    @app.delete("/api/music/{tid}")
+    def delete_track(tid: str):
+        known_track(tid)
+        music_lib.delete(tid)
+        return {"ok": True}
+
+    @app.get("/api/music/{tid}/preview")
+    def preview_track(tid: str):
+        known_track(tid)
+        try:
+            path = music_lib.ensure(tid)
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)) from None
+        return FileResponse(path, media_type=AUDIO_TYPES.get(path.suffix.lower(), "application/octet-stream"))
 
     @app.post("/api/brand/logo")
     async def upload_logo(file: UploadFile = File(...)):
@@ -211,10 +318,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.post("/api/series")
     def create_series(body: SeriesIn):
         theme = clean_text(body.theme, 500)
-        sr = store.create_series(theme, body.count, body.length_s, body.voice)
+        voice = None if body.voice in (None, "", "piper", "default") else body.voice
+        if voice and voice not in ("none", "custom"):
+            known_voice(voice)
+        sr = store.create_series(theme, body.count, body.length_s, voice)
+        audio = {"voice_id": voice} if voice else None
         for i in range(body.count):
             p = store.create_project(title=f"{theme[:60]} · {i + 1}", theme=theme, series_id=sr["id"],
-                                     state="generating")
+                                     state="generating", audio=audio)
             gen_pool.submit(generate_into, p["id"], theme, body.length_s, i + 1, body.count, body.auto_render)
         return {**sr, "projects": store.list_projects(sr["id"])}
 
@@ -259,6 +370,19 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if body.script is not None:
             fields["script"] = body.script.model_dump()
             fields["state"] = "draft"
+        if body.audio is not None:
+            merged = {**(store.get_project(pid).get("audio") or {}), **body.audio}
+            try:
+                audio = ProjectAudio.model_validate(merged)
+            except ValidationError as e:
+                raise HTTPException(422, f"Неверные настройки звука: {e.errors()[0].get('msg')}") from None
+            if audio.voice_id and audio.voice_id not in ("none", "custom"):
+                known_voice(audio.voice_id)
+            if audio.music_source == "library":
+                if not audio.music_id:
+                    raise HTTPException(422, "Выберите трек из библиотеки")
+                known_track(audio.music_id)
+            fields["audio"] = audio.model_dump(exclude_none=True)
         return store.update_project(pid, **fields)
 
     @app.delete("/api/projects/{pid}")
@@ -306,13 +430,19 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if ext not in (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"):
             raise HTTPException(400, "Музыка: MP3, WAV, OGG, M4A, AAC или FLAC")
         dst = data / "uploads" / f"music_{pid}{ext}"
+        for old in (data / "uploads").glob(f"music_{pid}.*"):
+            old.unlink(missing_ok=True)
         dst.write_bytes((await file.read())[:60_000_000])
-        return store.update_project(pid, music_path=str(dst))
+        audio = {**(store.get_project(pid).get("audio") or {}), "music_source": "upload",
+                 "music_name": Path(file.filename or dst.name).name[:120]}
+        return store.update_project(pid, music_path=str(dst), audio=audio)
 
     @app.delete("/api/projects/{pid}/music")
     def delete_music(pid: str):
-        must(pid)
-        return store.update_project(pid, music_path=None)
+        p = must(pid)
+        audio = {**(p.get("audio") or {}), "music_source": "none"}
+        audio.pop("music_name", None)
+        return store.update_project(pid, music_path=None, audio=audio)
 
     @app.post("/api/projects/{pid}/render")
     def render(pid: str):

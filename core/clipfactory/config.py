@@ -56,8 +56,23 @@ class BrandSettings(BaseModel):
 class TTSSettings(BaseModel):
     engine: Literal["none", "piper"] = "none"
     piper_path: str = "piper"
-    piper_model: str = ""  # путь к .onnx голосу, напр. ru_RU-irina-medium.onnx
+    piper_model: str = ""  # свой путь к .onnx голосу (голос «custom»)
+    default_voice: str = ""  # id голоса из каталога по умолчанию; "" — свой путь piper_model
+    default_speed: float = Field(1.0, ge=0.8, le=1.3)
     music_volume: float = Field(0.18, ge=0, le=1)
+
+
+class ProjectAudio(BaseModel):
+    """Голос и музыка конкретного ролика (хранится в проекте)."""
+    voice_id: Optional[str] = None      # None — голос по умолчанию; "none" — без голоса; "custom" — свой .onnx
+    voice_speed: Optional[float] = Field(None, ge=0.8, le=1.3)  # None — скорость по умолчанию
+    music_source: Optional[Literal["none", "library", "upload"]] = None  # None — свой файл, если загружен
+    music_id: Optional[str] = None
+    music_name: Optional[str] = None    # имя загруженного файла (для таймлайна)
+    music_volume: Optional[float] = Field(None, ge=0, le=1)     # None — громкость из настроек
+    music_ducking: bool = True
+    music_fade_s: float = Field(1.5, ge=0, le=5)
+    music_start_s: float = Field(0.0, ge=0, le=600)
 
 
 class Settings(BaseModel):
