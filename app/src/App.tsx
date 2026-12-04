@@ -7,11 +7,13 @@ import SettingsPage from "./pages/Settings";
 import TemplatesPage from "./pages/Templates";
 import VoicesPage from "./pages/Voices";
 import BrandPage from "./pages/Brand";
+import MyVoicePage from "./myvoice";
 
 export type Route =
   | { page: "series" }
   | { page: "templates" }
   | { page: "voices" }
+  | { page: "myvoice" }
   | { page: "brand" }
   | { page: "settings" }
   | { page: "editor"; id: string };
@@ -20,6 +22,7 @@ const NAV: { page: Route["page"]; label: string; icon: string }[] = [
   { page: "series", label: "Серии", icon: "▦" },
   { page: "templates", label: "Шаблоны", icon: "◧" },
   { page: "voices", label: "Голоса", icon: "◉" },
+  { page: "myvoice", label: "Мой голос", icon: "◎" },
   { page: "brand", label: "Бренд", icon: "◆" },
   { page: "settings", label: "Настройки", icon: "⚙" },
 ];
@@ -27,7 +30,7 @@ const NAV: { page: Route["page"]; label: string; icon: string }[] = [
 function initialRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   if (h.startsWith("editor/")) return { page: "editor", id: h.slice(7) };
-  if (["templates", "voices", "brand", "settings"].includes(h)) return { page: h as Route["page"] } as Route;
+  if (["templates", "voices", "myvoice", "brand", "settings"].includes(h)) return { page: h as Route["page"] } as Route;
   return { page: "series" };
 }
 
@@ -97,6 +100,7 @@ export default function App() {
         {route.page === "settings" && <SettingsPage settings={settings} onSaved={setSettings} />}
         {route.page === "templates" && <TemplatesPage />}
         {route.page === "voices" && <VoicesPage settings={settings} onSaved={setSettings} />}
+        {route.page === "myvoice" && <MyVoicePage />}
         {route.page === "brand" && <BrandPage settings={settings} onSaved={setSettings} />}
       </main>
     </div>

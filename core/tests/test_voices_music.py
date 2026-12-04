@@ -65,21 +65,22 @@ class FakeTTS:
 # ---------- каталоги ----------
 def test_voice_catalog_listing(tmp_path):
     vm = VoiceManager(tmp_path)
-    items = vm.list()
+    items = [v for v in vm.list() if v["engine"] == "piper"]
     assert [v["id"] for v in items] == ["ru_RU-irina-medium", "ru_RU-denis-medium", "ru_RU-dmitri-medium",
                                         "ru_RU-ruslan-medium"]
     assert {v["name"] for v in items} == {"Ирина", "Денис", "Дмитрий", "Руслан"}
     assert all(60_000_000 < v["size_bytes"] < 66_000_000 and not v["installed"] for v in items)
     (vm.dir / "ru_RU-denis-medium.onnx").write_bytes(b"x")
     (vm.dir / "ru_RU-denis-medium.onnx.json").write_text("{}")
-    assert [v["installed"] for v in vm.list()] == [False, True, False, False]
+    assert [v["installed"] for v in vm.list() if v["engine"] == "piper"] == [False, True, False, False]
 
 
 def test_api_lists_voices_and_music(tmp_path):
     app = create_app(tmp_path, llm_factory=lambda: FakeLLM([GOOD]), start_worker=False)
     c = TestClient(app)
     v = c.get("/api/voices").json()
-    assert len(v["catalog"]) == 4 and v["default_voice"] == ""
+    assert len([x for x in v["catalog"] if x["engine"] == "piper"]) == 4 and v["default_voice"] == ""
+    assert len([x for x in v["catalog"] if x["engine"] == "silero"]) == 34
     assert c.post("/api/voices/нет/download").status_code == 404
     assert c.get("/api/voices/ru_RU-dmitri-medium/preview.wav").status_code == 409  # не скачан
     m = c.get("/api/music").json()

@@ -432,10 +432,34 @@ def _mix_audio(video: Path, out: Path, voice: list[tuple[float, Path]], music: O
         raise RuntimeError("ffmpeg (звук): " + r.stderr.decode("utf-8", "replace")[-400:])
 
 
+def _wav_or_any_duration(path: Path) -> float:
+    try:
+        from .tts import wav_duration
+        return wav_duration(path)
+    except Exception:  # noqa: BLE001 — не WAV: спрашиваем ffmpeg
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", str(path), "-f", "null", "-"], capture_output=True)
+        import re
+        t = re.findall(r"time=(\d+):(\d+):([\d.]+)", r.stderr.decode("utf-8", "replace"))
+        if not t:
+            raise RuntimeError(f"Не удалось прочитать запись {path.name}") from None
+        h, m, sec = t[-1]
+        return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def fit_full_recording(script: Script, durations: list[float], rec_s: float, min_scene: float = 1.2) -> list[float]:
+    """Делит длину записи на весь ролик между сценами пропорционально длине их текста."""
+    texts = [len((s.voiceover or " ".join([s.text] + (s.items or []))).strip()) or 1 for s in script.scenes]
+    total = rec_s + 0.6
+    out = [max(min_scene, total * n / sum(texts)) for n in texts]
+    return out
+
+
 def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, music: Optional[Path] = None,
                  music_volume: float = 0.18, music_ducking: bool = True, music_fade: float = 1.5,
                  music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
-                 progress: Optional[ProgressCb] = None) -> Path:
+                 progress: Optional[ProgressCb] = None, recording: Optional[dict] = None) -> Path:
+    """recording — своя запись голоса вместо TTS: {"full": wav} на весь ролик или
+    {"scenes": {индекс: wav}} по сценам. Сцены растягиваются под запись, как под TTS."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
@@ -443,7 +467,18 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
         tmpd = Path(tmp)
         durations = [s.duration_s for s in script.scenes]
         voice: list[tuple[float, Path]] = []
-        if tts is not None and getattr(tts, "name", "none") != "none":
+        if recording and recording.get("full"):
+            durations = fit_full_recording(script, durations, _wav_or_any_duration(Path(recording["full"])))
+            voice.append((0.15, Path(recording["full"])))
+        elif recording and recording.get("scenes"):
+            st = 0.0
+            for i, s in enumerate(script.scenes):
+                wav = recording["scenes"].get(i)
+                if wav and Path(wav).is_file():
+                    durations[i] = max(durations[i], _wav_or_any_duration(Path(wav)) + 0.4)
+                    voice.append((st + 0.15, Path(wav)))
+                st += durations[i]
+        elif tts is not None and getattr(tts, "name", "none") != "none":
             wavs = []
             for i, s in enumerate(script.scenes):
                 text = s.voiceover or " ".join([s.text] + (s.items or []))

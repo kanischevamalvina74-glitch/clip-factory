@@ -1,4 +1,17 @@
-import type { DownloadState, Job, MusicTrack, Project, ProjectAudio, Script, Series, Settings, VoicesInfo } from "./types";
+import type {
+  DownloadState,
+  Job,
+  MusicTrack,
+  MyVoiceStatus,
+  Project,
+  ProjectAudio,
+  Recordings,
+  Script,
+  Series,
+  Settings,
+  VoiceProfile,
+  VoicesInfo,
+} from "./types";
 
 export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
 
@@ -71,5 +84,32 @@ export const api = {
   removeLogo: () => req<Settings>("/api/brand/logo", { method: "DELETE" }),
   previewUrl: (id: string, idx: number, bust: number) =>
     `${CORE_URL}/api/projects/${id}/scenes/${idx}/preview.png?scale=0.4&v=${bust}`,
+  recordings: (id: string) => req<Recordings>(`/api/projects/${id}/recordings`),
+  uploadRecording: (id: string, key: string, f: Blob, name: string) => {
+    const fd = new FormData();
+    fd.append("file", f, name);
+    return req<{ duration_s: number; recordings: Recordings; project: Project }>(`/api/projects/${id}/recordings/${key}`, {
+      method: "POST",
+      body: fd,
+    });
+  },
+  deleteRecording: (id: string, key: string) => req<Recordings>(`/api/projects/${id}/recordings/${key}`, { method: "DELETE" }),
+  recordingUrl: (id: string, key: string, bust: number) => `${CORE_URL}/api/projects/${id}/recordings/${key}.wav?v=${bust}`,
+  myvoice: () => req<MyVoiceStatus>("/api/myvoice"),
+  myvoiceSettings: (b: { models_dir?: string; use_gpu?: boolean }) =>
+    req<MyVoiceStatus>("/api/myvoice/settings", { method: "PUT", body: json(b) }),
+  myvoiceDownload: () => req<DownloadState>("/api/myvoice/model/download", { method: "POST" }),
+  myvoiceDeleteModel: () => req<MyVoiceStatus>("/api/myvoice/model", { method: "DELETE" }),
+  createProfile: (name: string, consent: boolean, f: Blob, fname: string) => {
+    const fd = new FormData();
+    fd.append("name", name);
+    fd.append("consent", consent ? "true" : "false");
+    fd.append("file", f, fname);
+    return req<VoiceProfile>("/api/myvoice/profiles", { method: "POST", body: fd });
+  },
+  deleteProfile: (id: string) => req<{ ok: boolean }>(`/api/myvoice/profiles/${id}`, { method: "DELETE" }),
+  profileSampleUrl: (id: string) => `${CORE_URL}/api/myvoice/profiles/${id}/sample.wav`,
+  profilePreviewUrl: (id: string, voice: string, speed: number) =>
+    `${CORE_URL}/api/myvoice/profiles/${id}/preview.wav?voice=${encodeURIComponent(voice)}&speed=${speed.toFixed(2)}`,
   videoUrl: (id: string, bust: number) => `${CORE_URL}/api/projects/${id}/video?v=${bust}`,
 };
