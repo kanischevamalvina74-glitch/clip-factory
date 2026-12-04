@@ -40,8 +40,15 @@
    ```
    Qwen 2.5 неплохо пишет по-русски и выдаёт JSON — *это рекомендация, качество на вашей машине не
    проверено*. Подойдёт любая модель; имя задаётся в «Настройках».
-5. **Piper** (необязательно, для озвучки) — https://github.com/rhasspy/piper/releases: скачайте архив для
-   Windows и русский голос (`ru_RU-…​.onnx` + `.onnx.json`). Пути укажите в разделе «Голоса».
+5. **Piper** (необязательно, для озвучки, бесплатно и без интернета). Проще всего поставить его как пакет:
+   ```powershell
+   pip install piper-tts
+   ```
+   Русский голос (оба файла, `.onnx` и `.onnx.json`, в одну папку):
+   https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU — например, `irina/medium`.
+   В разделе «Голоса» выберите Piper и укажите путь к `.onnx`. Если пакет не стоит, можно указать путь к
+   `piper.exe` из https://github.com/rhasspy/piper/releases. Голос `ru_RU-irina-medium` проверен в
+   песочнице на Linux; на Windows не проверено.
 
 ## Запуск
 

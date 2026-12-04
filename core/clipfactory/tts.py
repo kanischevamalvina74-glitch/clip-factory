@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 import subprocess
 import wave
 from pathlib import Path
@@ -46,15 +47,29 @@ class PiperTTS:
             return self.binary
         return shutil.which(self.binary or "piper")
 
+    @staticmethod
+    def _module() -> bool:
+        """Piper, поставленный как Python-пакет (pip install piper-tts)."""
+        import importlib.util
+        return importlib.util.find_spec("piper") is not None
+
+    def _cmd(self) -> Optional[list]:
+        exe = self._bin()
+        if exe:
+            return [exe]
+        if self._module():
+            return [sys.executable, "-m", "piper"]
+        return None
+
     def available(self) -> bool:
-        return bool(self._bin()) and bool(self.model) and Path(self.model).is_file()
+        return bool(self._cmd()) and bool(self.model) and Path(self.model).is_file()
 
     def synthesize(self, text: str, out_wav: Path) -> float:
-        exe = self._bin()
-        if not exe or not self.available():
+        cmd = self._cmd()
+        if not cmd or not self.available():
             raise RuntimeError("Piper не найден: укажите путь к piper и голосу .onnx в настройках")
         out_wav.parent.mkdir(parents=True, exist_ok=True)
-        r = subprocess.run([exe, "--model", self.model, "--output_file", str(out_wav)],
+        r = subprocess.run([*cmd, "--model", self.model, "--output_file", str(out_wav)],
                            input=text.encode("utf-8"), capture_output=True, timeout=300)
         if r.returncode != 0 or not out_wav.exists():
             raise RuntimeError("Piper завершился с ошибкой: " + r.stderr.decode("utf-8", "replace")[-300:])
@@ -74,6 +89,6 @@ def voices_info(s: TTSSettings) -> dict:
         "engines": [
             {"id": "none", "name": "Без озвучки", "available": True},
             {"id": "piper", "name": "Piper (локально)", "available": piper.available(),
-             "binary_found": bool(piper._bin()), "model": s.piper_model},
+             "binary_found": bool(piper._cmd()), "model": s.piper_model},
         ],
     }

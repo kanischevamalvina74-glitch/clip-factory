@@ -45,3 +45,14 @@ def test_preview_png_all_templates():
         png = preview_png(sc.scenes[0], BrandSettings(), scale=0.25)
         im = Image.open(io.BytesIO(png))
         assert im.size == (270, 480)
+
+
+def test_piper_python_module_fallback(monkeypatch, tmp_path):
+    from clipfactory import tts as tts_mod
+    model = tmp_path / "v.onnx"
+    model.write_bytes(b"x")
+    monkeypatch.setattr(tts_mod.shutil, "which", lambda *_: None)
+    monkeypatch.setattr(tts_mod.PiperTTS, "_module", staticmethod(lambda: True))
+    engine = tts_mod.PiperTTS("нет-такого-piper", str(model))
+    assert engine.available()
+    assert engine._cmd()[1:] == ["-m", "piper"]
