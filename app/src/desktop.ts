@@ -54,6 +54,7 @@ export interface ModuleInfo {
   size_hint: string;
   used_by: string[];
   docs_url: string;
+  notes?: string[];
   install?: ModuleInstall;
 }
 

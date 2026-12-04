@@ -87,6 +87,12 @@ def main() -> None:
         print("== модули:", [(m["id"], m["installed"]) for m in mods["modules"]], "frozen:", mods["frozen"])
         assert mods["frozen"] is True, "ядро должно быть собранным exe"
         assert "torch" in {m["id"] for m in mods["modules"]}
+        assert "live" in {m["id"] for m in mods["modules"]}, "модуль «Живые сцены» должен быть в списке"
+        live = req("GET", "/api/live/status")
+        print("== живые сцены:", live["profile"], live["gpu"] or "без NVIDIA", "deps:", live["deps"])
+        assert live["deps"] is False, "PyTorch/diffusers не должны входить в установщик"
+        cloud = req("GET", "/api/cloud")
+        print("== ключи облака хранятся в:", cloud["storage"])
 
         print("== персонаж по фото (OpenCV)")
         photo = (ROOT / "core" / "tests" / "data" / "astronaut.jpg").read_bytes()

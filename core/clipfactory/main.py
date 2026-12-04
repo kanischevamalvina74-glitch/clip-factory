@@ -1,6 +1,7 @@
 """HTTP API ядра Clip Factory (FastAPI, 127.0.0.1:8790)."""
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 import threading
@@ -15,7 +16,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
-from .config import ProjectAudio, SettingsStore, TTSSettings, default_data_dir
+from .config import ProjectAudio, ProjectLive, SettingsStore, TTSSettings, default_data_dir
 from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
 from .product import PRODUCT
 from .render import preview_png, render_video
@@ -31,6 +32,13 @@ from .character.assemble import character_svg
 from .character.model import Arm, Character, Pose, catalog_info
 from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
 from .character.store import CharacterStore
+from .cloud import CloudHTTP
+from .keystore import SecretStore
+from .live.api import make_router as live_router
+from .live.catalog import LiveModels
+from .live.gpu import GpuCache
+from .live.pipeline import LivePipeline
+from .live.vram import Cancelled, LiveUnavailable
 
 log = logging.getLogger("clipfactory")
 
@@ -56,6 +64,7 @@ class ProjectPatch(BaseModel):
     script: Optional[Script] = None
     audio: Optional[dict] = None  # частичное обновление ProjectAudio
     character: Optional[dict] = None  # CharacterUse; {"character_id": null} — без персонажа
+    live: Optional[dict] = None  # частичное обновление ProjectLive («Живые сцены»)
 
 
 class ArmIn(BaseModel):
@@ -126,7 +135,10 @@ class ChatIn(BaseModel):
 
 def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[], LLMClient]] = None,
                start_worker: bool = True, render_scale: float = 1.0, voices: Optional[VoiceManager] = None,
-               music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None) -> FastAPI:
+               music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None,
+               keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
+               live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
+               live_pipeline: Optional[LivePipeline] = None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
@@ -141,11 +153,29 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     recordings = Recordings(data)
     gen_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cf-gen")
     wake = threading.Event()
+    keystore = keystore or SecretStore(data)
+    gpu = gpu or GpuCache()
+    live_models = live_models or LiveModels(data)
+    cloud_http = cloud_http or CloudHTTP()
+    live = live_pipeline or LivePipeline(data, live_models, gpu, keystore.get, lambda: settings.load().cloud, cloud_http)
+    groq_pick: dict = {}
 
     def llm() -> LLMClient:
         if llm_factory:
             return llm_factory()
-        return make_client(settings.load().llm)
+        s_llm = settings.load().llm
+        if s_llm.provider == "groq" and not s_llm.groq_model:
+            # модель не выбрана — берём актуальную из списка Groq (раз за запуск)
+            if "model" not in groq_pick:
+                from .cloud import GROQ_BASE, CloudError, list_chat_models
+                from .llm import GROQ_DEFAULT_MODELS
+                try:
+                    ids = [m["id"] for m in list_chat_models(cloud_http, "Groq", GROQ_BASE, keystore.get("groq"))]
+                    groq_pick["model"] = next((m for m in GROQ_DEFAULT_MODELS if m in ids), ids[0] if ids else "")
+                except CloudError:
+                    groq_pick["model"] = ""
+            s_llm = s_llm.model_copy(update={"groq_model": groq_pick["model"]})
+        return make_client(s_llm, keystore.get)
 
     app = FastAPI(title="Clip Factory Core", version=__version__)
     app.add_middleware(
@@ -169,7 +199,10 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             return None
         return ch, CharacterUse.model_validate(use_raw)
     app.state.myvoice = myvoice
+    app.state.keystore = keystore
+    app.state.live = live
     app.include_router(modules_router(data))
+    app.include_router(live_router(settings, keystore, live_models, gpu, live, cloud_http))
 
     # ---------- worker ----------
     def run_job(job: dict) -> None:
@@ -178,19 +211,25 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not p or not p.get("script"):
             store.set_job(jid, status="error", error="Нет сценария")
             return
-        store.set_job(jid, status="rendering", progress=0.0)
+        store.set_job(jid, status="rendering", progress=0.0, stage=None, eta_s=None, notice=None)
         s = settings.load()
         out = data / "renders" / f"{pid}.mp4"
         last = [0.0]
+        cancelled = lambda: store.cancel_requested(jid)  # noqa: E731
+        base, share = [0.0], [1.0]
 
         def cb(f: float) -> None:
-            if f - last[0] >= 0.02 or f >= 1.0:
-                last[0] = f
-                store.set_job(jid, progress=round(f, 3))
+            if cancelled():
+                raise Cancelled()
+            g = base[0] + share[0] * f
+            if g - last[0] >= 0.02 or f >= 1.0:
+                last[0] = g
+                store.set_job(jid, progress=round(g, 3))
 
         try:
             script = Script.model_validate(p["script"])
             audio = ProjectAudio.model_validate(p.get("audio") or {})
+            live_cfg = ProjectLive.model_validate(p.get("live") or {})
             rec = None
             if audio.voice_id == "recorded":
                 rec = recordings.for_render(pid, audio.recording_mode)
@@ -201,15 +240,50 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 tts = myvoice.wrap(tts, audio.voice_profile, s.myvoice.use_gpu)
             music = resolve_music(audio, p, music_lib)
             vol = audio.music_volume if audio.music_volume is not None else s.tts.music_volume
+            extra: dict = {}
+            if live_cfg.mode == "live":
+                def live_cb(f: float, stage: str, eta) -> None:
+                    store.set_job(jid, progress=round(f, 3), stage=stage, eta_s=None if eta is None else round(eta))
+                try:
+                    res = live.prepare(pid, script, live_cfg, tts=tts, recording=rec,
+                                       voice_key=json.dumps([audio.voice_id, audio.voice_speed, audio.voice_profile,
+                                                             s.tts.default_voice, s.tts.default_speed,
+                                                             s.tts.piper_model]),
+                                       character=project_character(p), llm=safe_llm(), progress=live_cb,
+                                       cancel=cancelled)
+                    extra = {"backdrop": res.backdrop, "overlay": res.overlay}
+                    rec, tts = res.recording, (None if res.recording else tts)
+                    if res.notices:
+                        store.set_job(jid, notice=" ".join(res.notices)[:1000])
+                    base[0], share[0] = 0.85, 0.15
+                    store.set_job(jid, stage="Сборка видео")
+                except LiveUnavailable as e:
+                    store.set_job(jid, notice=f"«Живые сцены» сейчас недоступны: {e} Ролик собран в обычном стиле — "
+                                              "исправьте причину и нажмите «Повторить».", stage="Сборка видео")
+                except Cancelled:
+                    raise
+                except Exception:  # noqa: BLE001 — без стека для человека
+                    log.exception("live scenes failed")
+                    store.set_job(jid, notice="«Живые сцены» не получились из-за внутренней ошибки (подробности — "
+                                              "в журнале). Ролик собран в обычном стиле. Нажмите «Повторить».",
+                                  stage="Сборка видео")
             render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
                          music_start=audio.music_start_s, scale=render_scale, progress=cb,
-                         character=project_character(p), recording=rec)
+                         character=project_character(p), recording=rec, **extra)
             store.update_project(pid, video_path=str(out))
-            store.set_job(jid, status="done", progress=1.0)
+            store.set_job(jid, status="done", progress=1.0, stage=None, eta_s=None)
+        except Cancelled:
+            store.set_job(jid, status="cancelled", stage=None, eta_s=None)
         except Exception as e:  # noqa: BLE001
             log.exception("render failed")
-            store.set_job(jid, status="error", error=str(e)[:500])
+            store.set_job(jid, status="error", error=keystore.redact(str(e))[:500])
+
+    def safe_llm():
+        try:
+            return llm()
+        except Exception:  # noqa: BLE001 — без LLM описания кадров будут по шаблону
+            return None
 
     def worker() -> None:
         while True:
@@ -281,7 +355,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             d["llm"].update(llm_patch)
             from .config import Settings
             s = Settings.model_validate(d)
-        return test_connection(s.llm)
+        return test_connection(s.llm, keystore.get)
 
     @app.get("/api/llm/models")
     def models(base_url: Optional[str] = None):
@@ -533,6 +607,12 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                     raise HTTPException(422, "Выберите трек из библиотеки")
                 known_track(audio.music_id)
             fields["audio"] = audio.model_dump(exclude_none=True)
+        if body.live is not None:
+            merged = {**(store.get_project(pid).get("live") or {}), **body.live}
+            try:
+                fields["live"] = ProjectLive.model_validate(merged).model_dump()
+            except ValidationError as e:
+                raise HTTPException(422, f"Неверные настройки «Живых сцен»: {e.errors()[0].get('msg')}") from None
         if body.character is not None:
             merged = {**(store.get_project(pid).get("character") or {}), **body.character}
             fields["character"] = valid_use(merged) if merged.get("character_id") else {}
@@ -573,8 +653,17 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         script = Script.model_validate(p["script"])
         if not 0 <= idx < len(script.scenes):
             raise HTTPException(404, "Нет такой сцены")
+        live_cfg = ProjectLive.model_validate(p.get("live") or {})
+        bd = ov = None
+        if live_cfg.mode == "live":
+            vis = live.cached_visuals(pid, script, live_cfg, project_character(p))
+            if vis and vis[idx].still:
+                from .live.compose import LiveBackdrop, LiveOverlay
+                bd, ov = LiveBackdrop(vis), LiveOverlay(vis, captions=False)
+                ctx_w = int(1080 * max(0.1, min(1.0, scale))) // 2 * 2
+                bd.bind(ctx_w, int(1920 * max(0.1, min(1.0, scale))) // 2 * 2, [])
         png = preview_png(script.scenes[idx], settings.load().brand, scale=max(0.1, min(1.0, scale)), at=t,
-                          character=project_character(p))
+                          character=project_character(p), backdrop=bd, overlay=ov, index=idx)
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/projects/{pid}/music")
@@ -664,6 +753,13 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.get("/api/jobs")
     def jobs():
         return store.queue()
+
+    @app.post("/api/jobs/{jid}/cancel")
+    def cancel_job(jid: str):
+        job = store.cancel_job(jid)
+        if not job:
+            raise HTTPException(404, "Задача не найдена")
+        return job
 
     # ---------- персонажи ----------
     def valid_use(raw: dict) -> dict:

@@ -8,6 +8,7 @@ import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
 import { Icon } from "../icons";
 import type { Character, CharacterUse } from "../types";
 import { RecordingEditor } from "../myvoice";
+import { LiveSection, RenderProgress } from "../live";
 
 const STEPS = ["Сценарий", "Сцены", "Озвучка", "Рендер"];
 const ICONS = ["circle", "square", "triangle", "star", "ring", "bolt"];
@@ -335,6 +336,7 @@ export default function EditorPage({
                   </div>
                 )}
                 {project.job?.status === "error" && <div className="form-error">{project.job.error}</div>}
+                <RenderProgress project={project} onChange={() => void refresh(false)} />
                 <p className="muted small">
                   MP4 H.264, 1080×1920, 30 кадров/с. Рендер идёт локально на этом компьютере.
                 </p>
@@ -633,6 +635,7 @@ export function Inspector({
   return (
     <div className="scroll">
       {project && onProject && <CharacterSection project={project} onProject={onProject} />}
+      {project && onProject && <LiveSection project={project} onProject={onProject} />}
       <div className="section">
       <div className="section-title">Бренд</div>
       {colors.map(([k, label]) => (

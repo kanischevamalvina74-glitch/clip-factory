@@ -43,6 +43,9 @@ class ModuleSpec:
     used_by: list[str] = field(default_factory=list)   # какие функции без него не работают
     docs_url: str = ""
     check: Optional[Callable[[], bool]] = None  # своя проверка вместо imports
+    # несколько команд pip подряд: [(пакеты, доп. аргументы), ...]; если задано — вместо pip/pip_extra_args
+    pip_steps: list[tuple[list[str], list[str]]] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)      # честные пояснения для экрана «Модули»
 
 
 _REGISTRY: dict[str, ModuleSpec] = {}
@@ -103,17 +106,25 @@ def _py_tag() -> str:
 def install_instructions(spec: ModuleSpec, data_dir: Path) -> dict:
     target = modules_dir(data_dir)
     frozen = bool(getattr(sys, "frozen", False))
-    pkgs = " ".join(spec.pip)
-    extra = (" " + " ".join(spec.pip_extra_args)) if spec.pip_extra_args else ""
+    steps_pip = spec.pip_steps or [(spec.pip, spec.pip_extra_args)]
+
+    def one(pkgs_l: list[str], extra_l: list[str], win: bool) -> str:
+        # спецификаторы версий в кавычках: в cmd.exe символы < и > — перенаправление
+        pkgs = " ".join(f'"{x}"' if any(c in x for c in "<>=!") else x for x in pkgs_l)
+        extra = (" " + " ".join(extra_l)) if extra_l else ""
+        if win:
+            return f'py -{_py_tag()} -m pip install --target "{target}" {pkgs}{extra}'
+        return f"{Path(sys.executable).name} -m pip install {pkgs}{extra}"
+
     if frozen and sys.platform.startswith("win"):
-        cmd = f'py -{_py_tag()} -m pip install --target "{target}" {pkgs}{extra}'
+        cmd = " && ".join(one(p, e, True) for p, e in steps_pip)
         steps = [
             f"Установите Python {_py_tag()} с python.org (галочка «Add python.exe to PATH»).",
             "Откройте «Командную строку» и выполните команду ниже.",
             "Перезапустите Clip Factory — модуль появится сам.",
         ]
     else:
-        cmd = f"{Path(sys.executable).name} -m pip install {pkgs}{extra}"
+        cmd = " && ".join(one(p, e, False) for p, e in steps_pip)
         steps = ["Выполните команду в окружении, где запускается ядро, и перезапустите ядро."]
     return {"command": cmd, "steps": steps, "target_dir": str(target),
             "python_version": _py_tag(), "auto_install": False}
@@ -124,7 +135,7 @@ def module_status(spec: ModuleSpec, data_dir: Path) -> dict:
     out = {
         "id": spec.id, "name": spec.name, "purpose": spec.purpose, "installed": ok,
         "missing": missing, "size_hint": spec.size_hint, "used_by": spec.used_by,
-        "docs_url": spec.docs_url,
+        "docs_url": spec.docs_url, "notes": spec.notes,
     }
     if not ok:
         out["install"] = install_instructions(spec, data_dir)

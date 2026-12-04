@@ -2,8 +2,11 @@
 
 Каждый ресурс — набор файлов с ожидаемым размером и контрольной суммой (md5 или sha256).
 Загрузка идёт в фоне в отдельном потоке, файл пишется во временный *.part и
-переименовывается только после проверки. Докачка не поддерживается — при ошибке
-временный файл удаляется и загрузку можно начать заново.
+переименовывается только после проверки. Для больших файлов (``resumable=True``,
+веса нейросетей «Живых сцен») *.part сохраняется при обрыве сети, и следующая загрузка
+продолжает его с места остановки (HTTP Range). Если сервер Range не поддерживает —
+файл качается заново. При несовпадении контрольной суммы *.part удаляется всегда.
+Имя файла может содержать подпапку (``unet/model.safetensors``).
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ class AssetFile:
     md5: Optional[str] = None
     sha256: Optional[str] = None
     is_json: bool = False          # проверить, что файл — корректный JSON
+    resumable: bool = False        # докачка *.part после обрыва (большие файлы)
 
 
 @dataclass
@@ -113,28 +117,52 @@ class Downloader:
             for af in files:
                 url = af.url if af.url.startswith(("http://", "https://")) else base_url.rstrip("/") + "/" + af.url
                 final = dest / af.name
-                part = dest / (af.name + ".part")
+                final.parent.mkdir(parents=True, exist_ok=True)
+                part = final.with_name(final.name + ".part")
+                if af.resumable and final.is_file() and af.size is not None and final.stat().st_size == af.size \
+                        and (dest / (af.name + ".ok")).is_file():
+                    done += af.size  # уже скачан и проверен
+                    self._set(key, done_bytes=done, progress=min(0.99, done / total) if total else 0.0)
+                    continue
+                have = part.stat().st_size if (af.resumable and part.is_file()) else 0
+                if af.resumable and af.size is not None and have > af.size:
+                    part.unlink(missing_ok=True)
+                    have = 0
                 try:
-                    with client.stream("GET", url) as r:
-                        if r.status_code != 200:
+                    headers = {"Range": f"bytes={have}-"} if have else {}
+                    with client.stream("GET", url, headers=headers) as r:
+                        if have and r.status_code == 206:
+                            mode, got = "ab", have
+                        elif r.status_code == 200:
+                            mode, got = "wb", 0
+                        elif have and r.status_code == 416 and af.size is not None and have == af.size:
+                            mode, got = None, have  # уже докачан до конца
+                        else:
                             raise DownloadError(f"Сервер ответил {r.status_code} для {af.name}")
-                        with open(part, "wb") as out:
-                            got = 0
-                            for chunk in r.iter_bytes(CHUNK):
-                                out.write(chunk)
-                                got += len(chunk)
-                                if af.size and got > af.size:
-                                    raise DownloadError(f"{af.name}: файл больше ожидаемого")
-                                cur = done + got
-                                self._set(key, done_bytes=cur,
-                                          progress=min(0.99, cur / total) if total else 0.0)
-                    self._verify(af, part)
+                        if mode:
+                            with open(part, mode) as out:
+                                for chunk in r.iter_bytes(CHUNK):
+                                    out.write(chunk)
+                                    got += len(chunk)
+                                    if af.size and got > af.size:
+                                        raise DownloadError(f"{af.name}: файл больше ожидаемого")
+                                    cur = done + got
+                                    self._set(key, done_bytes=cur,
+                                              progress=min(0.99, cur / total) if total else 0.0)
+                    try:
+                        self._verify(af, part)
+                    except DownloadError:
+                        part.unlink(missing_ok=True)  # битый файл не докачиваем
+                        raise
                     os.replace(part, final)
                     if af.sha256 is None:
                         # контрольная сумма не известна заранее — сохраняем после первой загрузки
                         (dest / (af.name + ".sha256")).write_text(file_digest(final, "sha256"), "utf-8")
+                    if af.resumable:
+                        (dest / (af.name + ".ok")).write_text("ok", "utf-8")
                 except BaseException:
-                    part.unlink(missing_ok=True)
+                    if not af.resumable:
+                        part.unlink(missing_ok=True)
                     raise
                 done += af.size or final.stat().st_size
 

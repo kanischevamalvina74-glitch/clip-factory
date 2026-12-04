@@ -45,8 +45,16 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN audio TEXT")
             if "character" not in cols:  # миграция: персонаж проекта (JSON CharacterUse)
                 self._db.execute("ALTER TABLE projects ADD COLUMN character TEXT")
+            if "live" not in cols:  # миграция: «Живые сцены» проекта (JSON ProjectLive)
+                self._db.execute("ALTER TABLE projects ADD COLUMN live TEXT")
+            jcols = {r[1] for r in self._db.execute("PRAGMA table_info(jobs)").fetchall()}
+            for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0")):
+                if col not in jcols:  # миграция: этап, оценка времени, пояснение и отмена рендера
+                    self._db.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
             # после перезапуска незавершённые рендеры возвращаются в очередь
-            self._db.execute("UPDATE jobs SET status='queued', progress=0 WHERE status='rendering'")
+            self._db.execute("UPDATE jobs SET status='cancelled' WHERE status='rendering' AND cancel=1")
+            self._db.execute("UPDATE jobs SET status='queued', progress=0, stage=NULL, eta_s=NULL "
+                             "WHERE status='rendering'")
             self._db.execute("UPDATE projects SET state='error', error='Генерация прервана перезапуском' "
                              "WHERE state='generating'")
             self._db.commit()
@@ -97,7 +105,7 @@ class Store:
         return [self._decorate(r) for r in rows]
 
     def update_project(self, pid: str, **fields: Any) -> Optional[dict]:
-        for key in ("script", "audio", "character"):
+        for key in ("script", "audio", "character", "live"):
             if key in fields and fields[key] is not None and not isinstance(fields[key], str):
                 fields[key] = json.dumps(fields[key], ensure_ascii=False)
         if not fields:
@@ -115,6 +123,7 @@ class Store:
         row["script"] = json.loads(row["script"]) if row.get("script") else None
         row["audio"] = json.loads(row["audio"]) if row.get("audio") else {}
         row["character"] = json.loads(row["character"]) if row.get("character") else {}
+        row["live"] = json.loads(row["live"]) if row.get("live") else {}
         job = self.latest_job(row["id"])
         row["job"] = job
         # единый статус карточки для UI
@@ -137,7 +146,8 @@ class Store:
     # --- jobs ---
     def enqueue(self, pid: str) -> dict:
         jid, now = _id(), time.time()
-        self._x("INSERT INTO jobs VALUES (?,?,?,?,?,?,?)", (jid, pid, "queued", 0.0, None, now, now))
+        self._x("INSERT INTO jobs (id, project_id, status, progress, error, created, updated) VALUES (?,?,?,?,?,?,?)",
+                (jid, pid, "queued", 0.0, None, now, now))
         return self.get_job(jid)
 
     def get_job(self, jid: str) -> Optional[dict]:
@@ -159,6 +169,22 @@ class Store:
     def set_job(self, jid: str, **fields: Any) -> None:
         cols = ", ".join(f"{k}=?" for k in fields)
         self._x(f"UPDATE jobs SET {cols}, updated=? WHERE id=?", (*fields.values(), time.time(), jid))
+
+    def cancel_job(self, jid: str) -> Optional[dict]:
+        """В очереди — отменяется сразу; во время рендера — флаг, который проверяет рендер."""
+        with self._lock:
+            job = self.get_job(jid)
+            if not job:
+                return None
+            if job["status"] == "queued":
+                self._x("UPDATE jobs SET status='cancelled', updated=? WHERE id=?", (time.time(), jid))
+            elif job["status"] == "rendering":
+                self._x("UPDATE jobs SET cancel=1, updated=? WHERE id=?", (time.time(), jid))
+        return self.get_job(jid)
+
+    def cancel_requested(self, jid: str) -> bool:
+        rows = self._q("SELECT cancel FROM jobs WHERE id=?", (jid,))
+        return bool(rows and rows[0]["cancel"])
 
     def queue(self) -> list[dict]:
         return self._q("SELECT j.*, p.title FROM jobs j JOIN projects p ON p.id=j.project_id "

@@ -1,0 +1,9 @@
+/* «Живые сцены»: пояснения и таблица лицензий (дополнение к styles.css, тот же дизайн) */
+.notice { color: #ecd3a3; background: #2a251b; border: 1px solid #4a3f29; border-radius: var(--r2); padding: 8px; line-height: 1.4; }
+.warn-text { color: var(--warn); font-weight: 500; }
+.lic-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.lic-table td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); vertical-align: top; }
+.lic-table a { color: var(--muted); }
+.lic-table td:nth-child(2) { white-space: nowrap; }
+.nv-row { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; font-size: 12px; }
+.nv-row input[type="radio"] { width: 14px; height: 14px; margin: 2px 0 0; padding: 0; border: 0; box-shadow: none; background: none; accent-color: var(--accent); }
