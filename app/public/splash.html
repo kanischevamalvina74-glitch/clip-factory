@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>Clip Factory</title>
+  <link rel="stylesheet" href="splash.css" />
+</head>
+<body>
+  <main class="splash" data-state="starting">
+    <button class="close" id="cf-quit" title="Закрыть" aria-label="Закрыть">×</button>
+    <img class="logo" src="icon.svg" alt="" width="56" height="56" />
+    <div class="name">Clip Factory</div>
+    <div class="bar"><span></span></div>
+    <div class="text" id="cf-text">Запускаю ядро…</div>
+    <div class="actions">
+      <button id="cf-retry">Повторить</button>
+      <button id="cf-logs" class="ghost">Открыть журнал</button>
+    </div>
+  </main>
+  <script src="splash.js"></script>
+</body>
+</html>

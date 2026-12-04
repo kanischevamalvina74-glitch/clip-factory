@@ -12,3 +12,6 @@ renders/
 .env
 app/src-tauri/target/
 .DS_Store
+build/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

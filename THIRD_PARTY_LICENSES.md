@@ -1,0 +1,32 @@
+# Сторонние компоненты установщика Windows
+
+Установщик Clip Factory кладёт рядом с программой несколько сторонних частей. Тексты лицензий
+копируются при сборке в папку `licenses\` внутри папки установки.
+
+| Компонент | Где лежит после установки | Лицензия | Источник |
+|---|---|---|---|
+| **FFmpeg** 8.1 (сборка BtbN, win64, GPL, static) | `bin\ffmpeg.exe` | GNU GPL v3 (сборка включает libx264 и другие GPL-библиотеки) | https://github.com/BtbN/FFmpeg-Builds, исходники: https://ffmpeg.org/download.html |
+| **Piper** (`piper-tts` 1.9.0) с onnxruntime и espeak-ng | `piper\piper.exe`, `piper\_internal\` | GNU GPL v3 (Piper, espeak-ng); onnxruntime — MIT | https://github.com/OHF-Voice/piper1-gpl, https://pypi.org/project/piper-tts/ |
+| Python 3.12 и пакеты ядра (FastAPI, Starlette, Uvicorn, Pydantic, Pillow, httpx) | `core\_internal\` | PSF, MIT, BSD, HPND (Pillow) | https://www.python.org, https://pypi.org |
+| Шрифт Montserrat | `core\_internal\clipfactory\fonts\` | SIL OFL 1.1 | https://github.com/JulietaUla/Montserrat |
+| Tauri, WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
+
+## Почему ffmpeg и Piper — отдельные программы
+
+FFmpeg-сборка с H.264 (libx264) и Piper распространяются по GPLv3. В Clip Factory они **не
+встроены в код ядра**: ядро (`clipfactory-core.exe`) запускает `ffmpeg.exe` и `piper.exe` как
+внешние процессы, передавая им данные через стандартный ввод/вывод и файлы. Это важно, потому что
+код самого Clip Factory проприетарный (см. `LICENSE`).
+
+При распространении установщика третьим лицам GPLv3 требует дать получателю доступ к исходному коду
+этих компонентов (ссылки выше) и текст лицензии (`licenses\FFMPEG-LICENSE-GPLv3.txt`,
+`licenses\PIPER-COPYING-GPLv3.txt`). *Это описание, а не юридическая консультация.*
+
+Для будущей платной веб-версии ffmpeg и Piper работают на сервере и пользователю не передаются;
+отдельные лицензии голосов (например, CC BY-NC-SA у голоса «Руслан») при этом всё равно действуют.
+
+## Что не входит в установщик
+
+- **Голоса Piper** и **музыка** — скачиваются в приложении по требованию, лицензии указаны в разделе «Голоса» README и в `MUSIC_LICENSES.md`.
+- **PyTorch**, **MediaPipe** и другие тяжёлые модули — ставятся пользователем отдельно («Настройки» → «Модули»).
+- **Ollama** и языковые модели — ставятся отдельно.

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Clip Factory",
+  "mainBinaryName": "clipfactory",
+  "version": "0.1.0",
+  "identifier": "app.clipfactory.desktop",
+  "build": {
+    "devUrl": "http://127.0.0.1:5180",
+    "frontendDist": "../../app/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "splash",
+        "title": "Clip Factory",
+        "url": "splash.html",
+        "width": 460,
+        "height": 300,
+        "resizable": false,
+        "decorations": false,
+        "center": true,
+        "skipTaskbar": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: http://127.0.0.1:8790; media-src 'self' blob: http://127.0.0.1:8790; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8790"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Clip Factory",
+    "copyright": "Copyright © 2026 Clip Factory",
+    "shortDescription": "Вертикальные ролики из темы",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../build/desktop/core/": "core/",
+      "../../build/desktop/piper/": "piper/",
+      "../../build/desktop/bin/": "bin/",
+      "../../build/desktop/licenses/": "licenses/"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Russian"],
+        "displayLanguageSelector": false,
+        "customLanguageFiles": { "Russian": "nsis/Russian.nsh" },
+        "installerHooks": "nsis/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "startMenuFolder": "Clip Factory"
+      }
+    }
+  }
+}

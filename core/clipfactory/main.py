@@ -22,6 +22,7 @@ from .render import preview_png, render_video
 from .script import TEMPLATES, Script, clean_text, generate_script, revise_script
 from .store import Store
 from .music import MusicLibrary
+from .modules import ensure_on_path, make_router as modules_router
 from .tts import PiperTTS, make_tts, voices_info
 from .voices import VoiceManager, clamp_speed, length_scale
 
@@ -116,6 +117,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.settings = settings
     app.state.voices = voices
     app.state.music = music_lib
+    ensure_on_path(data)  # доп. модули (PyTorch, mediapipe) из папки данных
+    app.include_router(modules_router(data))
 
     # ---------- worker ----------
     def run_job(job: dict) -> None:

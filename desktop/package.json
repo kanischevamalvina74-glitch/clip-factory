@@ -1,0 +1,14 @@
+{
+  "name": "clip-factory-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Оболочка Tauri для Clip Factory (Windows-установщик)",
+  "scripts": {
+    "tauri": "tauri",
+    "build:installer": "tauri build --bundles nsis",
+    "icons": "tauri icon ../app/public/icon.svg -o src-tauri/icons"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

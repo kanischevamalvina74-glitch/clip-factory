@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { LLMSettings, Settings } from "../types";
 import { Field } from "../ui";
+import DesktopSettings from "./Modules";
 
 export default function SettingsPage({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
   const [llm, setLlm] = useState<LLMSettings | null>(settings?.llm ?? null);
@@ -123,6 +124,7 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
         </button>
       </div>
       {status && <div className={status.ok ? "ok-msg" : "form-error"}>{status.message}</div>}
+      <DesktopSettings />
     </div>
   );
 }
