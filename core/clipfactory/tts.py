@@ -90,12 +90,17 @@ def make_tts(s: TTSSettings, model: Optional[str] = None, length_scale: float = 
 
 
 def voices_info(s: TTSSettings) -> dict:
+    from .silero import TORCH_HINT, STRESS_HINT, stress_available, torch_available
     piper = PiperTTS(s.piper_path, s.piper_model)
+    torch_ok, stress_ok = torch_available(), stress_available()
     return {
         "engine": s.engine,
         "engines": [
             {"id": "none", "name": "Без озвучки", "available": True},
             {"id": "piper", "name": "Piper (локально)", "available": piper.available(),
              "binary_found": bool(piper._cmd()), "model": s.piper_model},
+            {"id": "silero", "name": "Silero (локально, CPU)", "available": torch_ok,
+             "torch": torch_ok, "stress": stress_ok,
+             "hint": None if torch_ok and stress_ok else (TORCH_HINT if not torch_ok else STRESS_HINT)},
         ],
     }

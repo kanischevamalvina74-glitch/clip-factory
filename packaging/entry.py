@@ -6,6 +6,9 @@ Piper сюда НЕ входит: он собран отдельной прог�
 Режимы:
     clipfactory-core.exe                 — HTTP-ядро на 127.0.0.1:8790
     clipfactory-core.exe --selftest      — проверка, что всё нужное упаковано
+    clipfactory-core.exe --try-import torch [ПАПКА_МОДУЛЕЙ]
+                                         — проверить, что модуль из папки модулей
+                                           (pip install --target) импортируется в собранном exe
 
 Переменные окружения от оболочки Tauri:
     CLIPFACTORY_DATA        — папка данных пользователя
@@ -70,11 +73,27 @@ def _selftest() -> int:
     return 0 if ok else 1
 
 
+def _try_import(name: str, folder: str | None) -> int:
+    import importlib
+
+    if folder:
+        sys.path.append(folder)
+    try:
+        mod = importlib.import_module(name)
+    except Exception as e:  # noqa: BLE001
+        print(f"{name}: ошибка импорта: {type(e).__name__}: {e}")
+        return 1
+    print(f"{name}: ok {getattr(mod, '__version__', '')} из {getattr(mod, '__file__', '?')}")
+    return 0
+
+
 def main() -> int:
     _utf8_stdio()
     argv = sys.argv[1:]
     if argv[:1] == ["--selftest"]:
         return _selftest()
+    if argv[:1] == ["--try-import"] and len(argv) >= 2:
+        return _try_import(argv[1], argv[2] if len(argv) > 2 else None)
 
     parent = os.environ.get("CLIPFACTORY_PARENT_PID")
     if parent and parent.isdigit():

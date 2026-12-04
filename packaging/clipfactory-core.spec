@@ -25,6 +25,18 @@ for f in (CORE / "clipfactory").rglob("*.py"):
 hiddenimports += collect_submodules("uvicorn")
 hiddenimports += ["multipart", "python_multipart"]
 
+# Вся стандартная библиотека Python: дополнительные модули (PyTorch и др.) ставятся потом
+# в папку модулей через pip --target, а stdlib туда не доставить — она должна быть в exe.
+import sys as _sys
+
+_SKIP_STDLIB = {"tkinter", "turtle", "turtledemo", "idlelib", "test", "lib2to3", "ensurepip", "venv",
+                "pydoc_data", "this", "antigravity", "__phello__", "_tkinter", "msilib", "nturl2path"}
+for _name in sorted(_sys.stdlib_module_names):
+    if _name in _SKIP_STDLIB or _name.startswith("_test"):
+        continue
+    hiddenimports.append(_name)
+    hiddenimports += collect_submodules(_name, filter=lambda n: ".test" not in n and "idle_test" not in n)
+
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
     pathex=[str(CORE)],

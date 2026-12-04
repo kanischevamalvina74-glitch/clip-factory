@@ -166,14 +166,24 @@ def make_router(data_dir: Path) -> APIRouter:
 # Ветки, которые добавляют функции, могут заменить запись своим register_module с тем же id.
 register_module(ModuleSpec(
     id="torch",
-    name="PyTorch (CPU)",
-    purpose="Нейросетевые голоса Silero и озвучка своим голосом (клонирование)",
-    imports=["torch"],
-    pip=["torch", "torchaudio"],
-    pip_extra_args=["--index-url", "https://download.pytorch.org/whl/cpu"],
+    name="PyTorch (CPU) + NumPy",
+    purpose="Нейросетевые голоса Silero и «Мой голос» (перенос тембра OpenVoice)",
+    imports=["torch", "numpy"],
+    pip=["torch", "numpy"],
+    pip_extra_args=["--extra-index-url", "https://download.pytorch.org/whl/cpu"],
     size_hint="≈1 ГБ",
-    used_by=["Голоса Silero", "Свой голос"],
+    used_by=["Голоса Silero", "Мой голос"],
     docs_url="https://pytorch.org/get-started/locally/",
+))
+register_module(ModuleSpec(
+    id="silero-stress",
+    name="Silero Stress",
+    purpose="Ударения для голосов Silero из набора языков России и СНГ (v5_cis_base)",
+    imports=["silero_stress"],
+    pip=["silero-stress"],
+    size_hint="≈50 МБ",
+    used_by=["Голоса Silero (ru_*)"],
+    docs_url="https://pypi.org/project/silero-stress/",
 ))
 register_module(ModuleSpec(
     id="mediapipe",

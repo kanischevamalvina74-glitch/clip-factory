@@ -60,6 +60,15 @@ jobs:
       - name: Проверка собранного ядра, Piper и ffmpeg
         run: python packaging/smoke_test.py
 
+      - name: Проверка подключаемого модуля PyTorch в собранном ядре (информационно)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $mods = Join-Path $env:RUNNER_TEMP 'cf-modules'
+          python -m pip install --target $mods torch numpy --extra-index-url https://download.pytorch.org/whl/cpu --quiet
+          build/desktop/core/clipfactory-core.exe --try-import torch $mods
+          if ($LASTEXITCODE -ne 0) { throw "torch не импортируется в собранном ядре" }
+
       - name: Сборка UI
         working-directory: app
         run: |

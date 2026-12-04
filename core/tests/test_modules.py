@@ -22,7 +22,7 @@ def test_modules_api_reports_missing(tmp_path):
     assert r.status_code == 200
     body = r.json()
     ids = {m["id"]: m for m in body["modules"]}
-    assert {"torch", "mediapipe"} <= set(ids)
+    assert {"torch", "silero-stress", "mediapipe"} <= set(ids)
     assert ids["test-present"]["installed"] is True
     assert "install" not in ids["test-present"]
     miss = ids["test-missing"]
