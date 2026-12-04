@@ -265,12 +265,12 @@ class SileroTTS:
             for ch in chunks:
                 a = model.apply_tts(text=self._stress(ch), speaker=self.voice.speaker, sample_rate=SAMPLE_RATE)
                 pieces.append(a)
-        try:
+        gap = int(SAMPLE_RATE * 0.12)
+        if pieces and hasattr(pieces[0], "new_zeros"):  # тензоры torch
             import torch
-            pause = torch.zeros(int(SAMPLE_RATE * 0.12))
-            audio = torch.cat([x for p in pieces for x in (p, pause)][:-1])
-        except ImportError:  # мок-модель в тестах
-            audio = [x for p in pieces for x in list(p) + [0.0] * int(SAMPLE_RATE * 0.12)]
+            audio = torch.cat([x for p in pieces for x in (p, p.new_zeros(gap))][:-1])
+        else:  # мок-модель в тестах
+            audio = [x for p in pieces for x in list(p) + [0.0] * gap]
         if abs(self.speed - 1.0) > 1e-3:
             raw = out_wav.with_suffix(".raw.wav")
             write_wav(raw, audio)

@@ -10,6 +10,7 @@
 | Piper | 4 голоса `ru_RU-*-medium` | https://huggingface.co/rhasspy/piper-voices (MODEL_CARD каждого голоса) | датасеты: CC0 (Денис, Дмитрий), CC BY-NC-SA 4.0 (Руслан), не указана (Ирина) | только Денис и Дмитрий |
 | Silero | `v5_6_ru` (147,7 МБ) | https://models.silero.ai/models/tts/ru/v5_6_ru.pt, описание: https://github.com/snakers4/silero-models (README, models.yml) | **CC BY-NC 4.0** (основная лицензия репозитория) | **нет** — только личное некоммерческое использование |
 | Silero | `v5_cis_base` (91,7 МБ) | https://models.silero.ai/models/tts/ru/v5_cis_base.pt | **MIT** ([LICENSE_CIS](https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS)) | да (сохранить текст MIT) |
+| «Мой голос» | конвертер тембра OpenVoice V2: `converter/config.json` + `converter/checkpoint.pth` (131,3 МБ) | https://huggingface.co/myshell-ai/OpenVoiceV2 (код: https://github.com/myshell-ai/OpenVoice, коммит 74a1d14) | **MIT** (README: «OpenVoice V1 and V2 are MIT Licensed. Free for both commercial and research use»; карточка HF: license mit) | да (сохранить текст MIT) |
 | — | расстановка ударений `silero-stress` 1.5 | https://github.com/snakers4/silero-stress, PyPI `silero-stress` | **MIT** | да |
 
 Цитата из README silero-models, раздел Licence: «All of the models are published under the main repo
@@ -20,6 +21,15 @@ license (i.e. CC-NC-BY) except for the `base` cis-tts models, which are under MI
 
 - `v5_6_ru.pt` — 147 664 410 байт, sha256 `04cc9b1d08ce38bcaa9d02c488d80d3e6806d17f7eaa7c95982f36a3cbf50b2e`
 - `v5_cis_base.pt` — 91 680 514 байт, sha256 `ba41b18f6a707ad93605a162998865e7c087153d2e010a26dd02229dab0e672a`
+
+- OpenVoice V2 `checkpoint.pth` — 131 320 490 байт, sha256 `9652c27e92b6b2a91632590ac9962ef7ae2b712e5c5b7f4c34ec55ee2b37ab9e`;
+  `config.json` — 838 байт, sha256 `9dfff60350b8c63f2c664efd92a61b2516efb22671466960f0e5dfebd881fa47`
+  (для OpenVoice sha256 проверяется при каждой загрузке).
+
+Образец для демонстрации переноса тембра (только в тестах в песочнице, в репозитории его нет):
+LibriVox, «Народные русские сказки, выпуск 3», глава 1, чтец Hanna Ponomarenko, общественное
+достояние (https://archive.org/details/russianfairytales3_2412_librivox, фрагмент 0:30–0:55).
+Чужой голос без разрешения владельца для профиля использовать нельзя — приложение требует подтверждения.
 
 Если Silero обновит файл на сервере, размер не совпадёт и загрузка честно упадёт с ошибкой —
 тогда нужно обновить размер в `core/clipfactory/silero.py`.

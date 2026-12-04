@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import type { MusicTrack, Project, ProjectAudio, VoicesInfo } from "./types";
+import type { MusicTrack, Project, ProjectAudio, VoiceProfile, VoicesInfo } from "./types";
 import { Field } from "./ui";
 
 let current: HTMLAudioElement | null = null;
@@ -102,6 +102,14 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
       .catch((e: Error) => setErr(e.message));
   const defName = info?.catalog.find((v) => v.id === info.default_voice)?.name;
   const canPreview = !!effective && installed.some((v) => v.id === effective);
+  const [profiles, setProfiles] = useState<VoiceProfile[]>([]);
+  useEffect(() => {
+    api
+      .myvoice()
+      .then((s) => setProfiles(s.model_installed ? s.profiles : []))
+      .catch(() => undefined);
+  }, []);
+  const profile = audio.voice_profile ?? "";
   return (
     <div className="stack">
       <Field label="Голос">
@@ -112,6 +120,7 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
           >
             <option value="">По умолчанию{defName && info?.engine === "piper" ? ` (${defName})` : ""}</option>
             <option value="none">Без голоса</option>
+            <option value="recorded">Моя запись (микрофон или файл)</option>
             {installed.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} · {v.gender}
@@ -125,7 +134,7 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
             disabled={!canPreview || playing}
             onClick={() => {
               setPlaying(true);
-              playUrl(api.voicePreviewUrl(effective, speed))
+              playUrl(profile ? api.profilePreviewUrl(profile, effective, speed) : api.voicePreviewUrl(effective, speed))
                 .catch((e: Error) => setErr(e.message))
                 .finally(() => setPlaying(false));
             }}
@@ -135,6 +144,18 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
         </div>
       </Field>
       {installed.length === 0 && <div className="muted small">Скачайте голос в разделе «Голоса».</div>}
+      {value !== "recorded" && value !== "none" && profiles.length > 0 && (
+        <Field label="Тембр" hint="Текст читает выбранный голос, а звучит он вашим тембром (раздел «Мой голос»)">
+          <select value={profile} onChange={(e) => void save({ voice_profile: e.target.value || null })}>
+            <option value="">Как у голоса</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label={`Скорость: ${speedLabel(speed)}`}>
         <input
           type="range"
