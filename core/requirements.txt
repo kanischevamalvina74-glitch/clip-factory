@@ -1,4 +1,4 @@
-fastapi>=0.110
+fastapi>=0.110,<0.130  # 0.165 (2026-12) ломает TestClient: несовместимость с opentelemetry-api (get_logger)
 uvicorn>=0.29
 pydantic>=2.6
 httpx>=0.27
