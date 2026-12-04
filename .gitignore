@@ -12,3 +12,4 @@ renders/
 .env
 app/src-tauri/target/
 .DS_Store
+!core/tests/data/

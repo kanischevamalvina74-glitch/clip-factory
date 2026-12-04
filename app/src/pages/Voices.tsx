@@ -3,6 +3,7 @@ import { api } from "../api";
 import { formatMb, playUrl, speedLabel, SPEED_MAX, SPEED_MIN, useVoices } from "../audio";
 import type { CatalogVoice, Settings, TTSSettings } from "../types";
 import { Field } from "../ui";
+import { Icon } from "../icons";
 
 export default function VoicesPage({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
   const { info, err, reload } = useVoices();
@@ -50,7 +51,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
   return (
     <div className="page pad">
       <h1>Голоса</h1>
-      <p className="muted">
+      <p className="lead">
         Озвучка работает только локально (Piper и Silero) — текст не уходит в облако. Скачайте голос, прослушайте и
         выберите голос по умолчанию. В каждом ролике голос и скорость можно поменять в редакторе.
       </p>
@@ -58,7 +59,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
         <div className="banner error">Piper не найден: установите piper.exe или пакет piper-tts (pip install piper-tts).</div>
       )}
       {silero?.hint && (
-        <div className="banner">Голоса Silero: {silero.hint}</div>
+        <div className="notice">Голоса Silero: {silero.hint}</div>
       )}
       <div className="row gap-s wrap">
         {seg(fGender, setFGender, [["all", "Пол: все"], ["f", "Женский"], ["m", "Мужской"]])}
@@ -73,6 +74,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
           <VoiceCard
             key={v.id}
             v={v}
+            hideNeeds={v.engine === "silero" && !!silero?.hint}
             isDefault={tts.engine === "piper" && tts.default_voice === v.id}
             playing={playing === v.id}
             onDownload={() => run(api.downloadVoice(v.id))}
@@ -168,8 +170,10 @@ function VoiceCard({
   onDelete,
   onDefault,
   onPlay,
+  hideNeeds = false,
 }: {
   v: CatalogVoice;
+  hideNeeds?: boolean;
   isDefault: boolean;
   playing: boolean;
   onDownload: () => void;
@@ -213,7 +217,7 @@ function VoiceCard({
           </div>
         )}
         {d.status === "error" && <div className="form-error small">{d.error}</div>}
-        {v.needs && <div className="muted small">{v.needs}</div>}
+        {v.needs && !hideNeeds && <div className="muted small">{v.needs}</div>}
         <div className="row gap-s wrap">
           {!v.installed && !downloading && (
             <button className="btn primary small" onClick={onDownload}>
@@ -223,7 +227,7 @@ function VoiceCard({
           {v.installed && (
             <>
               <button className="btn ghost small" disabled={playing} onClick={onPlay}>
-                {playing ? "Синтез…" : "▶ Прослушать"}
+                {playing ? "Синтез…" : (<><Icon name="play" size={14} /> Прослушать</>)}
               </button>
               {!isDefault && (
                 <button className="btn ghost small" onClick={onDefault}>

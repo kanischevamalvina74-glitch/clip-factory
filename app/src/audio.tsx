@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { Icon } from "./icons";
 import type { MusicTrack, Project, ProjectAudio, VoiceProfile, VoicesInfo } from "./types";
 import { Field } from "./ui";
 
@@ -139,7 +140,7 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
                 .finally(() => setPlaying(false));
             }}
           >
-            {playing ? "…" : "▶"}
+            {playing ? "…" : <Icon name="play" size={14} />}
           </button>
         </div>
       </Field>
@@ -253,12 +254,12 @@ export function MusicPicker({
                     .finally(() => setBusy(null));
                 }}
               >
-                {busy === t.id ? "…" : "▶"}
+                {busy === t.id ? "…" : <Icon name="play" size={14} />}
               </button>
             </div>
           ))}
           <button className="btn ghost small" onClick={stopAudio}>
-            ■ Стоп
+            <Icon name="pause" size={14} /> Стоп
           </button>
         </div>
       )}
