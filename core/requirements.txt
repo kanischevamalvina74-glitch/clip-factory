@@ -1,4 +1,6 @@
 fastapi>=0.110
+# fastapi 0.16x + opentelemetry-api 1.46 падает в телеметрии (get_logger) — держим api ниже
+opentelemetry-api<1.46
 uvicorn>=0.29
 pydantic>=2.6
 httpx>=0.27
