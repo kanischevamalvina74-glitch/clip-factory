@@ -28,6 +28,12 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M3.5 7.8a4.5 4.5 0 0 0 9 0M8 12.4v2" />
     </>
   ),
+  myvoice: (
+    <>
+      <circle cx="6" cy="5" r="2.4" />
+      <path d="M1.8 14.2c.4-2.8 2-4.3 4.2-4.3s3.8 1.5 4.2 4.3M11 3.6a3 3 0 0 1 0 3.8M12.9 2a5.4 5.4 0 0 1 0 7" />
+    </>
+  ),
   brand: (
     <>
       <path d="M8 1.8 14.2 8 8 14.2 1.8 8z" />
@@ -48,6 +54,8 @@ const paths: Record<string, React.ReactNode> = {
   plus: <path d="M8 3v10M3 8h10" />,
   send: <path d="M2.5 8h9M8 4l4 4-4 4" />,
   play: <path d="M5 3.5v9l7-4.5z" />,
+  record: <circle cx="8" cy="8" r="4" fill="currentColor" />,
+  stop: <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" />,
   pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   eye: (
     <>

@@ -371,3 +371,14 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
   .cz-left { width: 200px; }
   .cz-right { width: 256px; }
 }
+.rec-dot { color: var(--danger); }
+.notice { margin: 12px 0; padding: 8px 12px; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--muted); max-width: 960px; overflow-wrap: anywhere; }
+.notice.error { background: #2a1a1b; color: #f0a8a3; border-color: #4a2a2a; }
+.mv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; margin-top: 16px; align-items: start; max-width: 1200px; }
+.mv-body { padding: 12px 16px 16px; gap: 10px; }
+.mv-body > .btn { align-self: flex-start; }
+.mv-body .muted.small { overflow-wrap: anywhere; }
+.mv-profile { padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.mv-profile:last-child { border-bottom: 0; }
+.mv-consent { align-items: flex-start; line-height: 1.4; }
+.mv-consent input { margin-top: 2px; }

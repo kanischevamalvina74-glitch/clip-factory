@@ -62,10 +62,18 @@ class TTSSettings(BaseModel):
     music_volume: float = Field(0.18, ge=0, le=1)
 
 
+class MyVoiceSettings(BaseModel):
+    """«Мой голос»: где лежит модель OpenVoice (можно на HDD) и разрешено ли использовать видеокарту."""
+    models_dir: str = ""   # "" — папка данных/models
+    use_gpu: bool = False  # CUDA, если есть; иначе CPU
+
+
 class ProjectAudio(BaseModel):
     """Голос и музыка конкретного ролика (хранится в проекте)."""
-    voice_id: Optional[str] = None      # None — голос по умолчанию; "none" — без голоса; "custom" — свой .onnx
+    voice_id: Optional[str] = None      # None — по умолчанию; "none" — без голоса; "custom" — свой .onnx; "recorded" — своя запись
     voice_speed: Optional[float] = Field(None, ge=0.8, le=1.3)  # None — скорость по умолчанию
+    recording_mode: Literal["full", "scenes"] = "scenes"  # своя запись: на весь ролик или по сценам
+    voice_profile: Optional[str] = None  # профиль «Мой голос»: тембр переносится на голос Piper/Silero
     music_source: Optional[Literal["none", "library", "upload"]] = None  # None — свой файл, если загружен
     music_id: Optional[str] = None
     music_name: Optional[str] = None    # имя загруженного файла (для таймлайна)
@@ -79,6 +87,7 @@ class Settings(BaseModel):
     llm: LLMSettings = LLMSettings()
     brand: BrandSettings = BrandSettings()
     tts: TTSSettings = TTSSettings()
+    myvoice: MyVoiceSettings = MyVoiceSettings()
 
 
 def mask_key(key: str) -> str:
@@ -129,7 +138,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts"):
+        for section in ("llm", "brand", "tts", "myvoice"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)

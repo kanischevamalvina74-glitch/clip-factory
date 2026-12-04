@@ -7,6 +7,7 @@ import { Field, StatusPill } from "../ui";
 import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
 import { Icon } from "../icons";
 import type { Character, CharacterUse } from "../types";
+import { RecordingEditor } from "../myvoice";
 
 const STEPS = ["Сценарий", "Сцены", "Озвучка", "Рендер"];
 const ICONS = ["circle", "square", "triangle", "star", "ring", "bolt"];
@@ -524,6 +525,9 @@ function VoiceStep({
     <div className="panel-head">Озвучка</div>
     <div className="panel-body" style={{ gap: 8 }}>
       <VoicePicker project={project} onProject={onProject} />
+      {project.audio?.voice_id === "recorded" && (
+        <RecordingEditor project={project} script={script} onProject={onProject} />
+      )}
       <div className="muted small">Если поле пустое, диктор прочитает текст сцены.</div>
       {script.scenes.map((s, i) => (
         <Field key={i} label={`${i + 1}. ${s.text}`}>

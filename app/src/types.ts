@@ -88,6 +88,8 @@ export interface TTSSettings {
 export interface ProjectAudio {
   voice_id?: string | null;
   voice_speed?: number | null;
+  recording_mode?: "full" | "scenes";
+  voice_profile?: string | null;
   music_source?: "none" | "library" | "upload" | null;
   music_id?: string | null;
   music_name?: string | null;
@@ -111,13 +113,19 @@ export interface CatalogVoice {
   size_bytes: number;
   license: string;
   note: string;
+  engine?: "piper" | "silero";
+  license_kind?: "free" | "noncommercial" | "unknown";
+  personal_only?: boolean;
+  accent?: boolean;
+  model?: string;
+  needs?: string | null;
   installed: boolean;
   download: DownloadState;
 }
 
 export interface VoicesInfo {
   engine: string;
-  engines: { id: string; name: string; available: boolean; binary_found?: boolean }[];
+  engines: { id: string; name: string; available: boolean; binary_found?: boolean; hint?: string | null }[];
   default_voice: string;
   default_speed: number;
   custom_model: string;
@@ -245,4 +253,34 @@ export interface PhotoResult {
     glasses: boolean;
   };
   character?: Character;
+}
+
+export interface VoiceProfile {
+  id: string;
+  name: string;
+  created: number;
+  sample_s: number;
+  consent: string;
+}
+
+export interface MyVoiceStatus {
+  torch: boolean;
+  cuda: boolean;
+  needs: string | null;
+  model_installed: boolean;
+  model_size_bytes: number;
+  models_dir: string;
+  default_models_dir: string;
+  download: DownloadState;
+  device: string;
+  use_gpu: boolean;
+  consent_text: string;
+  sample_min_s: number;
+  sample_max_s: number;
+  profiles: VoiceProfile[];
+}
+
+export interface Recordings {
+  full: number | null;
+  scenes: Record<string, number>;
 }
