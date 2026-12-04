@@ -1,0 +1,128 @@
+"""Настройки Clip Factory: папка данных, LLM-провайдер, бренд, озвучка.
+
+Настройки хранятся в settings.json в папке данных пользователя.
+API-ключ никогда не возвращается наружу целиком — только в маске.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+FONTS_DIR = PACKAGE_DIR / "fonts"
+DEFAULT_FONT = FONTS_DIR / "Montserrat-Variable.ttf"
+
+
+def default_data_dir() -> Path:
+    override = os.environ.get("CLIPFACTORY_DATA")
+    if override:
+        return Path(override)
+    if sys.platform.startswith("win"):
+        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+        return Path(base) / "ClipFactory"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "ClipFactory"
+    xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(xdg) / "clip-factory"
+
+
+class LLMSettings(BaseModel):
+    provider: Literal["ollama", "openai-compatible"] = "ollama"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen2.5:7b"
+    api_base_url: str = "https://openrouter.ai/api/v1"
+    api_key: str = ""
+    api_model: str = "openai/gpt-4o-mini"
+    temperature: float = Field(0.7, ge=0, le=2)
+    timeout_s: float = Field(180, ge=5, le=1200)
+
+
+class BrandSettings(BaseModel):
+    background: str = "#0E0F12"
+    background2: str = "#1A1D24"
+    accent: str = "#C6F432"
+    text: str = "#F4F5F7"
+    muted: str = "#9AA0AA"
+    font: str = "Montserrat"
+    logo_path: Optional[str] = None
+
+
+class TTSSettings(BaseModel):
+    engine: Literal["none", "piper"] = "none"
+    piper_path: str = "piper"
+    piper_model: str = ""  # путь к .onnx голосу, напр. ru_RU-irina-medium.onnx
+    music_volume: float = Field(0.18, ge=0, le=1)
+
+
+class Settings(BaseModel):
+    llm: LLMSettings = LLMSettings()
+    brand: BrandSettings = BrandSettings()
+    tts: TTSSettings = TTSSettings()
+
+
+def mask_key(key: str) -> str:
+    if not key:
+        return ""
+    if len(key) <= 8:
+        return "•" * len(key)
+    return key[:3] + "•" * 6 + key[-4:]
+
+
+def is_masked(value: str) -> bool:
+    return "•" in value
+
+
+class SettingsStore:
+    def __init__(self, data_dir: Path):
+        self.data_dir = Path(data_dir)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.path = self.data_dir / "settings.json"
+        self._lock = threading.Lock()
+
+    def load(self) -> Settings:
+        with self._lock:
+            if self.path.exists():
+                try:
+                    return Settings.model_validate_json(self.path.read_text("utf-8"))
+                except Exception:
+                    pass
+            return Settings()
+
+    def save(self, settings: Settings) -> None:
+        with self._lock:
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(settings.model_dump_json(indent=2), "utf-8")
+            os.replace(tmp, self.path)
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+
+    def public(self, settings: Optional[Settings] = None) -> dict:
+        s = settings or self.load()
+        data = json.loads(s.model_dump_json())
+        data["llm"]["api_key"] = mask_key(s.llm.api_key)
+        data["llm"]["api_key_set"] = bool(s.llm.api_key)
+        return data
+
+    def update(self, patch: dict) -> Settings:
+        current = self.load()
+        data = json.loads(current.model_dump_json())
+        for section in ("llm", "brand", "tts"):
+            if isinstance(patch.get(section), dict):
+                incoming = dict(patch[section])
+                incoming.pop("api_key_set", None)
+                if section == "llm" and "api_key" in incoming:
+                    k = incoming["api_key"]
+                    if k is None or (isinstance(k, str) and is_masked(k)):
+                        incoming.pop("api_key")
+                data[section].update(incoming)
+        new = Settings.model_validate(data)
+        self.save(new)
+        return new

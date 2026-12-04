@@ -1,0 +1,440 @@
+"""Рендер: кадры Pillow -> ffmpeg (H.264, 1080x1920, 30 fps) + сведение звука."""
+from __future__ import annotations
+
+import io
+import math
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Optional
+
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
+
+from .config import BrandSettings
+from .script import Scene, Script
+from .textlayout import fit_text, get_font, wrap
+
+W, H, FPS = 1080, 1920, 30
+FADE_IN, FADE_OUT, WIPE = 0.3, 0.25, 0.4
+DEFAULT_ANIM = {"title": "pop", "bullets": "slide", "bar_chart": "fade", "quote": "typewriter",
+                "cta": "pop", "icon_text": "slide"}
+
+
+def ffmpeg_exe() -> str:
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        raise RuntimeError("Не найден ffmpeg: установите его или пакет imageio-ffmpeg") from None
+
+
+# ---------- easing ----------
+def clamp(x: float, a: float = 0.0, b: float = 1.0) -> float:
+    return max(a, min(b, x))
+
+
+def ease_out(x: float) -> float:
+    x = clamp(x)
+    return 1 - (1 - x) ** 3
+
+
+def ease_back(x: float) -> float:
+    x = clamp(x)
+    c1, c3 = 1.70158, 2.70158
+    return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+def prog(t: float, start: float, dur: float) -> float:
+    return clamp((t - start) / dur) if dur > 0 else 1.0
+
+
+def rgb(c: str) -> tuple[int, int, int]:
+    try:
+        return ImageColor.getrgb(c)[:3]
+    except Exception:
+        return (255, 255, 255)
+
+
+@dataclass
+class Ctx:
+    brand: BrandSettings
+    scale: float = 1.0
+    w: int = W
+    h: int = H
+    font_path: Optional[str] = None
+    _bg: Optional[Image.Image] = field(default=None, repr=False)
+    _blob: Optional[Image.Image] = field(default=None, repr=False)
+    _logo: Optional[Image.Image] = field(default=None, repr=False)
+
+    def u(self, v: float) -> int:
+        return int(round(v * self.scale))
+
+    @property
+    def accent(self):
+        return rgb(self.brand.accent)
+
+    @property
+    def text(self):
+        return rgb(self.brand.text)
+
+    @property
+    def muted(self):
+        return rgb(self.brand.muted)
+
+    @property
+    def dark(self):
+        return rgb(self.brand.background)
+
+    def background(self) -> Image.Image:
+        if self._bg is None:
+            c1, c2 = rgb(self.brand.background), rgb(self.brand.background2)
+            grad = Image.new("RGB", (1, 256))
+            for y in range(256):
+                k = y / 255
+                grad.putpixel((0, y), tuple(int(c1[i] + (c2[i] - c1[i]) * k) for i in range(3)))
+            self._bg = grad.resize((self.w, self.h), Image.BILINEAR).convert("RGBA")
+            size = self.u(900)
+            blob = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            ImageDraw.Draw(blob).ellipse((size * 0.2, size * 0.2, size * 0.8, size * 0.8), fill=self.accent + (38,))
+            self._blob = blob.filter(ImageFilter.GaussianBlur(self.u(120)))
+            if self.brand.logo_path and Path(self.brand.logo_path).is_file():
+                try:
+                    lg = Image.open(self.brand.logo_path).convert("RGBA")
+                    lg.thumbnail((self.u(160), self.u(160)))
+                    self._logo = lg
+                except Exception:
+                    self._logo = None
+        return self._bg
+
+
+# ---------- примитивы ----------
+def _a(alpha: float) -> int:
+    return int(255 * clamp(alpha))
+
+
+def draw_lines(d: ImageDraw.ImageDraw, ctx: Ctx, lines: list[str], font, line_h: float, cx: float, top: float,
+               color, alpha: float, align: str = "center", chars: Optional[int] = None, x_left: float = 0):
+    remaining = chars
+    for i, ln in enumerate(lines):
+        if remaining is not None:
+            if remaining <= 0:
+                break
+            ln = ln[:remaining]
+            remaining -= len(lines[i]) + 1
+        y = top + i * line_h
+        if align == "center":
+            d.text((cx, y), ln, font=font, fill=color + (_a(alpha),), anchor="ma")
+        else:
+            d.text((x_left, y), ln, font=font, fill=color + (_a(alpha),), anchor="la")
+
+
+def entrance(kind: str, t: float, start: float = 0.0, dur: float = 0.6) -> dict:
+    p = prog(t, start, dur)
+    e = ease_out(p)
+    if kind == "pop":
+        return {"alpha": clamp(p * 2), "scale": 0.6 + 0.4 * ease_back(p), "dx": 0, "dy": 0, "frac": 1.0}
+    if kind == "slide":
+        return {"alpha": e, "scale": 1.0, "dx": 0, "dy": (1 - e) * 90, "frac": 1.0}
+    if kind == "typewriter":
+        return {"alpha": 1.0 if p > 0 else 0.0, "scale": 1.0, "dx": 0, "dy": 0, "frac": clamp((t - start) / 1.6)}
+    return {"alpha": e, "scale": 1.0, "dx": 0, "dy": 0, "frac": 1.0}
+
+
+def main_text(d, ctx: Ctx, text: str, kind: str, t: float, top: float, max_w: float, max_h: float, start_size: int,
+              color=None, start: float = 0.0, ga: float = 1.0) -> float:
+    """Рисует главный текст сцены, возвращает нижнюю границу блока."""
+    f, lines, lh = fit_text(text, ctx.u(max_w), ctx.u(max_h), ctx.u(start_size), min_size=ctx.u(34),
+                            path=ctx.font_path)
+    en = entrance(kind, t, start)
+    size = max(6, int(f.size * en["scale"]))
+    font = get_font(size, 800, ctx.font_path) if en["scale"] != 1.0 else f
+    lh2 = lh * en["scale"]
+    block_h = len(lines) * lh
+    y0 = ctx.u(top) + (block_h - len(lines) * lh2) / 2 + ctx.u(en["dy"])
+    chars = None
+    if kind == "typewriter":
+        total = sum(len(x) + 1 for x in lines)
+        chars = int(total * en["frac"])
+    draw_lines(d, ctx, lines, font, lh2, ctx.w / 2 + ctx.u(en["dx"]), y0, color or ctx.text, en["alpha"] * ga,
+               chars=chars)
+    return ctx.u(top) + block_h
+
+
+def anim_kind(scene: Scene) -> str:
+    return DEFAULT_ANIM[scene.template] if scene.animation == "auto" else scene.animation
+
+
+# ---------- шаблоны ----------
+def tpl_title(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    bottom = main_text(d, ctx, s.text, anim_kind(s), t, 640, 900, 600, 128, ga=ga)
+    bw = ctx.u(360) * ease_out(prog(t, 0.35, 0.6))
+    y = bottom + ctx.u(40)
+    d.rounded_rectangle((ctx.w / 2 - bw / 2, y, ctx.w / 2 + bw / 2 + 1, y + ctx.u(14)), radius=ctx.u(7),
+                        fill=ctx.accent + (_a(ga),))
+    if s.subtext:
+        p = ease_out(prog(t, 0.6, 0.6))
+        f, lines, lh = fit_text(s.subtext, ctx.u(860), ctx.u(300), ctx.u(52), weight=500, path=ctx.font_path)
+        draw_lines(d, ctx, lines, f, lh, ctx.w / 2, y + ctx.u(90) + ctx.u(40) * (1 - p), ctx.muted, p * ga)
+
+
+def tpl_bullets(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    bottom = main_text(d, ctx, s.text, "fade" if anim_kind(s) == "slide" else anim_kind(s), t, 300, 920, 330, 92,
+                       ga=ga)
+    items = s.items or ([s.subtext] if s.subtext else [])
+    y = max(bottom + ctx.u(90), ctx.u(700))
+    f = get_font(ctx.u(56), 600, ctx.font_path)
+    for i, it in enumerate(items[:6]):
+        p = ease_out(prog(t, 0.45 + i * 0.35, 0.55))
+        if p <= 0:
+            break
+        x = ctx.u(110) - ctx.u(120) * (1 - p)
+        lines = wrap(it, f, ctx.u(780))[:3]
+        sq = ctx.u(26)
+        d.rounded_rectangle((x, y + ctx.u(14), x + sq, y + ctx.u(14) + sq), radius=ctx.u(6),
+                            fill=ctx.accent + (_a(p * ga),))
+        draw_lines(d, ctx, lines, f, ctx.u(68), 0, y, ctx.text, p * ga, align="left", x_left=x + ctx.u(60))
+        y += len(lines) * ctx.u(68) + ctx.u(46)
+
+
+def parse_bar(item: str) -> tuple[str, float]:
+    import re
+    m = re.search(r"(-?\d+(?:[.,]\d+)?)\s*%?\s*$", item.strip())
+    if not m:
+        return item.strip(), 0.0
+    label = item[:m.start()].strip(" :—-–=")
+    return label or item.strip(), float(m.group(1).replace(",", "."))
+
+
+def tpl_bar_chart(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    bottom = main_text(d, ctx, s.text, anim_kind(s), t, 280, 920, 330, 88, ga=ga)
+    bars = [parse_bar(x) for x in (s.items or [])][:6] or [("—", 1.0)]
+    vmax = max((abs(v) for _, v in bars), default=1) or 1
+    y = max(bottom + ctx.u(100), ctx.u(660))
+    lf = get_font(ctx.u(44), 600, ctx.font_path)
+    vf = get_font(ctx.u(48), 800, ctx.font_path)
+    full = ctx.u(820)
+    for i, (label, v) in enumerate(bars):
+        p = ease_out(prog(t, 0.4 + i * 0.22, 0.9))
+        a = clamp(prog(t, 0.4 + i * 0.22, 0.3)) * ga
+        d.text((ctx.u(110), y), wrap(label, lf, ctx.u(860))[0], font=lf, fill=ctx.muted + (_a(a),), anchor="la")
+        by = y + ctx.u(62)
+        bw = max(ctx.u(12), full * abs(v) / vmax * p)
+        d.rounded_rectangle((ctx.u(110), by, ctx.u(110) + bw, by + ctx.u(56)), radius=ctx.u(14),
+                            fill=ctx.accent + (_a(a),))
+        shown = v * p
+        txt = f"{shown:.0f}" if float(v).is_integer() else f"{shown:.1f}"
+        d.text((ctx.u(110) + bw + ctx.u(22), by + ctx.u(28)), txt, font=vf, fill=ctx.text + (_a(a),), anchor="lm")
+        y += ctx.u(170)
+
+
+def tpl_quote(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    p = ease_back(prog(t, 0.0, 0.5))
+    qf = get_font(max(6, int(ctx.u(360) * (0.5 + 0.5 * p))), 900, ctx.font_path)
+    d.text((ctx.u(90), ctx.u(330)), "“", font=qf, fill=ctx.accent + (_a(clamp(p) * ga),), anchor="lt")
+    bottom = main_text(d, ctx, s.text, anim_kind(s), t, 720, 900, 700, 90, start=0.25, ga=ga)
+    if s.subtext:
+        typing_end = 0.25 + (1.6 if anim_kind(s) == "typewriter" else 0.4)
+        pa = ease_out(prog(t, typing_end, 0.5))
+        f = get_font(ctx.u(48), 500, ctx.font_path)
+        d.text((ctx.w / 2, bottom + ctx.u(70)), "— " + s.subtext, font=f, fill=ctx.muted + (_a(pa * ga),),
+               anchor="ma")
+
+
+def tpl_cta(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    bottom = main_text(d, ctx, s.text, anim_kind(s), t, 620, 900, 520, 110, ga=ga)
+    p = ease_back(prog(t, 0.5, 0.6))
+    if p <= 0:
+        return
+    pulse = 1 + 0.04 * math.sin(max(0.0, t - 1.1) * 5)
+    label = s.subtext or "Подписывайся"
+    f = get_font(max(6, int(ctx.u(54) * p * pulse)), 800, ctx.font_path)
+    tw = f.getlength(label)
+    bw, bh = tw + ctx.u(120) * p, ctx.u(130) * p * pulse
+    cy = bottom + ctx.u(170)
+    d.rounded_rectangle((ctx.w / 2 - bw / 2, cy - bh / 2, ctx.w / 2 + bw / 2, cy + bh / 2), radius=int(bh / 2),
+                        fill=ctx.accent + (_a(clamp(p) * ga),))
+    d.text((ctx.w / 2, cy), label, font=f, fill=ctx.dark + (_a(clamp(p) * ga),), anchor="mm")
+
+
+def _star(cx, cy, r_out, r_in, n=5, rot=-math.pi / 2):
+    pts = []
+    for i in range(n * 2):
+        r = r_out if i % 2 == 0 else r_in
+        a = rot + i * math.pi / n
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def draw_icon(d, ctx: Ctx, kind: str, cx: float, cy: float, r: float, alpha: float, rot: float = 0.0):
+    fill = ctx.accent + (_a(alpha),)
+    if kind == "square":
+        pts = [(cx + r * math.cos(rot + math.pi / 4 + k * math.pi / 2), cy + r * math.sin(rot + math.pi / 4 + k * math.pi / 2))
+               for k in range(4)]
+        d.polygon(pts, fill=fill)
+    elif kind == "triangle":
+        d.polygon([(cx + r * math.cos(rot - math.pi / 2 + k * 2 * math.pi / 3),
+                    cy + r * math.sin(rot - math.pi / 2 + k * 2 * math.pi / 3)) for k in range(3)], fill=fill)
+    elif kind == "star":
+        d.polygon(_star(cx, cy, r, r * 0.45, rot=rot - math.pi / 2), fill=fill)
+    elif kind == "ring":
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=fill, width=max(2, int(r * 0.22)))
+    elif kind == "bolt":
+        pts = [(0.15, -1), (-0.55, 0.1), (-0.05, 0.1), (-0.2, 1), (0.55, -0.15), (0.05, -0.15)]
+        d.polygon([(cx + x * r, cy + y * r) for x, y in pts], fill=fill)
+    else:
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill)
+
+
+def tpl_icon_text(d, ctx: Ctx, s: Scene, t: float, ga: float):
+    p = ease_back(prog(t, 0.0, 0.7))
+    kind = s.icon or ("star", "circle", "triangle", "bolt", "square", "ring")[len(s.text) % 6]
+    r = ctx.u(170) * max(0.0, p)
+    if r > 1:
+        draw_icon(d, ctx, kind, ctx.w / 2, ctx.u(620), r, clamp(p) * ga, rot=0.15 * math.sin(t * 1.5))
+    bottom = main_text(d, ctx, s.text, anim_kind(s), t, 930, 900, 480, 96, start=0.3, ga=ga)
+    if s.subtext:
+        pa = ease_out(prog(t, 0.8, 0.5))
+        f, lines, lh = fit_text(s.subtext, ctx.u(860), ctx.u(300), ctx.u(48), weight=500, path=ctx.font_path)
+        draw_lines(d, ctx, lines, f, lh, ctx.w / 2, bottom + ctx.u(50), ctx.muted, pa * ga)
+
+
+TEMPLATE_DRAW = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_bar_chart, "quote": tpl_quote,
+                 "cta": tpl_cta, "icon_text": tpl_icon_text}
+
+
+# ---------- кадр ----------
+def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, total: float,
+                 index: int = 0, transitions: bool = True) -> Image.Image:
+    frame = ctx.background().copy()
+    bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - ctx._blob.width / 2)
+    by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - ctx._blob.height / 2)
+    sx, sy = max(0, -bx), max(0, -by)
+    frame.alpha_composite(ctx._blob, (max(0, bx), max(0, by)), (sx, sy))
+    overlay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(overlay)
+    ga = 1.0
+    if transitions:
+        ga = clamp(t / FADE_IN) if index > 0 else 1.0
+        ga *= clamp((dur - t) / FADE_OUT)
+    TEMPLATE_DRAW[scene.template](d, ctx, scene, t, ga)
+    # прогресс ролика
+    d.rectangle((0, 0, int(ctx.w * clamp(global_t / total if total else 0)), ctx.u(10)), fill=ctx.accent + (200,))
+    if ctx._logo is not None:
+        overlay.alpha_composite(ctx._logo, (ctx.w - ctx._logo.width - ctx.u(50), ctx.u(60)))
+    frame.alpha_composite(overlay)
+    if transitions and index > 0 and t < WIPE:
+        # акцентная «шторка» между сценами
+        p = t / WIPE
+        wipe = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(wipe)
+        x = -ctx.w * 0.6 + (ctx.w * 2.2) * ease_out(p)
+        band = ctx.u(260)
+        wd.polygon([(x, 0), (x + band, 0), (x + band - ctx.u(500), ctx.h), (x - ctx.u(500), ctx.h)],
+                   fill=ctx.accent + (_a(0.9 * (1 - p)),))
+        frame.alpha_composite(wipe)
+    return frame.convert("RGB")
+
+
+def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: float | None = None) -> bytes:
+    ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
+    t = at if at is not None else min(scene.duration_s - 0.01, max(2.2, scene.duration_s * 0.8))
+    img = render_frame(ctx, scene, t, scene.duration_s + 10, t, scene.duration_s, 0, transitions=False)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+# ---------- видео ----------
+ProgressCb = Callable[[float], None]
+
+
+def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb]):
+    total = sum(durations)
+    n_total = max(1, int(round(total * fps)))
+    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+           "-s", f"{ctx.w}x{ctx.h}", "-r", str(fps), "-i", "-",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-movflags", "+faststart", str(out)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    done = 0
+    start_t = 0.0
+    try:
+        for idx, (scene, dur) in enumerate(zip(script.scenes, durations)):
+            n = int(round((start_t + dur) * fps)) - int(round(start_t * fps))
+            for k in range(n):
+                t = k / fps
+                img = render_frame(ctx, scene, t, dur, start_t + t, total, idx)
+                proc.stdin.write(img.tobytes())
+                done += 1
+                if cb and done % 10 == 0:
+                    cb(min(0.95, done / n_total * 0.95))
+            start_t += dur
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
+    err = proc.stderr.read().decode("utf-8", "replace")
+    if proc.wait() != 0:
+        raise RuntimeError("ffmpeg: " + err[-400:])
+
+
+def _mix_audio(video: Path, out: Path, voice: list[tuple[float, Path]], music: Optional[Path], total: float,
+               music_volume: float):
+    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(video)]
+    filters, labels = [], []
+    for i, (start, wav) in enumerate(voice, start=1):
+        cmd += ["-i", str(wav)]
+        ms = int(start * 1000)
+        filters.append(f"[{i}:a]aresample=44100,adelay={ms}|{ms}[v{i}]")
+        labels.append(f"[v{i}]")
+    if music:
+        mi = len(voice) + 1
+        cmd += ["-stream_loop", "-1", "-i", str(music)]
+        fade_st = max(0.0, total - 1.5)
+        filters.append(f"[{mi}:a]aresample=44100,volume={music_volume},atrim=0:{total:.3f},"
+                       f"afade=t=out:st={fade_st:.3f}:d=1.5[m]")
+        labels.append("[m]")
+    filters.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=longest,"
+                                      f"atrim=0:{total:.3f}[aout]")
+    cmd += ["-filter_complex", ";".join(filters), "-map", "0:v", "-map", "[aout]", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg (звук): " + r.stderr.decode("utf-8", "replace")[-400:])
+
+
+def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, music: Optional[Path] = None,
+                 music_volume: float = 0.18, fps: int = FPS, scale: float = 1.0,
+                 progress: Optional[ProgressCb] = None) -> Path:
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
+    with tempfile.TemporaryDirectory(prefix="cf_") as tmp:
+        tmpd = Path(tmp)
+        durations = [s.duration_s for s in script.scenes]
+        voice: list[tuple[float, Path]] = []
+        if tts is not None and getattr(tts, "name", "none") != "none":
+            wavs = []
+            for i, s in enumerate(script.scenes):
+                text = s.voiceover or " ".join([s.text] + (s.items or []))
+                wav = tmpd / f"vo_{i}.wav"
+                dur = tts.synthesize(text, wav)
+                durations[i] = max(durations[i], dur + 0.4)
+                wavs.append(wav)
+            st = 0.0
+            for i, wav in enumerate(wavs):
+                voice.append((st + 0.15, wav))
+                st += durations[i]
+        has_audio = bool(voice) or (music is not None and Path(music).is_file())
+        video_only = tmpd / "video.mp4" if has_audio else out
+        _encode(ctx, script, durations, video_only, fps, progress)
+        if has_audio:
+            _mix_audio(video_only, out, voice, Path(music) if music and Path(music).is_file() else None,
+                       sum(durations), music_volume)
+    if progress:
+        progress(1.0)
+    return out

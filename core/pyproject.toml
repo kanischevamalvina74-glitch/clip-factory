@@ -1,0 +1,9 @@
+[project]
+name = "clipfactory"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Clip Factory core: script generation and motion-graphics video rendering"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

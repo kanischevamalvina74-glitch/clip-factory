@@ -1,0 +1,348 @@
+"""HTTP API ядра Clip Factory (FastAPI, 127.0.0.1:8790)."""
+from __future__ import annotations
+
+import logging
+import shutil
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Callable, Optional
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field, ValidationError
+
+from . import __version__
+from .config import SettingsStore, default_data_dir
+from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
+from .product import PRODUCT
+from .render import preview_png, render_video
+from .script import TEMPLATES, Script, clean_text, generate_script, revise_script
+from .store import Store
+from .tts import make_tts, voices_info
+
+log = logging.getLogger("clipfactory")
+
+
+class SeriesIn(BaseModel):
+    theme: str = Field(..., min_length=2, max_length=500)
+    count: int = Field(3, ge=1, le=20)
+    length_s: int = Field(30, ge=8, le=90)
+    voice: Optional[str] = None
+    auto_render: bool = False
+
+
+class ProjectIn(BaseModel):
+    title: Optional[str] = None
+    theme: Optional[str] = None
+    length_s: int = Field(30, ge=8, le=90)
+    script: Optional[Script] = None
+
+
+class ProjectPatch(BaseModel):
+    title: Optional[str] = None
+    script: Optional[Script] = None
+
+
+class ChatIn(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1000)
+
+
+def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[], LLMClient]] = None,
+               start_worker: bool = True, render_scale: float = 1.0) -> FastAPI:
+    data = Path(data_dir or default_data_dir())
+    (data / "renders").mkdir(parents=True, exist_ok=True)
+    (data / "uploads").mkdir(parents=True, exist_ok=True)
+    settings = SettingsStore(data)
+    store = Store(data / "clipfactory.sqlite3")
+    gen_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cf-gen")
+    wake = threading.Event()
+
+    def llm() -> LLMClient:
+        if llm_factory:
+            return llm_factory()
+        return make_client(settings.load().llm)
+
+    app = FastAPI(title="Clip Factory Core", version=__version__)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^(https?://(127\.0\.0\.1|localhost)(:\d+)?|tauri://localhost|https?://tauri\.localhost)$",
+        allow_methods=["*"], allow_headers=["*"],
+    )
+    app.state.store = store
+    app.state.settings = settings
+
+    # ---------- worker ----------
+    def run_job(job: dict) -> None:
+        jid, pid = job["id"], job["project_id"]
+        p = store.get_project(pid)
+        if not p or not p.get("script"):
+            store.set_job(jid, status="error", error="Нет сценария")
+            return
+        store.set_job(jid, status="rendering", progress=0.0)
+        s = settings.load()
+        out = data / "renders" / f"{pid}.mp4"
+        last = [0.0]
+
+        def cb(f: float) -> None:
+            if f - last[0] >= 0.02 or f >= 1.0:
+                last[0] = f
+                store.set_job(jid, progress=round(f, 3))
+
+        try:
+            script = Script.model_validate(p["script"])
+            tts = make_tts(s.tts)
+            if tts.name != "none" and not tts.available():
+                tts = None
+            music = p.get("music_path")
+            render_video(script, s.brand, out, tts=tts, music=Path(music) if music else None,
+                         music_volume=s.tts.music_volume, scale=render_scale, progress=cb)
+            store.update_project(pid, video_path=str(out))
+            store.set_job(jid, status="done", progress=1.0)
+        except Exception as e:  # noqa: BLE001
+            log.exception("render failed")
+            store.set_job(jid, status="error", error=str(e)[:500])
+
+    def worker() -> None:
+        while True:
+            job = store.next_queued()
+            if job:
+                run_job(job)
+                continue
+            wake.wait(1.0)
+            wake.clear()
+
+    if start_worker:
+        threading.Thread(target=worker, name="cf-render", daemon=True).start()
+    app.state.run_pending = lambda: [run_job(j) for j in iter(store.next_queued, None)]
+
+    def enqueue(pid: str) -> dict:
+        existing = store.active_job(pid)
+        if existing:
+            return existing
+        job = store.enqueue(pid)
+        wake.set()
+        return job
+
+    def generate_into(pid: str, theme: str, length_s: int, variant: Optional[int], total: Optional[int],
+                      auto_render: bool) -> None:
+        try:
+            script = generate_script(llm(), theme, length_s, variant=variant, total=total)
+            store.update_project(pid, title=script.title, script=script.model_dump(), state="draft", error=None)
+            if auto_render:
+                enqueue(pid)
+        except (LLMError, ValueError) as e:
+            store.update_project(pid, state="error", error=str(e)[:500])
+        except Exception as e:  # noqa: BLE001
+            log.exception("generation failed")
+            store.update_project(pid, state="error", error=f"Ошибка генерации: {type(e).__name__}")
+
+    def must(pid: str) -> dict:
+        p = store.get_project(pid)
+        if not p:
+            raise HTTPException(404, "Проект не найден")
+        return p
+
+    # ---------- system ----------
+    @app.get("/api/health")
+    def health():
+        s = settings.load()
+        return {"ok": True, "version": __version__, "provider": s.llm.provider,
+                "model": s.llm.ollama_model if s.llm.provider == "ollama" else s.llm.api_model,
+                "product": PRODUCT}
+
+    @app.get("/api/settings")
+    def get_settings():
+        return settings.public()
+
+    @app.put("/api/settings")
+    def put_settings(patch: dict):
+        try:
+            return settings.public(settings.update(patch))
+        except ValidationError as e:
+            raise HTTPException(422, f"Неверные настройки: {e.errors()[0].get('msg')}") from None
+
+    @app.post("/api/settings/test")
+    def test_settings(patch: Optional[dict] = None):
+        s = settings.load()
+        if patch:
+            import json
+            d = json.loads(s.model_dump_json())
+            llm_patch = {k: v for k, v in (patch.get("llm") or {}).items()
+                         if not (k == "api_key" and (not v or "•" in str(v))) and k != "api_key_set"}
+            d["llm"].update(llm_patch)
+            from .config import Settings
+            s = Settings.model_validate(d)
+        return test_connection(s.llm)
+
+    @app.get("/api/llm/models")
+    def models(base_url: Optional[str] = None):
+        try:
+            return {"models": list_ollama_models(base_url or settings.load().llm.ollama_base_url)}
+        except LLMError as e:
+            raise HTTPException(502, str(e)) from None
+
+    @app.get("/api/templates")
+    def templates():
+        return [{"id": k, "description": v} for k, v in TEMPLATES.items()]
+
+    @app.get("/api/voices")
+    def voices():
+        return voices_info(settings.load().tts)
+
+    @app.post("/api/brand/logo")
+    async def upload_logo(file: UploadFile = File(...)):
+        ext = Path(file.filename or "logo.png").suffix.lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+            raise HTTPException(400, "Логотип: PNG, JPG или WEBP")
+        dst = data / "uploads" / f"logo{ext}"
+        dst.write_bytes((await file.read())[:10_000_000])
+        settings.update({"brand": {"logo_path": str(dst)}})
+        return settings.public()
+
+    @app.delete("/api/brand/logo")
+    def delete_logo():
+        settings.update({"brand": {"logo_path": None}})
+        return settings.public()
+
+    # ---------- series ----------
+    @app.post("/api/series")
+    def create_series(body: SeriesIn):
+        theme = clean_text(body.theme, 500)
+        sr = store.create_series(theme, body.count, body.length_s, body.voice)
+        for i in range(body.count):
+            p = store.create_project(title=f"{theme[:60]} · {i + 1}", theme=theme, series_id=sr["id"],
+                                     state="generating")
+            gen_pool.submit(generate_into, p["id"], theme, body.length_s, i + 1, body.count, body.auto_render)
+        return {**sr, "projects": store.list_projects(sr["id"])}
+
+    @app.get("/api/series")
+    def list_series():
+        return [{**s, "projects": store.list_projects(s["id"])} for s in store.list_series()]
+
+    @app.get("/api/series/{sid}")
+    def get_series(sid: str):
+        s = store.get_series(sid)
+        if not s:
+            raise HTTPException(404, "Серия не найдена")
+        return {**s, "projects": store.list_projects(sid)}
+
+    # ---------- projects ----------
+    @app.get("/api/projects")
+    def list_projects():
+        return store.list_projects()
+
+    @app.post("/api/projects")
+    def create_project(body: ProjectIn):
+        if body.script:
+            return store.create_project(body.title or body.script.title, body.theme or "",
+                                        script=body.script.model_dump())
+        if not body.theme:
+            raise HTTPException(400, "Нужна тема или готовый сценарий")
+        theme = clean_text(body.theme, 500)
+        p = store.create_project(body.title or theme[:60], theme, state="generating")
+        gen_pool.submit(generate_into, p["id"], theme, body.length_s, None, None, False)
+        return store.get_project(p["id"])
+
+    @app.get("/api/projects/{pid}")
+    def get_project(pid: str):
+        return must(pid)
+
+    @app.put("/api/projects/{pid}")
+    def put_project(pid: str, body: ProjectPatch):
+        must(pid)
+        fields: dict = {}
+        if body.title is not None:
+            fields["title"] = clean_text(body.title, 120) or "Без названия"
+        if body.script is not None:
+            fields["script"] = body.script.model_dump()
+            fields["state"] = "draft"
+        return store.update_project(pid, **fields)
+
+    @app.delete("/api/projects/{pid}")
+    def delete_project(pid: str):
+        must(pid)
+        store.delete_project(pid)
+        return {"ok": True}
+
+    @app.post("/api/projects/{pid}/regenerate")
+    def regenerate(pid: str):
+        p = must(pid)
+        if not p.get("theme"):
+            raise HTTPException(400, "У проекта нет темы")
+        store.update_project(pid, state="generating", error=None)
+        gen_pool.submit(generate_into, pid, p["theme"], 30, None, None, False)
+        return store.get_project(pid)
+
+    @app.post("/api/projects/{pid}/chat")
+    def chat(pid: str, body: ChatIn):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        try:
+            new = revise_script(llm(), Script.model_validate(p["script"]), body.message)
+        except LLMError as e:
+            raise HTTPException(502, str(e)) from None
+        updated = store.update_project(pid, script=new.model_dump(), title=new.title, state="draft")
+        return {"reply": f"Готово: {len(new.scenes)} сцен, ~{round(new.total_s)} с.", "project": updated}
+
+    @app.get("/api/projects/{pid}/scenes/{idx}/preview.png")
+    def preview(pid: str, idx: int, scale: float = 0.4, t: Optional[float] = None):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        script = Script.model_validate(p["script"])
+        if not 0 <= idx < len(script.scenes):
+            raise HTTPException(404, "Нет такой сцены")
+        png = preview_png(script.scenes[idx], settings.load().brand, scale=max(0.1, min(1.0, scale)), at=t)
+        return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/projects/{pid}/music")
+    async def upload_music(pid: str, file: UploadFile = File(...)):
+        must(pid)
+        ext = Path(file.filename or "music.mp3").suffix.lower()
+        if ext not in (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"):
+            raise HTTPException(400, "Музыка: MP3, WAV, OGG, M4A, AAC или FLAC")
+        dst = data / "uploads" / f"music_{pid}{ext}"
+        dst.write_bytes((await file.read())[:60_000_000])
+        return store.update_project(pid, music_path=str(dst))
+
+    @app.delete("/api/projects/{pid}/music")
+    def delete_music(pid: str):
+        must(pid)
+        return store.update_project(pid, music_path=None)
+
+    @app.post("/api/projects/{pid}/render")
+    def render(pid: str):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        return enqueue(pid)
+
+    @app.get("/api/projects/{pid}/video")
+    def video(pid: str):
+        must(pid)
+        path = store.video_path(pid)
+        if not path or not Path(path).is_file():
+            raise HTTPException(404, "Видео ещё не отрендерено")
+        return FileResponse(path, media_type="video/mp4", filename=f"clip-{pid}.mp4")
+
+    @app.get("/api/jobs")
+    def jobs():
+        return store.queue()
+
+    return app
+
+
+def run() -> None:
+    import uvicorn
+    logging.basicConfig(level=logging.INFO)
+    if not shutil.which("ffmpeg"):
+        log.info("Системный ffmpeg не найден — будет использован imageio-ffmpeg")
+    uvicorn.run(create_app(), host="127.0.0.1", port=8790, log_level="info")
+
+
+if __name__ == "__main__":
+    run()
