@@ -86,7 +86,18 @@ def main() -> None:
         mods = req("GET", "/api/modules")
         print("== модули:", [(m["id"], m["installed"]) for m in mods["modules"]], "frozen:", mods["frozen"])
         assert mods["frozen"] is True, "ядро должно быть собранным exe"
-        assert {"torch", "mediapipe"} <= {m["id"] for m in mods["modules"]}
+        assert "torch" in {m["id"] for m in mods["modules"]}
+
+        print("== персонаж по фото (OpenCV)")
+        photo = (ROOT / "core" / "tests" / "data" / "astronaut.jpg").read_bytes()
+        boundary = "cfsmoke"
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.jpg\"\r\n"
+                "Content-Type: image/jpeg\r\n\r\n").encode() + photo + f"\r\n--{boundary}--\r\n".encode()
+        r = urllib.request.Request(URL + "/api/character/from-photo", data=body, method="POST",
+                                   headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with LOCAL.open(r, timeout=120) as resp:
+            ch = json.loads(resp.read().decode("utf-8"))
+        print("персонаж:", sorted(ch)[:8])
 
         print("== голос", VOICE)
         req("POST", f"/api/voices/{VOICE}/download")

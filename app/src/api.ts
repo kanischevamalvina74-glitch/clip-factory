@@ -1,8 +1,14 @@
 import type {
+  CharCatalog,
+  CharPose,
+  CharSvg,
+  Character,
+  CharacterUse,
   DownloadState,
   Job,
   MusicTrack,
   MyVoiceStatus,
+  PhotoResult,
   Project,
   ProjectAudio,
   Recordings,
@@ -61,7 +67,14 @@ export const api = {
   saveAudio: (id: string, audio: ProjectAudio) =>
     req<Project>(`/api/projects/${id}`, { method: "PUT", body: json({ audio }) }),
   series: () => req<Series[]>("/api/series"),
-  createSeries: (b: { theme: string; count: number; length_s: number; voice?: string; auto_render?: boolean }) =>
+  createSeries: (b: {
+    theme: string;
+    count: number;
+    length_s: number;
+    voice?: string;
+    character?: Partial<CharacterUse>;
+    auto_render?: boolean;
+  }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),
   project: (id: string) => req<Project>(`/api/projects/${id}`),
   saveProject: (id: string, b: { title?: string; script?: Script }) =>
@@ -112,4 +125,20 @@ export const api = {
   profilePreviewUrl: (id: string, voice: string, speed: number) =>
     `${CORE_URL}/api/myvoice/profiles/${id}/preview.wav?voice=${encodeURIComponent(voice)}&speed=${speed.toFixed(2)}`,
   videoUrl: (id: string, bust: number) => `${CORE_URL}/api/projects/${id}/video?v=${bust}`,
+  // персонажи
+  charCatalog: () => req<CharCatalog>("/api/character/catalog"),
+  charSvg: (character: Character, pose: CharPose = {}) =>
+    req<CharSvg>("/api/character/svg", { method: "POST", body: json({ character, pose }) }),
+  characters: () => req<Character[]>("/api/characters"),
+  createCharacter: (c: Character) => req<Character>("/api/characters", { method: "POST", body: json(c) }),
+  saveCharacter: (c: Character) => req<Character>(`/api/characters/${c.id}`, { method: "PUT", body: json(c) }),
+  deleteCharacter: (id: string) => req<{ ok: boolean }>(`/api/characters/${id}`, { method: "DELETE" }),
+  charFromPhoto: (f: File, style: string, name?: string) => {
+    const fd = new FormData();
+    fd.append("file", f);
+    const q = new URLSearchParams({ style, ...(name ? { name } : {}) });
+    return req<PhotoResult>(`/api/character/from-photo?${q}`, { method: "POST", body: fd });
+  },
+  saveProjectCharacter: (id: string, character: Partial<CharacterUse>) =>
+    req<Project>(`/api/projects/${id}`, { method: "PUT", body: json({ character }) }),
 };

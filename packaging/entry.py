@@ -60,10 +60,19 @@ def _selftest() -> int:
     import shutil
 
     ok = True
-    for name in ("fastapi", "uvicorn", "PIL", "multipart", "clipfactory.main"):
+    for name in ("fastapi", "uvicorn", "PIL", "multipart", "numpy", "cv2", "silero_stress", "clipfactory.main"):
         found = importlib.util.find_spec(name) is not None
         print(f"{name}: {'ok' if found else 'НЕТ'}")
         ok &= found
+    import importlib
+
+    for name in ("numpy", "cv2"):  # реально импортируем: нативные библиотеки должны загрузиться
+        try:
+            mod = importlib.import_module(name)
+            print(f"import {name}: ok {getattr(mod, '__version__', '')}")
+        except Exception as e:  # noqa: BLE001
+            print(f"import {name}: НЕТ ({type(e).__name__}: {e})")
+            ok = False
     from clipfactory.config import DEFAULT_FONT
 
     print(f"font: {'ok' if DEFAULT_FONT.is_file() else 'НЕТ'} {DEFAULT_FONT}")

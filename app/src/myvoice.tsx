@@ -3,6 +3,7 @@ import { api } from "./api";
 import { formatMb, playUrl } from "./audio";
 import type { MyVoiceStatus, Project, Recordings, Script } from "./types";
 import { Field } from "./ui";
+import { Icon } from "./icons";
 
 /** Запись с микрофона через MediaRecorder. Возвращает Blob (обычно webm/ogg) — ядро само переводит в WAV. */
 export function useRecorder() {
@@ -48,7 +49,7 @@ export function useRecorder() {
   return { recording, seconds, err, start, stop };
 }
 
-/** Кнопки «● Записать / ■ Стоп / Загрузить файл» для одного фрагмента. */
+/** Кнопки «Записать / Стоп / Загрузить файл» для одного фрагмента. */
 export function RecordControl({
   onBlob,
   label = "Записать",
@@ -64,11 +65,11 @@ export function RecordControl({
     <div className="row gap-s wrap">
       {!r.recording ? (
         <button className="btn ghost small" disabled={busy} onClick={() => void r.start(onBlob)}>
-          ● {label}
+          <Icon name="record" size={14} className="rec-dot" /> {label}
         </button>
       ) : (
         <button className="btn primary small" onClick={r.stop}>
-          ■ Стоп · {r.seconds} с
+          <Icon name="stop" size={14} /> Стоп · {r.seconds} с
         </button>
       )}
       <button className="btn ghost small" disabled={busy || r.recording} onClick={() => file.current?.click()}>
@@ -131,7 +132,7 @@ export function RecordingEditor({
         {dur ? (
           <>
             <button className="btn ghost small" onClick={() => void playUrl(api.recordingUrl(project.id, key, bust))}>
-              ▶ {dur.toFixed(1)} с
+              <Icon name="play" size={14} /> {dur.toFixed(1)} с
             </button>
             <button
               className="btn ghost small"
@@ -221,15 +222,17 @@ export default function MyVoicePage() {
   return (
     <div className="page pad">
       <h1>Мой голос</h1>
-      <p className="muted">
+      <p className="lead">
         Два способа: записать озвучку своим голосом прямо в редакторе (шаг «Озвучка» → голос «Моя запись») или создать
         профиль голоса — тогда любой голос Piper или Silero будет звучать вашим тембром. Всё работает локально,
         образцы и профили хранятся только на этом компьютере.
       </p>
-      {st.needs && <div className="banner error">Перенос тембра: {st.needs}</div>}
+      {st.needs && <div className="notice error">Перенос тембра: {st.needs}</div>}
 
-      <div className="narrow stack">
-        <h3>Модель переноса тембра (OpenVoice V2, MIT)</h3>
+      <div className="mv-grid">
+      <section className="panel">
+        <div className="panel-head">Модель переноса тембра · OpenVoice V2, MIT</div>
+        <div className="panel-body mv-body">
         <div className="muted small">
           {formatMb(st.model_size_bytes)} · папка: {st.models_dir} · устройство: {st.device === "cuda" ? "видеокарта" : "процессор"}
         </div>
@@ -283,15 +286,19 @@ export default function MyVoicePage() {
             </button>
           </div>
         </Field>
+        </div>
+      </section>
 
-        <h3>Профили голоса</h3>
+      <section className="panel">
+        <div className="panel-head">Профили голоса</div>
+        <div className="panel-body mv-body">
         {st.profiles.length === 0 && <div className="muted small">Профилей пока нет.</div>}
         {st.profiles.map((p) => (
-          <div key={p.id} className="row gap-s wrap">
-            <span>{p.name}</span>
+          <div key={p.id} className="row gap-s wrap mv-profile">
+            <span className="voice-name">{p.name}</span>
             <span className="muted small">образец {p.sample_s} с</span>
             <button className="btn ghost small" onClick={() => void playUrl(api.profileSampleUrl(p.id))}>
-              ▶ Образец
+              <Icon name="play" size={14} /> Образец
             </button>
             <button
               className="btn ghost small"
@@ -301,8 +308,12 @@ export default function MyVoicePage() {
             </button>
           </div>
         ))}
+        </div>
+      </section>
 
-        <h3>Новый профиль</h3>
+      <section className="panel">
+        <div className="panel-head">Новый профиль</div>
+        <div className="panel-body mv-body">
         <div className="muted small">
           Запишите или загрузите {st.sample_min_s}–{st.sample_max_s} секунд спокойной речи без музыки и шума.
         </div>
@@ -311,7 +322,7 @@ export default function MyVoicePage() {
         </Field>
         <RecordControl onBlob={(b, n) => setSample({ b, name: n })} label="Записать образец" busy={busy} />
         {sample && <div className="muted small">Образец готов: {sample.name}</div>}
-        <label className="row gap-s">
+        <label className="row gap-s mv-consent">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           {st.consent_text}
         </label>
@@ -324,6 +335,8 @@ export default function MyVoicePage() {
         </button>
         {!st.model_installed && <div className="muted small">Сначала скачайте модель.</div>}
         {msg && <div className="muted">{msg}</div>}
+        </div>
+      </section>
       </div>
     </div>
   );

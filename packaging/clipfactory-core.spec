@@ -3,13 +3,24 @@
 # Результат: build/desktop/core/clipfactory-core.exe + _internal/ (идёт в установщик как ресурс).
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 CORE = ROOT / "core"
 
 # Piper (GPLv3) сюда не входит: он собирается отдельно (piper.spec) и вызывается как процесс.
 datas, binaries, hiddenimports = [], [], []
+# silero-stress (словари ударений, .pt) — ставится с --no-deps; без PyTorch из «Модулей» не работает.
+# OpenCV (персонажи по фото) и NumPy подхватываются хуками PyInstaller по импорту.
+for _pkg in ("silero_stress", "cv2"):  # cv2: каскады Хаара (cv2/data/*.xml) для поиска лица
+    try:
+        _d, _b, _h = collect_all(_pkg)
+    except Exception:  # пакет не установлен — собираем без него
+        continue
+    datas += _d
+    binaries += _b
+    hiddenimports += _h
+hiddenimports += ["cv2", "numpy"]
 # Данные пакета (шрифты, каталоги) берём прямо из исходников: все не-.py файлы.
 for f in (CORE / "clipfactory").rglob("*"):
     if f.is_file() and f.suffix not in (".py", ".pyc") and "__pycache__" not in f.parts:
@@ -43,9 +54,9 @@ a = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "torch", "mediapipe", "piper", "piper_tts", "onnxruntime",
+    excludes=["tkinter", "torch", "torchaudio", "piper", "piper_tts", "onnxruntime",
               # ffmpeg.exe кладётся рядом отдельно (build/desktop/bin), запасной imageio-ffmpeg не нужен.
-              "imageio_ffmpeg", "numpy", "matplotlib", "IPython", "pytest"],
+              "imageio_ffmpeg", "matplotlib", "IPython", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

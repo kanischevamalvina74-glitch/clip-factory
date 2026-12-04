@@ -8,6 +8,9 @@
 | **FFmpeg** 8.1 (сборка BtbN, win64, GPL, static) | `bin\ffmpeg.exe` | GNU GPL v3 (сборка включает libx264 и другие GPL-библиотеки) | https://github.com/BtbN/FFmpeg-Builds, исходники: https://ffmpeg.org/download.html |
 | **Piper** (`piper-tts` 1.9.0) с onnxruntime и espeak-ng | `piper\piper.exe`, `piper\_internal\` | GNU GPL v3 (Piper, espeak-ng); onnxruntime — MIT | https://github.com/OHF-Voice/piper1-gpl, https://pypi.org/project/piper-tts/ |
 | Python 3.12 и пакеты ядра (FastAPI, Starlette, Uvicorn, Pydantic, Pillow, httpx) | `core\_internal\` | PSF, MIT, BSD, HPND (Pillow) | https://www.python.org, https://pypi.org |
+| OpenCV (`opencv-python-headless`) | `core\_internal\cv2\` | Apache-2.0 (+ лицензии сторонних частей в `cv2\LICENSE-3RD-PARTY.txt`) | https://github.com/opencv/opencv-python |
+| NumPy | `core\_internal\numpy\` | BSD-3-Clause | https://numpy.org |
+| silero-stress 1.5 (словари ударений; работает только с PyTorch из «Модулей») | `core\_internal\silero_stress\` | MIT | https://pypi.org/project/silero-stress/ |
 | Шрифт Montserrat | `core\_internal\clipfactory\fonts\` | SIL OFL 1.1 | https://github.com/JulietaUla/Montserrat |
 | Tauri, WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
 
@@ -27,6 +30,6 @@ FFmpeg-сборка с H.264 (libx264) и Piper распространяются
 
 ## Что не входит в установщик
 
-- **Голоса Piper** и **музыка** — скачиваются в приложении по требованию, лицензии указаны в разделе «Голоса» README и в `MUSIC_LICENSES.md`.
-- **PyTorch**, **MediaPipe** и другие тяжёлые модули — ставятся пользователем отдельно («Настройки» → «Модули»).
+- **Голоса Piper/Silero**, модели OpenVoice и **музыка** — скачиваются в приложении по требованию, лицензии указаны в разделе «Голоса» README и в `MUSIC_LICENSES.md`.
+- **PyTorch** и другие тяжёлые модули — ставятся пользователем отдельно («Настройки» → «Модули»).
 - **Ollama** и языковые модели — ставятся отдельно.
