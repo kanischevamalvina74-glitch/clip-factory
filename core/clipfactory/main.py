@@ -22,6 +22,7 @@ from .render import preview_png, render_video
 from .script import TEMPLATES, Script, clean_text, generate_script, revise_script
 from .store import Store
 from .music import MusicLibrary
+from .modules import ensure_on_path, make_router as modules_router
 from .myvoice import REC_EXT, MyVoice, Recordings
 from .tts import PiperTTS, make_tts, voices_info
 from .voices import PREVIEW_TEXT, VoiceManager, clamp_speed, length_scale
@@ -127,6 +128,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                start_worker: bool = True, render_scale: float = 1.0, voices: Optional[VoiceManager] = None,
                music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
+    ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
     (data / "uploads").mkdir(parents=True, exist_ok=True)
     settings = SettingsStore(data)
@@ -167,6 +169,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             return None
         return ch, CharacterUse.model_validate(use_raw)
     app.state.myvoice = myvoice
+    app.include_router(modules_router(data))
 
     # ---------- worker ----------
     def run_job(job: dict) -> None:

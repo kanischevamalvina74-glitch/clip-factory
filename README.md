@@ -36,6 +36,35 @@
 
 ## Установка на Windows
 
+Готовый установщик собирает GitHub Actions (workflow «Windows installer»): откройте последний зелёный
+запуск → раздел **Artifacts** → `clip-factory-windows-installer` → внутри `Clip Factory_<версия>_x64-setup.exe`.
+
+1. Запустите установщик. Он не подписан цифровой подписью, поэтому Windows SmartScreen покажет
+   «Система Windows защитила ваш компьютер» — нажмите **«Подробнее» → «Выполнить в любом случае»**.
+2. На шаге «Папка установки» выберите диск с местом, например `D:\Clip Factory` (программа с ядром,
+   Piper и ffmpeg занимает ≈0,5–0,7 ГБ). Права администратора не нужны.
+3. На последнем шаге оставьте галочку «Создать ярлык на рабочем столе». Ярлык в меню «Пуск» создаётся всегда.
+4. При первом запуске видна заставка «Запускаю ядро…» (до минуты на HDD), затем открывается окно.
+
+Что уже внутри: ядро (Python не нужен), **Piper** для озвучки, **ffmpeg** для видео и OpenCV для персонажа по фото. Голоса и музыка
+скачиваются в приложении по требованию. **Ollama** ставится отдельно (https://ollama.com/download),
+либо в «Настройках» выберите OpenAI-совместимый API.
+
+- **Папка данных** (проекты, ролики, голоса, музыка, модули): по умолчанию `<папка установки>\data`,
+  меняется в «Настройки» → «Папка данных». Старые данные при смене папки не переносятся — скопируйте вручную.
+  Удаление программы папку `data` не трогает.
+- **Журналы**: `%APPDATA%\ClipFactory\logs` (`desktop.log` — оболочка, `core.log` — ядро); кнопка «Журналы» в настройках.
+- **Модули** («Настройки» → «Модули»): PyTorch (CPU, ≈1 ГБ) — нужен для голосов Silero и «Моего голоса» —
+  в установщик не входит. Раздел показывает, чего не хватает, и команду установки в папку модулей
+  (нужен Python 3.12 с python.org); загрузка прямо из приложения появится позже. OpenCV (персонаж по фото),
+  NumPy и словари ударений silero-stress уже внутри.
+- Повторный запуск ярлыка просто разворачивает уже открытое окно; при закрытии окна ядро завершается.
+- Сборка локально: `pip install -r core/requirements.txt -r packaging/requirements-desktop.txt`,
+  `pip install --no-deps -r packaging/requirements-desktop-nodeps.txt`, `python packaging/build_core.py --ffmpeg`, `cd app && npm ci && npm run build`,
+  `cd desktop && npm ci && npx tauri build --bundles nsis`. Лицензии сторонних частей — [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Установка из исходников (Windows)
+
 1. **Python 3.11+** — https://www.python.org/downloads/ (при установке отметьте «Add python.exe to PATH»).
 2. **Node.js 20+** (нужен для интерфейса) — https://nodejs.org/
 3. **ffmpeg** — по желанию: если его нет, ядро возьмёт встроенный из пакета `imageio-ffmpeg`.
@@ -284,6 +313,7 @@ docs/roadmap.md     этапы развития
 Проприетарная, все права защищены (см. `LICENSE`). Шрифт Montserrat — SIL OFL 1.1
 (`core/clipfactory/fonts/OFL.txt`), шрифт интерфейса Inter — SIL OFL 1.1 (встроен в сборку, без CDN).
 Графика персонажей — своя; лицензии шрифтов, тестового фото и новых зависимостей — в
-[ASSET_LICENSES.md](ASSET_LICENSES.md). Музыка библиотеки — CC0, см. [MUSIC_LICENSES.md](MUSIC_LICENSES.md).
+[ASSET_LICENSES.md](ASSET_LICENSES.md). В установщик входят ffmpeg и Piper (обе — GPLv3, отдельные программы),
+см. [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Музыка библиотеки — CC0, см. [MUSIC_LICENSES.md](MUSIC_LICENSES.md).
 Голоса Piper скачиваются пользователем, их лицензии — в таблице выше. Идея похожа на существующие сервисы генерации роликов, но код,
 дизайн и тексты — свои.
