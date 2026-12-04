@@ -13,6 +13,10 @@
 | silero-stress 1.5 (словари ударений; работает только с PyTorch из «Модулей») | `core\_internal\silero_stress\` | MIT | https://pypi.org/project/silero-stress/ |
 | Шрифт Montserrat | `core\_internal\clipfactory\fonts\` | SIL OFL 1.1 | https://github.com/JulietaUla/Montserrat |
 | Tauri, WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
+| keyring (хранение ключей Groq/NVIDIA в «Диспетчере учётных данных») | `core\_internal\keyring\` | MIT | https://pypi.org/project/keyring/ |
+
+Модели «Живых сцен» (Stable Diffusion 1.5, IP-Adapter, MuseTalk и др.), PyTorch и diffusers в установщик
+не входят — они качаются по требованию; их лицензии — в `LIVE_MODELS_LICENSES.md`.
 
 ## Почему ffmpeg и Piper — отдельные программы
 

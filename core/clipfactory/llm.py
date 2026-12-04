@@ -1,7 +1,8 @@
 """LLM-клиенты: Ollama (через OpenAI-совместимый /v1) и любой OpenAI-совместимый API."""
 from __future__ import annotations
 
-from typing import Protocol
+import time
+from typing import Callable, Optional, Protocol
 
 from urllib.parse import urlparse
 
@@ -30,7 +31,8 @@ class LLMClient(Protocol):
 
 class OpenAICompatClient:
     def __init__(self, base_url: str, model: str, api_key: str = "", timeout: float = 180, temperature: float = 0.7,
-                 structured: str = "json_object"):
+                 structured: str = "json_object", label: str = "Модель", retries_429: int = 3,
+                 sleep: Callable[[float], None] = time.sleep):
         self.base_url = base_url.rstrip("/")
         # "json_schema" (Ollama ≥ 0.5: строгая схема), "json_object" или "" — без формата
         self.structured = structured
@@ -38,6 +40,9 @@ class OpenAICompatClient:
         self._api_key = api_key
         self.timeout = timeout
         self.temperature = temperature
+        self.label = label
+        self.retries_429 = retries_429
+        self.sleep = sleep
 
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json", "X-Title": "Clip Factory"}
@@ -77,17 +82,47 @@ class OpenAICompatClient:
             raise LLMError("Неожиданный формат ответа модели") from None
 
     def _post(self, body: dict) -> httpx.Response:
-        try:
-            with _http(self.base_url, self.timeout) as c:
-                return c.post(f"{self.base_url}/chat/completions", json=body, headers=self._headers())
-        except httpx.HTTPError as e:
-            raise LLMError(f"Нет связи с моделью: {type(e).__name__}") from None
+        for attempt in range(self.retries_429 + 1):
+            try:
+                with _http(self.base_url, self.timeout) as c:
+                    r = c.post(f"{self.base_url}/chat/completions", json=body, headers=self._headers())
+            except httpx.HTTPError as e:
+                raise LLMError(f"Нет связи с моделью: {type(e).__name__}") from None
+            if r.status_code != 429:
+                break
+            if attempt == self.retries_429:
+                raise LLMError(f"{self.label}: превышен лимит запросов бесплатного тарифа. "
+                               "Подождите минуту и попробуйте снова.")
+            try:
+                wait = float(r.headers.get("retry-after", "") or 0)
+            except ValueError:
+                wait = 0.0
+            self.sleep(min(30.0, max(wait, 2.0 * (2 ** attempt))))
+        return r
 
 
-def make_client(s: LLMSettings) -> OpenAICompatClient:
+GROQ_BASE = "https://api.groq.com/openai/v1"
+NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
+GROQ_DEFAULT_MODELS = ("llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+
+KeyGetter = Callable[[str], str]
+
+
+def make_client(s: LLMSettings, keys: Optional[KeyGetter] = None) -> OpenAICompatClient:
     if s.provider == "ollama":
         return OpenAICompatClient(s.ollama_base_url.rstrip("/") + "/v1", s.ollama_model, "", s.timeout_s, s.temperature,
                                   structured="json_schema")
+    if s.provider == "groq":
+        key = keys("groq") if keys else ""
+        if not key:
+            raise LLMError("Groq: введите ключ в «Настройках» → «Облачные сервисы»")
+        return OpenAICompatClient(GROQ_BASE, s.groq_model or GROQ_DEFAULT_MODELS[0], key, s.timeout_s,
+                                  s.temperature, label="Groq")
+    if s.provider == "nvidia":
+        key = keys("nvidia") if keys else ""
+        if not key:
+            raise LLMError("NVIDIA: введите ключ в «Настройках» → «Облачные сервисы»")
+        return OpenAICompatClient(NVIDIA_BASE, s.nvidia_model, key, s.timeout_s, s.temperature, label="NVIDIA")
     return OpenAICompatClient(s.api_base_url, s.api_model, s.api_key, s.timeout_s, s.temperature)
 
 
@@ -101,7 +136,7 @@ def list_ollama_models(base_url: str, timeout: float = 5) -> list[str]:
         raise LLMError(f"Ollama недоступна по адресу {base_url}: {type(e).__name__}") from None
 
 
-def test_connection(s: LLMSettings) -> dict:
+def test_connection(s: LLMSettings, keys: Optional[KeyGetter] = None) -> dict:
     """Проверка подключения. Возвращает {ok, message, models?}."""
     if s.provider == "ollama":
         try:
@@ -112,10 +147,11 @@ def test_connection(s: LLMSettings) -> dict:
             return {"ok": False, "models": models,
                     "message": f"Ollama работает, но модели «{s.ollama_model}» нет. Выполните: ollama pull {s.ollama_model}"}
         return {"ok": True, "models": models, "message": f"Ollama работает, модель {s.ollama_model} найдена"}
-    if not s.api_key:
+    if s.provider == "openai-compatible" and not s.api_key:
         return {"ok": False, "message": "Не указан API-ключ"}
     try:
-        out = make_client(s).chat([{"role": "user", "content": "Ответь одним словом: ок"}], temperature=0)
+        client = make_client(s, keys)
+        out = client.chat([{"role": "user", "content": "Ответь одним словом: ок"}], temperature=0)
     except LLMError as e:
         return {"ok": False, "message": str(e)}
-    return {"ok": True, "message": f"API отвечает ({s.api_model}): {out.strip()[:40]}"}
+    return {"ok": True, "message": f"API отвечает ({client.model}): {out.strip()[:40]}"}

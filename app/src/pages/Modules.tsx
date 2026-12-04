@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { desktop, fetchModules, isDesktop, type DesktopInfo, type ModulesStatus } from "../desktop";
 import { Field } from "../ui";
+import { LiveModulesSection } from "../live";
 
 export function DataFolderSection() {
   const [info, setInfo] = useState<DesktopInfo | null>(null);
@@ -118,6 +119,11 @@ export function ModulesSection() {
               {m.purpose}
               {m.size_hint ? ` · ${m.size_hint}` : ""}
             </div>
+            {m.notes?.map((n) => (
+              <div key={n} className="faint small">
+                {n}
+              </div>
+            ))}
             {!m.installed && m.install && (
               <>
                 <ol className="small muted" style={{ margin: "4px 0 0 18px", padding: 0 }}>
@@ -165,6 +171,7 @@ export default function DesktopSettings() {
     <>
       <DataFolderSection />
       <ModulesSection />
+      <LiveModulesSection />
     </>
   );
 }

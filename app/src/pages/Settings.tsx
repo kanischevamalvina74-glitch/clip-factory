@@ -3,12 +3,16 @@ import { api } from "../api";
 import type { LLMSettings, Settings } from "../types";
 import { Field } from "../ui";
 import DesktopSettings from "./Modules";
+import { CloudSection } from "../live";
+import { liveApi } from "../liveApi";
 
 export default function SettingsPage({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
   const [llm, setLlm] = useState<LLMSettings | null>(settings?.llm ?? null);
   const [models, setModels] = useState<string[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cloudModels, setCloudModels] = useState<string[]>([]);
+  const [cloudErr, setCloudErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings && !llm) setLlm(settings.llm);
@@ -22,6 +26,15 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
         .catch(() => setModels([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llm?.provider, llm?.ollama_base_url]);
+
+  useEffect(() => {
+    if (llm?.provider !== "groq" && llm?.provider !== "nvidia") return;
+    setCloudModels([]);
+    setCloudErr(null);
+    (llm.provider === "groq" ? liveApi.groqModels() : liveApi.nvidiaModels())
+      .then((r) => setCloudModels(r.models.map((m) => m.id)))
+      .catch((e: Error) => setCloudErr(e.message));
+  }, [llm?.provider]);
 
   if (!llm) return <div className="page pad">Нет связи с ядром</div>;
   const set = (p: Partial<LLMSettings>) => setLlm({ ...llm, ...p });
@@ -70,8 +83,42 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
         >
           API (OpenAI-совместимый)
         </button>
+        <button className={llm.provider === "groq" ? "on" : ""} onClick={() => set({ provider: "groq" })}>
+          Groq
+        </button>
+        <button className={llm.provider === "nvidia" ? "on" : ""} onClick={() => set({ provider: "nvidia" })}>
+          NVIDIA
+        </button>
       </div>
-      {llm.provider === "ollama" ? (
+      {(llm.provider === "groq" || llm.provider === "nvidia") && (
+        <>
+          <Field
+            label="Модель"
+            hint={
+              llm.provider === "groq"
+                ? "Список — из вашего аккаунта Groq. Пусто — подберу актуальную бесплатную сама. Ключ — ниже, в «Облачных сервисах»."
+                : "Бесплатный ключ NVIDIA: ≈40 запросов в минуту, только для личных проб. Ключ — ниже."
+            }
+          >
+            <select
+              value={(llm.provider === "groq" ? llm.groq_model : llm.nvidia_model) ?? ""}
+              onChange={(e) => set(llm.provider === "groq" ? { groq_model: e.target.value } : { nvidia_model: e.target.value })}
+            >
+              {llm.provider === "groq" && <option value="">Автоматически</option>}
+              {llm.provider === "nvidia" && llm.nvidia_model && !cloudModels.includes(llm.nvidia_model) && (
+                <option value={llm.nvidia_model}>{llm.nvidia_model}</option>
+              )}
+              {cloudModels.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {cloudErr && <div className="faint small">{cloudErr}</div>}
+        </>
+      )}
+      {llm.provider === "groq" || llm.provider === "nvidia" ? null : llm.provider === "ollama" ? (
         <>
           <Field label="Адрес Ollama">
             <input value={llm.ollama_base_url} onChange={(e) => set({ ollama_base_url: e.target.value })} />
@@ -124,6 +171,7 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
         </button>
       </div>
       {status && <div className={status.ok ? "ok-msg" : "form-error"}>{status.message}</div>}
+      <CloudSection />
       <DesktopSettings />
     </div>
   );

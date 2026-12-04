@@ -1,4 +1,4 @@
-fastapi>=0.110
+fastapi>=0.110,<0.130  # 0.165 (2026-12) ломает TestClient: несовместимость с opentelemetry-api (get_logger)
 # fastapi 0.16x + opentelemetry-api 1.46 падает в телеметрии (get_logger) — держим api ниже
 opentelemetry-api<1.46
 uvicorn>=0.29
@@ -9,3 +9,4 @@ python-multipart>=0.0.9
 imageio-ffmpeg>=0.5
 numpy>=1.26
 opencv-python-headless>=4.8,<5
+keyring>=25

@@ -33,12 +33,15 @@ def default_data_dir() -> Path:
 
 
 class LLMSettings(BaseModel):
-    provider: Literal["ollama", "openai-compatible"] = "ollama"
+    provider: Literal["ollama", "openai-compatible", "groq", "nvidia"] = "ollama"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:7b"
     api_base_url: str = "https://openrouter.ai/api/v1"
     api_key: str = ""
     api_model: str = "openai/gpt-4o-mini"
+    # облачные провайдеры: ключи — в хранилище ключей (keystore), не в settings.json
+    groq_model: str = ""      # "" — выбрать первую подходящую из GET /models
+    nvidia_model: str = "meta/llama-3.3-70b-instruct"
     temperature: float = Field(0.7, ge=0, le=2)
     timeout_s: float = Field(180, ge=5, le=1200)
 
@@ -68,6 +71,23 @@ class MyVoiceSettings(BaseModel):
     use_gpu: bool = False  # CUDA, если есть; иначе CPU
 
 
+class CloudSettings(BaseModel):
+    """Облако: что проверено кнопкой «Проверить ключ» и включённые функции (ключи хранятся отдельно)."""
+    whisper_captions: bool = False          # Groq Whisper: точное время слов в субтитрах
+    nvidia_image_model: str = ""            # выбранная модель картинок; "" — первая доступная
+    nvidia_image_models: list[dict] = Field(default_factory=list)  # результат проверки
+
+
+class ProjectLive(BaseModel):
+    """Режим «Живые сцены» конкретного ролика."""
+    mode: Literal["classic", "live"] = "classic"
+    backend: Literal["local", "nvidia", "auto"] = "auto"   # auto: облако NVIDIA, если нет — видеокарта
+    look: Literal["character", "cinematic", "anime", "cartoon3d"] = "character"
+    lipsync: bool = True
+    captions: bool = True
+    seed: Optional[int] = Field(None, ge=0, le=2_147_483_647)  # None — от id проекта
+
+
 class ProjectAudio(BaseModel):
     """Голос и музыка конкретного ролика (хранится в проекте)."""
     voice_id: Optional[str] = None      # None — по умолчанию; "none" — без голоса; "custom" — свой .onnx; "recorded" — своя запись
@@ -88,6 +108,7 @@ class Settings(BaseModel):
     brand: BrandSettings = BrandSettings()
     tts: TTSSettings = TTSSettings()
     myvoice: MyVoiceSettings = MyVoiceSettings()
+    cloud: CloudSettings = CloudSettings()
 
 
 def mask_key(key: str) -> str:
@@ -138,7 +159,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts", "myvoice"):
+        for section in ("llm", "brand", "tts", "myvoice", "cloud"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)

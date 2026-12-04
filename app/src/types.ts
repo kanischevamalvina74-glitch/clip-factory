@@ -56,7 +56,9 @@ export interface Series {
 }
 
 export interface LLMSettings {
-  provider: "ollama" | "openai-compatible";
+  provider: "ollama" | "openai-compatible" | "groq" | "nvidia";
+  groq_model?: string;
+  nvidia_model?: string;
   ollama_base_url: string;
   ollama_model: string;
   api_base_url: string;
