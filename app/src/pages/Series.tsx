@@ -4,6 +4,8 @@ import { modelBadge, modelName } from "../App";
 import type { Job, Project, Series, Settings } from "../types";
 import { StatusPill } from "../ui";
 import { useVoices } from "../audio";
+import { Icon } from "../icons";
+import type { Character } from "../types";
 
 const COUNTS = [1, 3, 5, 10];
 const LENGTHS = [15, 30, 45, 60];
@@ -20,6 +22,12 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     { id: "none", label: "Без голоса" },
   ];
   const voiceLabel = voiceOptions.find((o) => o.id === voice)?.label ?? "Голос: по умолчанию";
+  const [charId, setCharId] = useState<string>("");
+  const [chars, setChars] = useState<Character[]>([]);
+  useEffect(() => {
+    api.characters().then(setChars).catch(() => undefined);
+  }, []);
+  const charLabel = chars.find((c) => c.id === charId)?.name;
   const [series, setSeries] = useState<Series[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [busy, setBusy] = useState(false);
@@ -41,7 +49,13 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     setBusy(true);
     setErr(null);
     try {
-      await api.createSeries({ theme: theme.trim(), count, length_s: length, voice: voice || undefined });
+      await api.createSeries({
+        theme: theme.trim(),
+        count,
+        length_s: length,
+        voice: voice || undefined,
+        character: charId ? { character_id: charId } : undefined,
+      });
       setTheme("");
       load();
     } catch (e) {
@@ -77,7 +91,8 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
           <div className="prompt-row">
             <div className="chips">
               <button className="chip" onClick={() => setCount(cycle(COUNTS, count))}>
-                {count} {count === 1 ? "видео" : "видео"}
+                <Icon name="series" size={14} />
+                {count} видео
               </button>
               <button className="chip" onClick={() => setLength(cycle(LENGTHS, length))}>
                 {length} сек
@@ -92,10 +107,26 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
                   ))}
                 </select>
               </label>
+              <label className={"chip chip-select" + (charId ? " on" : "")} title="Персонаж для всех роликов серии">
+                <Icon name="character" size={14} />
+                {charLabel ? `Персонаж: ${charLabel}` : "Без персонажа"}
+                <select value={charId} onChange={(e) => setCharId(e.target.value)} aria-label="Персонаж">
+                  <option value="">Без персонажа</option>
+                  {chars.map((c) => (
+                    <option key={c.id} value={c.id ?? ""}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <button className="btn primary" disabled={busy || theme.trim().length < 2} onClick={() => void create()}>
-              {busy ? "Создаю…" : "Сгенерировать серию"}
-            </button>
+            <span className="row gap">
+              <kbd>Ctrl ↵</kbd>
+              <button className="btn primary" disabled={busy || theme.trim().length < 2} onClick={() => void create()}>
+                <Icon name="sparkle" />
+                {busy ? "Создаю…" : "Сгенерировать серию"}
+              </button>
+            </span>
           </div>
           {err && <div className="form-error">{err}</div>}
         </div>
@@ -106,7 +137,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
           series.map((s) => (
             <div key={s.id} className="series-block">
               <div className="series-title">
-                {s.theme} <span className="muted">· {s.projects.length} видео · {s.length_s} сек</span>
+                {s.theme} <span className="faint small">{s.projects.length} видео · {s.length_s} сек</span>
               </div>
               <div className="grid">
                 {s.projects.map((p) => (

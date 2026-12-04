@@ -1,4 +1,20 @@
-import type { DownloadState, Job, MusicTrack, Project, ProjectAudio, Script, Series, Settings, VoicesInfo } from "./types";
+import type {
+  Character,
+  CharacterUse,
+  CharCatalog,
+  CharPose,
+  CharSvg,
+  DownloadState,
+  Job,
+  MusicTrack,
+  PhotoResult,
+  Project,
+  ProjectAudio,
+  Script,
+  Series,
+  Settings,
+  VoicesInfo,
+} from "./types";
 
 export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
 
@@ -48,7 +64,14 @@ export const api = {
   saveAudio: (id: string, audio: ProjectAudio) =>
     req<Project>(`/api/projects/${id}`, { method: "PUT", body: json({ audio }) }),
   series: () => req<Series[]>("/api/series"),
-  createSeries: (b: { theme: string; count: number; length_s: number; voice?: string; auto_render?: boolean }) =>
+  createSeries: (b: {
+    theme: string;
+    count: number;
+    length_s: number;
+    voice?: string;
+    character?: Partial<CharacterUse>;
+    auto_render?: boolean;
+  }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),
   project: (id: string) => req<Project>(`/api/projects/${id}`),
   saveProject: (id: string, b: { title?: string; script?: Script }) =>
@@ -72,4 +95,20 @@ export const api = {
   previewUrl: (id: string, idx: number, bust: number) =>
     `${CORE_URL}/api/projects/${id}/scenes/${idx}/preview.png?scale=0.4&v=${bust}`,
   videoUrl: (id: string, bust: number) => `${CORE_URL}/api/projects/${id}/video?v=${bust}`,
+  // персонажи
+  charCatalog: () => req<CharCatalog>("/api/character/catalog"),
+  charSvg: (character: Character, pose: CharPose = {}) =>
+    req<CharSvg>("/api/character/svg", { method: "POST", body: json({ character, pose }) }),
+  characters: () => req<Character[]>("/api/characters"),
+  createCharacter: (c: Character) => req<Character>("/api/characters", { method: "POST", body: json(c) }),
+  saveCharacter: (c: Character) => req<Character>(`/api/characters/${c.id}`, { method: "PUT", body: json(c) }),
+  deleteCharacter: (id: string) => req<{ ok: boolean }>(`/api/characters/${id}`, { method: "DELETE" }),
+  charFromPhoto: (f: File, style: string, name?: string) => {
+    const fd = new FormData();
+    fd.append("file", f);
+    const q = new URLSearchParams({ style, ...(name ? { name } : {}) });
+    return req<PhotoResult>(`/api/character/from-photo?${q}`, { method: "POST", body: fd });
+  },
+  saveProjectCharacter: (id: string, character: Partial<CharacterUse>) =>
+    req<Project>(`/api/projects/${id}`, { method: "PUT", body: json({ character }) }),
 };

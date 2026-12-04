@@ -309,12 +309,15 @@ TEMPLATE_DRAW = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_ba
 
 # ---------- кадр ----------
 def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, total: float,
-                 index: int = 0, transitions: bool = True) -> Image.Image:
+                 index: int = 0, transitions: bool = True, character=None) -> Image.Image:
     frame = ctx.background().copy()
     bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - ctx._blob.width / 2)
     by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - ctx._blob.height / 2)
     sx, sy = max(0, -bx), max(0, -by)
     frame.alpha_composite(ctx._blob, (max(0, bx), max(0, by)), (sx, sy))
+    if character is not None:
+        # персонаж под текстом: титры всегда читаются, даже если заходят на персонажа
+        character.draw(frame, global_t)
     overlay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
     d = ImageDraw.Draw(overlay)
     ga = 1.0
@@ -340,10 +343,30 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
     return frame.convert("RGB")
 
 
-def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: float | None = None) -> bytes:
+def make_character_layer(character, ctx: "Ctx", script: Script, durations: list[float], fps: int,
+                         voice: list = (), still: bool = False):
+    """character = (Character, CharacterUse) или None."""
+    if character is None:
+        return None
+    from .character.animate import CharacterLayer
+    ch, use = character
+    scenes, st = [], 0.0
+    for s, d in zip(script.scenes, durations):
+        scenes.append((s.template, st, d))
+        st += d
+    if still:
+        use = use.model_copy(update={"gestures": False})
+    return CharacterLayer(ch, use, ctx.w, ctx.h, fps, scenes, st, voice=voice)
+
+
+def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: float | None = None,
+                character=None) -> bytes:
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
     t = at if at is not None else min(scene.duration_s - 0.01, max(2.2, scene.duration_s * 0.8))
-    img = render_frame(ctx, scene, t, scene.duration_s + 10, t, scene.duration_s, 0, transitions=False)
+    layer = make_character_layer(character, ctx, Script(title="p", scenes=[scene]), [scene.duration_s], FPS,
+                                 still=True)
+    img = render_frame(ctx, scene, t, scene.duration_s + 10, t, scene.duration_s, 0, transitions=False,
+                       character=layer)
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return buf.getvalue()
@@ -353,7 +376,8 @@ def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: floa
 ProgressCb = Callable[[float], None]
 
 
-def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb]):
+def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb],
+            character=None):
     total = sum(durations)
     n_total = max(1, int(round(total * fps)))
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -368,7 +392,7 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
             n = int(round((start_t + dur) * fps)) - int(round(start_t * fps))
             for k in range(n):
                 t = k / fps
-                img = render_frame(ctx, scene, t, dur, start_t + t, total, idx)
+                img = render_frame(ctx, scene, t, dur, start_t + t, total, idx, character=character)
                 proc.stdin.write(img.tobytes())
                 done += 1
                 if cb and done % 10 == 0:
@@ -435,7 +459,8 @@ def _mix_audio(video: Path, out: Path, voice: list[tuple[float, Path]], music: O
 def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, music: Optional[Path] = None,
                  music_volume: float = 0.18, music_ducking: bool = True, music_fade: float = 1.5,
                  music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
-                 progress: Optional[ProgressCb] = None) -> Path:
+                 progress: Optional[ProgressCb] = None, character=None) -> Path:
+    """character — (Character, CharacterUse): анимированный персонаж поверх сцен, рот — под голос."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
@@ -457,7 +482,8 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                 st += durations[i]
         has_audio = bool(voice) or (music is not None and Path(music).is_file())
         video_only = tmpd / "video.mp4" if has_audio else out
-        _encode(ctx, script, durations, video_only, fps, progress)
+        layer = make_character_layer(character, ctx, script, durations, fps, voice)
+        _encode(ctx, script, durations, video_only, fps, progress, layer)
         if has_audio:
             _mix_audio(video_only, out, voice, Path(music) if music and Path(music).is_file() else None,
                        sum(durations), music_volume, ducking=music_ducking, fade_s=music_fade,

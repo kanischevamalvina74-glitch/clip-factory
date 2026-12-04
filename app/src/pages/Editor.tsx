@@ -5,6 +5,8 @@ import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
 import { Field, StatusPill } from "../ui";
 import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
+import { Icon } from "../icons";
+import type { Character, CharacterUse } from "../types";
 
 const STEPS = ["Сценарий", "Сцены", "Озвучка", "Рендер"];
 const ICONS = ["circle", "square", "triangle", "star", "ring", "bolt"];
@@ -153,7 +155,7 @@ export default function EditorPage({
     return (
       <div className="page pad">
         <button className="btn ghost" onClick={onBack}>
-          ← Серии
+          <Icon name="back" /> Серии
         </button>
         <p>{project.status === "error" ? project.error : "ИИ пишет сценарий…"}</p>
       </div>
@@ -167,8 +169,9 @@ export default function EditorPage({
     <div className="editor">
       <header className="editor-head">
         <button className="btn ghost" onClick={onBack}>
-          ← Серии
+          <Icon name="back" /> Серии
         </button>
+        <div className="head-sep" />
         <input
           className="title-input"
           value={script.title}
@@ -177,42 +180,27 @@ export default function EditorPage({
         <div className="steps">
           {STEPS.map((s, i) => (
             <button key={s} className={"step" + (step === i + 1 ? " active" : "")} onClick={() => setStep(i + 1)}>
-              <span className="step-n">{i + 1}</span> {s}
+              <span className="step-n">{i + 1}</span>
+              {s}
             </button>
           ))}
         </div>
         <span className="save-state">{saving ? "Сохраняю…" : dirty.current ? "Изменено" : "Сохранено"}</span>
         <button className="btn primary" disabled={busy} onClick={() => void render()}>
+          <Icon name="render" />
           {busy ? (project.status === "queued" ? "В очереди…" : `Рендер ${Math.round(project.progress * 100)}%`) : "Рендер MP4"}
         </button>
       </header>
       {err && <div className="banner error">{err}</div>}
 
       <div className="editor-body">
-        <div className="preview-col">
-          <div className="phone">
-            {showVideo && project.has_video ? (
-              <video key={bust} src={api.videoUrl(id, bust)} controls autoPlay loop playsInline />
-            ) : (
-              <img src={api.previewUrl(id, Math.min(sel, script.scenes.length - 1), bust)} alt="Превью сцены" />
-            )}
-          </div>
-          <div className="preview-meta">
-            {project.has_video && (
-              <button className="btn ghost small" onClick={() => setShowVideo(!showVideo)}>
-                {showVideo ? "Кадр сцены" : "Видео"}
-              </button>
-            )}
-            <span className="muted small">
-              1080×1920 · 30 fps · {total.toFixed(1)} с
-            </span>
-          </div>
-        </div>
-
         <div className="center-col">
           {step === 1 && (
-            <div className="stack">
-              <h3>Сценарий</h3>
+            <>
+              <div className="panel-head">
+                Сценарий <span className="faint small">{script.scenes.length} сцен</span>
+              </div>
+              <div className="panel-body">
               {script.scenes.map((s, i) => (
                 <div key={i} className={"script-row" + (i === sel ? " sel" : "")} onClick={() => setSel(i)}>
                   <div className="scene-num">{i + 1}</div>
@@ -234,17 +222,19 @@ export default function EditorPage({
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+            </>
           )}
 
           {step === 2 && (
-            <div className="stack">
-              <div className="row between">
-                <h3>Сцены</h3>
+            <>
+              <div className="panel-head">
+                Сцены
                 <button className="btn ghost small" onClick={addScene}>
-                  + Сцена
+                  <Icon name="plus" size={14} /> Сцена
                 </button>
               </div>
+              <div className="panel-body">
               {script.scenes.map((s, i) => (
                 <div key={i} className={"scene-card" + (i === sel ? " sel" : "")} onClick={() => setSel(i)}>
                   <img className="scene-thumb" src={api.previewUrl(id, i, bust)} alt="" loading="lazy" />
@@ -255,13 +245,13 @@ export default function EditorPage({
                       </span>
                       <span className="row gap-s">
                         <button className="icon-btn" title="Выше" onClick={() => moveScene(i, -1)}>
-                          ↑
+                          <Icon name="up" size={14} />
                         </button>
                         <button className="icon-btn" title="Ниже" onClick={() => moveScene(i, 1)}>
-                          ↓
+                          <Icon name="down" size={14} />
                         </button>
                         <button className="icon-btn" title="Удалить" onClick={() => removeScene(i)}>
-                          ✕
+                          <Icon name="close" size={14} />
                         </button>
                       </span>
                     </div>
@@ -318,7 +308,8 @@ export default function EditorPage({
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+            </>
           )}
 
           {step === 3 && (
@@ -332,8 +323,9 @@ export default function EditorPage({
           )}
 
           {step === 4 && (
-            <div className="stack">
-              <h3>Рендер</h3>
+            <>
+              <div className="panel-head">Рендер</div>
+              <div className="panel-body">
               <div className="render-box">
                 <StatusPill status={project.status} progress={project.progress} inline />
                 {project.status === "rendering" && (
@@ -350,14 +342,40 @@ export default function EditorPage({
                     {project.has_video ? "Перерендерить" : "Рендер MP4"}
                   </button>
                   {project.has_video && (
-                    <a className="btn ghost" href={api.videoUrl(id, bust)} download={`${script.title}.mp4`}>
-                      Скачать MP4
+                    <a className="btn" href={api.videoUrl(id, bust)} download={`${script.title}.mp4`}>
+                      <Icon name="download" /> Скачать MP4
                     </a>
                   )}
                 </div>
               </div>
-            </div>
+              </div>
+            </>
           )}
+        </div>
+
+        <div className="preview-col">
+          <div className="phone">
+            {showVideo && project.has_video ? (
+              <video key={bust} src={api.videoUrl(id, bust)} controls autoPlay loop playsInline />
+            ) : (
+              <img src={api.previewUrl(id, Math.min(sel, script.scenes.length - 1), bust)} alt="Превью сцены" />
+            )}
+          </div>
+          <div className="preview-meta">
+            {project.has_video && (
+              <div className="segmented">
+                <button className={!showVideo ? "on" : ""} onClick={() => setShowVideo(false)}>
+                  Кадр сцены
+                </button>
+                <button className={showVideo ? "on" : ""} onClick={() => setShowVideo(true)}>
+                  <Icon name="play" size={12} /> Видео
+                </button>
+              </div>
+            )}
+            <span className="faint small">
+              9:16 · 1080×1920 · 30 fps · {total.toFixed(1)} с
+            </span>
+          </div>
         </div>
 
         <aside className="right-panel">
@@ -394,7 +412,14 @@ export default function EditorPage({
         </aside>
       </div>
 
-      <Timeline script={script} sel={sel} onSel={setSel} music={musicLabel(project, tracks)} total={total} />
+      <Timeline
+        script={script}
+        sel={sel}
+        onSel={setSel}
+        music={musicLabel(project, tracks)}
+        character={project.character?.character_id ? "Персонаж" : null}
+        total={total}
+      />
       {cur && <span className="sr-only">{cur.text}</span>}
     </div>
   );
@@ -405,54 +430,77 @@ function Timeline({
   sel,
   onSel,
   music,
+  character,
   total,
 }: {
   script: Script;
   sel: number;
   onSel: (i: number) => void;
   music: string | null;
+  character: string | null;
   total: number;
 }) {
+  const startOf = (i: number) => script.scenes.slice(0, i).reduce((a, s) => a + s.duration_s, 0);
+  const step = total > 40 ? 10 : 5;
   return (
     <div className="timeline">
-      <div className="track">
-        <span className="track-label">Сцены</span>
-        <div className="track-lane">
-          {script.scenes.map((s, i) => (
-            <button
-              key={i}
-              className={"clip" + (i === sel ? " sel" : "")}
-              style={{ flexGrow: s.duration_s }}
-              onClick={() => onSel(i)}
-              title={`${TEMPLATE_LABELS[s.template]} · ${s.duration_s} с`}
-            >
-              {i + 1}. {TEMPLATE_LABELS[s.template]}
-            </button>
-          ))}
-        </div>
+      <div className="tl-head">
+        Таймлайн <span className="faint small">{total.toFixed(1)} с</span>
       </div>
-      <div className="track">
-        <span className="track-label">Голос</span>
-        <div className="track-lane">
-          {script.scenes.map((s, i) => (
-            <div key={i} className={"clip vo" + (s.voiceover ? "" : " off")} style={{ flexGrow: s.duration_s }} />
-          ))}
+      <div className="tl-grid">
+        <div className="tl-labels">
+          <div />
+          <div>Сцены</div>
+          <div>Голос</div>
+          <div>Персонаж</div>
+          <div>Музыка</div>
         </div>
-      </div>
-      <div className="track">
-        <span className="track-label">Музыка</span>
-        <div className="track-lane">
-          <div className={"clip music" + (music ? "" : " off")} style={{ flexGrow: 1 }} title={music ?? ""}>
-            {music ? `♪ ${music}` : "нет"}
+        <div className="tl-lanes">
+          <div className="ruler">
+            {Array.from({ length: Math.floor(total / step) + 1 }, (_, k) => (
+              <span key={k} style={{ left: `${((k * step) / total) * 100}%` }}>
+                {k * step} с
+              </span>
+            ))}
           </div>
+          <div className="track">
+            <div className="track-lane">
+              {script.scenes.map((s, i) => (
+                <button
+                  key={i}
+                  className={"clip" + (i === sel ? " sel" : "")}
+                  style={{ flexGrow: s.duration_s }}
+                  onClick={() => onSel(i)}
+                  title={`${TEMPLATE_LABELS[s.template]} · ${s.duration_s} с`}
+                >
+                  {i + 1}. {TEMPLATE_LABELS[s.template]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="track">
+            <div className="track-lane">
+              {script.scenes.map((s, i) => (
+                <div key={i} className={"clip vo" + (s.voiceover ? "" : " off")} style={{ flexGrow: s.duration_s }} />
+              ))}
+            </div>
+          </div>
+          <div className="track">
+            <div className="track-lane">
+              <div className={"clip char" + (character ? "" : " off")} style={{ flexGrow: 1 }}>
+                {character ? "Персонаж · рот под голос, жесты по сценам" : "нет"}
+              </div>
+            </div>
+          </div>
+          <div className="track">
+            <div className="track-lane">
+              <div className={"clip music" + (music ? "" : " off")} style={{ flexGrow: 1 }} title={music ?? ""}>
+                {music ?? "нет"}
+              </div>
+            </div>
+          </div>
+          <div className="playhead" style={{ left: `calc(${(startOf(sel) / (total || 1)) * 100}% + 8px)` }} />
         </div>
-      </div>
-      <div className="ruler">
-        {Array.from({ length: Math.floor(total / 5) + 1 }, (_, k) => (
-          <span key={k} style={{ left: `${((k * 5) / total) * 100}%` }}>
-            {k * 5}с
-          </span>
-        ))}
       </div>
     </div>
   );
@@ -472,8 +520,9 @@ function VoiceStep({
   onProject: (p: Project) => void;
 }) {
   return (
-    <div className="stack">
-      <h3>Озвучка</h3>
+    <>
+    <div className="panel-head">Озвучка</div>
+    <div className="panel-body" style={{ gap: 8 }}>
       <VoicePicker project={project} onProject={onProject} />
       <div className="muted small">Если поле пустое, диктор прочитает текст сцены.</div>
       {script.scenes.map((s, i) => (
@@ -486,9 +535,10 @@ function VoiceStep({
           />
         </Field>
       ))}
-      <h3>Музыка</h3>
+      <h4>Музыка</h4>
       <MusicPicker project={project} onProject={onProject} defaultVolume={settings?.tts.music_volume ?? 0.18} />
     </div>
+    </>
   );
 }
 
@@ -518,7 +568,9 @@ function ChatPanel({ id, settings, onScript }: { id: string; settings: Settings 
 
   return (
     <div className="chat">
-      <div className="chat-model muted small">{modelBadge(settings)}</div>
+      <div className="chat-model faint small">
+        <span className="dot" /> {modelBadge(settings)}
+      </div>
       <div className="chat-log">
         {msgs.map((m, i) => (
           <div key={i} className={"msg " + m.role}>
@@ -540,8 +592,8 @@ function ChatPanel({ id, settings, onScript }: { id: string; settings: Settings 
             }
           }}
         />
-        <button className="btn primary" disabled={busy || !text.trim()} onClick={() => void send()}>
-          ➤
+        <button className="btn primary" title="Отправить" disabled={busy || !text.trim()} onClick={() => void send()}>
+          <Icon name="send" />
         </button>
       </div>
     </div>
@@ -575,8 +627,10 @@ export function Inspector({
     ["muted", "Подписи"],
   ];
   return (
-    <div className="stack pad">
-      <h4>Бренд</h4>
+    <div className="scroll">
+      {project && onProject && <CharacterSection project={project} onProject={onProject} />}
+      <div className="section">
+      <div className="section-title">Бренд</div>
       {colors.map(([k, label]) => (
         <label key={k} className="color-row">
           <input type="color" value={String(b[k] ?? "#000000")} onChange={(e) => void set({ [k]: e.target.value })} />
@@ -610,12 +664,104 @@ export function Inspector({
           )}
         </div>
       </Field>
+      {err && <div className="form-error">{err}</div>}
+      </div>
       {project && onProject && (
         <>
-          <h4>Голос</h4>
-          <VoicePicker project={project} onProject={onProject} />
-          <h4>Музыка</h4>
-          <MusicPicker project={project} onProject={onProject} defaultVolume={settings.tts.music_volume} />
+          <div className="section">
+            <div className="section-title">Голос</div>
+            <VoicePicker project={project} onProject={onProject} />
+          </div>
+          <div className="section">
+            <div className="section-title">Музыка</div>
+            <MusicPicker project={project} onProject={onProject} defaultVolume={settings.tts.music_volume} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const PLACEMENTS: [CharacterUse["placement"], string][] = [
+  ["left", "Слева"],
+  ["bottom", "Снизу"],
+  ["right", "Справа"],
+];
+const SIZES: [CharacterUse["size"], string][] = [
+  ["s", "S"],
+  ["m", "M"],
+  ["l", "L"],
+];
+
+function CharacterSection({ project, onProject }: { project: Project; onProject: (p: Project) => void }) {
+  const [list, setList] = useState<Character[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    api.characters().then(setList).catch(() => undefined);
+  }, []);
+  const use: CharacterUse = {
+    character_id: null,
+    placement: "right",
+    size: "m",
+    framing: "full",
+    gestures: true,
+    ...(project.character ?? {}),
+  };
+  const save = (patch: Partial<CharacterUse>) =>
+    api
+      .saveProjectCharacter(project.id, { ...use, ...patch })
+      .then(onProject)
+      .catch((e: Error) => setErr(e.message));
+  const on = !!use.character_id;
+  return (
+    <div className="section">
+      <div className="section-title">Персонаж</div>
+      <select value={use.character_id ?? ""} onChange={(e) => void save({ character_id: e.target.value || null })}>
+        <option value="">Без персонажа</option>
+        {list.map((c) => (
+          <option key={c.id} value={c.id ?? ""}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      {list.length === 0 && <div className="faint small">Соберите персонажа в разделе «Персонаж».</div>}
+      {on && (
+        <>
+          <div className="prop-row">
+            <span>Место</span>
+            <div className="segmented">
+              {PLACEMENTS.map(([k, v]) => (
+                <button key={k} className={use.placement === k ? "on" : ""} onClick={() => void save({ placement: k })}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="prop-row">
+            <span>Размер</span>
+            <div className="segmented">
+              {SIZES.map(([k, v]) => (
+                <button key={k} className={use.size === k ? "on" : ""} onClick={() => void save({ size: k })}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="prop-row">
+            <span>Кадр</span>
+            <div className="segmented">
+              <button className={use.framing === "full" ? "on" : ""} onClick={() => void save({ framing: "full" })}>
+                В рост
+              </button>
+              <button className={use.framing === "half" ? "on" : ""} onClick={() => void save({ framing: "half" })}>
+                По пояс
+              </button>
+            </div>
+          </div>
+          <label className="check-row">
+            <input type="checkbox" checked={use.gestures} onChange={(e) => void save({ gestures: e.target.checked })} />
+            Жесты: привет в начале, показ на текст, кивки
+          </label>
         </>
       )}
       {err && <div className="form-error">{err}</div>}

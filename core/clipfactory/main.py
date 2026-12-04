@@ -24,6 +24,11 @@ from .store import Store
 from .music import MusicLibrary
 from .tts import PiperTTS, make_tts, voices_info
 from .voices import VoiceManager, clamp_speed, length_scale
+from .character.animate import CharacterUse
+from .character.assemble import character_svg
+from .character.model import Arm, Character, Pose, catalog_info
+from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
+from .character.store import CharacterStore
 
 log = logging.getLogger("clipfactory")
 
@@ -33,6 +38,7 @@ class SeriesIn(BaseModel):
     count: int = Field(3, ge=1, le=20)
     length_s: int = Field(30, ge=8, le=90)
     voice: Optional[str] = None
+    character: Optional[dict] = None  # CharacterUse для всех роликов серии
     auto_render: bool = False
 
 
@@ -47,6 +53,33 @@ class ProjectPatch(BaseModel):
     title: Optional[str] = None
     script: Optional[Script] = None
     audio: Optional[dict] = None  # частичное обновление ProjectAudio
+    character: Optional[dict] = None  # CharacterUse; {"character_id": null} — без персонажа
+
+
+class ArmIn(BaseModel):
+    upper: float = Field(7, ge=-30, le=180)
+    fore: float = Field(-6, ge=-60, le=160)
+    hand: str = "rest"
+
+
+class PoseIn(BaseModel):
+    eye_open: float = Field(1.0, ge=0, le=1)
+    mouth: int = Field(0, ge=0, le=4)
+    head_rot: float = Field(0, ge=-15, le=15)
+    head_dy: float = Field(0, ge=-20, le=20)
+    arm_l: ArmIn = ArmIn()
+    arm_r: ArmIn = ArmIn()
+
+    def to_pose(self) -> Pose:
+        def arm(a: ArmIn) -> Arm:
+            return Arm(a.upper, a.fore, a.hand if a.hand in ("rest", "point", "open") else "rest")
+        return Pose(eye_open=self.eye_open, mouth=self.mouth, head_rot=self.head_rot, head_dy=self.head_dy,
+                    arm_l=arm(self.arm_l), arm_r=arm(self.arm_r))
+
+
+class SvgIn(BaseModel):
+    character: Character
+    pose: PoseIn = PoseIn()
 
 
 AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4",
@@ -98,6 +131,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     store = Store(data / "clipfactory.sqlite3")
     voices = voices or VoiceManager(data)
     music_lib = music_lib or MusicLibrary(data)
+    characters = CharacterStore(data)
     gen_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cf-gen")
     wake = threading.Event()
 
@@ -116,6 +150,17 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.settings = settings
     app.state.voices = voices
     app.state.music = music_lib
+    app.state.characters = characters
+
+    def project_character(p: dict):
+        """(Character, CharacterUse) проекта или None."""
+        use_raw = p.get("character") or {}
+        if not use_raw.get("character_id"):
+            return None
+        ch = characters.get(use_raw["character_id"])
+        if not ch:
+            return None
+        return ch, CharacterUse.model_validate(use_raw)
 
     # ---------- worker ----------
     def run_job(job: dict) -> None:
@@ -142,7 +187,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             vol = audio.music_volume if audio.music_volume is not None else s.tts.music_volume
             render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
-                         music_start=audio.music_start_s, scale=render_scale, progress=cb)
+                         music_start=audio.music_start_s, scale=render_scale, progress=cb,
+                         character=project_character(p))
             store.update_project(pid, video_path=str(out))
             store.set_job(jid, status="done", progress=1.0)
         except Exception as e:  # noqa: BLE001
@@ -321,11 +367,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         voice = None if body.voice in (None, "", "piper", "default") else body.voice
         if voice and voice not in ("none", "custom"):
             known_voice(voice)
+        char_use = None
+        if body.character and body.character.get("character_id"):
+            char_use = valid_use(body.character)
         sr = store.create_series(theme, body.count, body.length_s, voice)
         audio = {"voice_id": voice} if voice else None
         for i in range(body.count):
             p = store.create_project(title=f"{theme[:60]} · {i + 1}", theme=theme, series_id=sr["id"],
-                                     state="generating", audio=audio)
+                                     state="generating", audio=audio, character=char_use)
             gen_pool.submit(generate_into, p["id"], theme, body.length_s, i + 1, body.count, body.auto_render)
         return {**sr, "projects": store.list_projects(sr["id"])}
 
@@ -383,6 +432,9 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                     raise HTTPException(422, "Выберите трек из библиотеки")
                 known_track(audio.music_id)
             fields["audio"] = audio.model_dump(exclude_none=True)
+        if body.character is not None:
+            merged = {**(store.get_project(pid).get("character") or {}), **body.character}
+            fields["character"] = valid_use(merged) if merged.get("character_id") else {}
         return store.update_project(pid, **fields)
 
     @app.delete("/api/projects/{pid}")
@@ -420,7 +472,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         script = Script.model_validate(p["script"])
         if not 0 <= idx < len(script.scenes):
             raise HTTPException(404, "Нет такой сцены")
-        png = preview_png(script.scenes[idx], settings.load().brand, scale=max(0.1, min(1.0, scale)), at=t)
+        png = preview_png(script.scenes[idx], settings.load().brand, scale=max(0.1, min(1.0, scale)), at=t,
+                          character=project_character(p))
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/projects/{pid}/music")
@@ -462,6 +515,66 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.get("/api/jobs")
     def jobs():
         return store.queue()
+
+    # ---------- персонажи ----------
+    def valid_use(raw: dict) -> dict:
+        try:
+            use = CharacterUse.model_validate(raw)
+        except ValidationError as e:
+            raise HTTPException(422, f"Неверные настройки персонажа: {e.errors()[0].get('msg')}") from None
+        if use.character_id and not characters.get(use.character_id):
+            raise HTTPException(404, "Персонаж не найден")
+        return use.model_dump()
+
+    @app.get("/api/character/catalog")
+    def character_catalog():
+        return catalog_info()
+
+    @app.post("/api/character/svg")
+    def character_render(body: SvgIn):
+        return character_svg(body.character, body.pose.to_pose())
+
+    @app.post("/api/character/from-photo")
+    async def character_from_photo(file: UploadFile = File(...), style: str = "flat", name: Optional[str] = None):
+        # фото читается в память, разбирается локально и не сохраняется
+        data = await file.read(15_000_000)
+        try:
+            result = analyze_photo(data)
+        except PhotoError as e:
+            raise HTTPException(400, str(e)) from None
+        finally:
+            del data
+        if result.get("detected"):
+            result["character"] = character_from_features(result["features"], style, name=name).model_dump()
+        return result
+
+    @app.get("/api/characters")
+    def list_characters():
+        return characters.list()
+
+    @app.post("/api/characters")
+    def create_character(body: Character):
+        return characters.save(body.model_copy(update={"id": None, "created": None})).model_dump()
+
+    @app.get("/api/characters/{cid}")
+    def get_character(cid: str):
+        ch = characters.get(cid)
+        if not ch:
+            raise HTTPException(404, "Персонаж не найден")
+        return ch.model_dump()
+
+    @app.put("/api/characters/{cid}")
+    def put_character(cid: str, body: Character):
+        old = characters.get(cid)
+        if not old:
+            raise HTTPException(404, "Персонаж не найден")
+        return characters.save(body.model_copy(update={"id": cid, "created": old.created})).model_dump()
+
+    @app.delete("/api/characters/{cid}")
+    def delete_character(cid: str):
+        if not characters.delete(cid):
+            raise HTTPException(404, "Персонаж не найден")
+        return {"ok": True}
 
     return app
 

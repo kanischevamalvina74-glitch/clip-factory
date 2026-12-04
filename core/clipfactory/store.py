@@ -43,6 +43,8 @@ class Store:
             cols = {r[1] for r in self._db.execute("PRAGMA table_info(projects)").fetchall()}
             if "audio" not in cols:  # миграция: настройки голоса и музыки проекта (JSON)
                 self._db.execute("ALTER TABLE projects ADD COLUMN audio TEXT")
+            if "character" not in cols:  # миграция: персонаж проекта (JSON CharacterUse)
+                self._db.execute("ALTER TABLE projects ADD COLUMN character TEXT")
             # после перезапуска незавершённые рендеры возвращаются в очередь
             self._db.execute("UPDATE jobs SET status='queued', progress=0 WHERE status='rendering'")
             self._db.execute("UPDATE projects SET state='error', error='Генерация прервана перезапуском' "
@@ -73,12 +75,14 @@ class Store:
 
     # --- projects ---
     def create_project(self, title: str, theme: str = "", series_id: Optional[str] = None,
-                       script: Optional[dict] = None, state: str = "draft", audio: Optional[dict] = None) -> dict:
+                       script: Optional[dict] = None, state: str = "draft", audio: Optional[dict] = None,
+                       character: Optional[dict] = None) -> dict:
         pid, now = _id(), time.time()
-        self._x("INSERT INTO projects (id, series_id, theme, title, script, state, created, updated, audio) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
+        self._x("INSERT INTO projects (id, series_id, theme, title, script, state, created, updated, audio, character) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (pid, series_id, theme, title, json.dumps(script, ensure_ascii=False) if script else None,
-                 state, now, now, json.dumps(audio, ensure_ascii=False) if audio else None))
+                 state, now, now, json.dumps(audio, ensure_ascii=False) if audio else None,
+                 json.dumps(character, ensure_ascii=False) if character else None))
         return self.get_project(pid)
 
     def get_project(self, pid: str) -> Optional[dict]:
@@ -93,7 +97,7 @@ class Store:
         return [self._decorate(r) for r in rows]
 
     def update_project(self, pid: str, **fields: Any) -> Optional[dict]:
-        for key in ("script", "audio"):
+        for key in ("script", "audio", "character"):
             if key in fields and fields[key] is not None and not isinstance(fields[key], str):
                 fields[key] = json.dumps(fields[key], ensure_ascii=False)
         if not fields:
@@ -110,6 +114,7 @@ class Store:
         row = dict(row)
         row["script"] = json.loads(row["script"]) if row.get("script") else None
         row["audio"] = json.loads(row["audio"]) if row.get("audio") else {}
+        row["character"] = json.loads(row["character"]) if row.get("character") else {}
         job = self.latest_job(row["id"])
         row["job"] = job
         # единый статус карточки для UI

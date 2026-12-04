@@ -3,6 +3,7 @@ import { api } from "../api";
 import { formatMb, playUrl, speedLabel, SPEED_MAX, SPEED_MIN, useVoices } from "../audio";
 import type { CatalogVoice, Settings, TTSSettings } from "../types";
 import { Field } from "../ui";
+import { Icon } from "../icons";
 
 export default function VoicesPage({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
   const { info, err, reload } = useVoices();
@@ -30,7 +31,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
   return (
     <div className="page pad">
       <h1>Голоса</h1>
-      <p className="muted">
+      <p className="lead">
         Озвучка работает только локально через Piper — текст не уходит в облако. Скачайте голос, прослушайте и
         выберите голос по умолчанию. В каждом ролике голос и скорость можно поменять в редакторе.
       </p>
@@ -176,7 +177,7 @@ function VoiceCard({
           {v.installed && (
             <>
               <button className="btn ghost small" disabled={playing} onClick={onPlay}>
-                {playing ? "Синтез…" : "▶ Прослушать"}
+                {playing ? "Синтез…" : (<><Icon name="play" size={14} /> Прослушать</>)}
               </button>
               {!isDefault && (
                 <button className="btn ghost small" onClick={onDefault}>

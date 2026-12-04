@@ -38,6 +38,7 @@ export interface Project {
   error?: string | null;
   music_path?: string | null;
   audio?: ProjectAudio;
+  character?: Partial<CharacterUse>;
   has_video: boolean;
   job?: Job | null;
   updated: number;
@@ -158,3 +159,90 @@ export const ANIMATION_LABELS: Record<Animation, string> = {
   pop: "Появление с масштабом",
   typewriter: "Печатная машинка",
 };
+
+// ---------- персонаж ----------
+export type CharStyle = "anime" | "flat" | "sketch" | "comic";
+export type LayerId = "head" | "eyes" | "mouth" | "hair" | "body" | "clothes";
+export type AccessoryId = "glasses_round" | "glasses_square" | "earrings" | "beanie" | "cap" | "headphones";
+
+export interface CharLayer {
+  variant: string;
+  color: string;
+  color2?: string | null;
+  scale: number;
+  dx: number;
+  dy: number;
+}
+
+export interface Character {
+  id?: string | null;
+  name: string;
+  style: CharStyle;
+  head: CharLayer;
+  eyes: CharLayer;
+  mouth: CharLayer;
+  hair: CharLayer;
+  body: CharLayer;
+  clothes: CharLayer;
+  accessories: { id: AccessoryId; color: string }[];
+  created?: number | null;
+  updated?: number | null;
+}
+
+export interface CatalogLayer {
+  name: string;
+  color_label: string;
+  color2_label?: string;
+  scale_label: string | null;
+  dx_label: string | null;
+  dy_label: string | null;
+  variants: Record<string, string>;
+}
+
+export interface CharCatalog {
+  styles: { id: CharStyle; name: string; available: boolean; short: string; description: string }[];
+  layers: string[];
+  catalog: Record<LayerId, CatalogLayer> & { accessories: { name: string; color_label: string; items: Record<AccessoryId, string> } };
+  skin_tones: string[];
+  hair_colors: string[];
+  canvas: { w: number; h: number };
+  default: Character;
+}
+
+export interface CharPose {
+  eye_open?: number;
+  mouth?: number;
+  head_rot?: number;
+  head_dy?: number;
+  arm_l?: { upper: number; fore: number; hand: "rest" | "point" | "open" };
+  arm_r?: { upper: number; fore: number; hand: "rest" | "point" | "open" };
+}
+
+export interface CharSvg {
+  svg: string;
+  boxes: Record<string, [number, number, number, number]>;
+  canvas: { w: number; h: number };
+}
+
+export interface CharacterUse {
+  character_id?: string | null;
+  placement: "left" | "right" | "bottom";
+  size: "s" | "m" | "l";
+  framing: "full" | "half";
+  gestures: boolean;
+}
+
+export interface PhotoResult {
+  detected: boolean;
+  message: string;
+  features?: {
+    face_shape: string;
+    face_shape_label: string;
+    skin: string;
+    hair_color: string | null;
+    hair_length: string;
+    hair_length_label: string;
+    glasses: boolean;
+  };
+  character?: Character;
+}

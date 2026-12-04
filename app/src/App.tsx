@@ -7,27 +7,32 @@ import SettingsPage from "./pages/Settings";
 import TemplatesPage from "./pages/Templates";
 import VoicesPage from "./pages/Voices";
 import BrandPage from "./pages/Brand";
+import CharacterPage from "./pages/Character";
+import { Icon } from "./icons";
 
 export type Route =
   | { page: "series" }
   | { page: "templates" }
   | { page: "voices" }
+  | { page: "character" }
   | { page: "brand" }
   | { page: "settings" }
   | { page: "editor"; id: string };
 
-const NAV: { page: Route["page"]; label: string; icon: string }[] = [
-  { page: "series", label: "Серии", icon: "▦" },
-  { page: "templates", label: "Шаблоны", icon: "◧" },
-  { page: "voices", label: "Голоса", icon: "◉" },
-  { page: "brand", label: "Бренд", icon: "◆" },
-  { page: "settings", label: "Настройки", icon: "⚙" },
+const NAV: ({ page: Route["page"]; label: string; icon: string } | "sep")[] = [
+  { page: "series", label: "Серии", icon: "series" },
+  { page: "character", label: "Персонаж", icon: "character" },
+  { page: "voices", label: "Голоса", icon: "voice" },
+  "sep",
+  { page: "templates", label: "Шаблоны", icon: "templates" },
+  { page: "brand", label: "Бренд", icon: "brand" },
+  { page: "settings", label: "Настройки", icon: "settings" },
 ];
 
 function initialRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   if (h.startsWith("editor/")) return { page: "editor", id: h.slice(7) };
-  if (["templates", "voices", "brand", "settings"].includes(h)) return { page: h as Route["page"] } as Route;
+  if (["templates", "voices", "brand", "settings", "character"].includes(h)) return { page: h as Route["page"] } as Route;
   return { page: "series" };
 }
 
@@ -71,22 +76,32 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="logo">
-          <span className="logo-mark">▶</span>
+          <span className="logo-mark">
+            <Icon name="play" size={12} />
+          </span>
           <span>Clip Factory</span>
         </div>
         <nav>
-          {NAV.map((n) => (
-            <button
-              key={n.page}
-              className={"nav-item" + (active === n.page ? " active" : "")}
-              onClick={() => go({ page: n.page } as Route)}
-            >
-              <span className="nav-icon">{n.icon}</span>
-              {n.label}
-            </button>
-          ))}
+          {NAV.map((n, i) =>
+            n === "sep" ? (
+              <div key={i} className="nav-sep" />
+            ) : (
+              <button
+                key={n.page}
+                title={n.label}
+                className={"nav-item" + (active === n.page ? " active" : "")}
+                onClick={() => go({ page: n.page } as Route)}
+              >
+                <Icon name={n.icon} />
+                <span className="nav-label">{n.label}</span>
+              </button>
+            ),
+          )}
         </nav>
-        <div className="sidebar-foot">Локально · бесплатно</div>
+        <div className="sidebar-foot" title={coreError ? "Ядро не отвечает" : "Ядро работает локально"}>
+          <span className={"status-dot" + (coreError ? " off" : "")} />
+          <span>{coreError ? "Ядро не отвечает" : "Локально · бесплатно"}</span>
+        </div>
       </aside>
       <main className="main">
         {coreError && <div className="banner error">{coreError}</div>}
@@ -98,6 +113,7 @@ export default function App() {
         {route.page === "templates" && <TemplatesPage />}
         {route.page === "voices" && <VoicesPage settings={settings} onSaved={setSettings} />}
         {route.page === "brand" && <BrandPage settings={settings} onSaved={setSettings} />}
+        {route.page === "character" && <CharacterPage />}
       </main>
     </div>
   );

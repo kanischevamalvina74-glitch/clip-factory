@@ -11,7 +11,7 @@ export default function TemplatesPage() {
   return (
     <div className="page pad">
       <h1>Шаблоны</h1>
-      <p className="muted">Каждая сцена ролика строится по одному из шаблонов. ИИ выбирает их сам, в редакторе можно сменить.</p>
+      <p className="lead">Каждая сцена ролика строится по одному из шаблонов. ИИ выбирает их сам, в редакторе можно сменить.</p>
       <div className="tpl-grid">
         {list.map((t) => (
           <div key={t.id} className="tpl">

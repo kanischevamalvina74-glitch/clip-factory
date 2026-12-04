@@ -44,9 +44,9 @@ class LLMSettings(BaseModel):
 
 
 class BrandSettings(BaseModel):
-    background: str = "#0E0F12"
-    background2: str = "#1A1D24"
-    accent: str = "#C6F432"
+    background: str = "#1B1C1E"
+    background2: str = "#26272A"
+    accent: str = "#4C7DFF"
     text: str = "#F4F5F7"
     muted: str = "#9AA0AA"
     font: str = "Montserrat"

@@ -1,0 +1,56 @@
+"""Сборка персонажа из частей: дерево фигур → SVG (интерфейс) или RGBA (кадры видео)."""
+from __future__ import annotations
+
+from collections import OrderedDict
+from threading import Lock
+from typing import Optional
+
+from PIL import Image
+
+from .geom import Shape, flatten, layer_boxes, rasterize, to_svg
+from .model import CANVAS_H, CANVAS_W, Character, Pose
+from .parts import style_for
+
+
+def shapes_for(ch: Character, pose: Optional[Pose] = None) -> list[Shape]:
+    return flatten(style_for(ch).build(pose or Pose()))
+
+
+def character_svg(ch: Character, pose: Optional[Pose] = None) -> dict:
+    shapes = shapes_for(ch, pose)
+    return {"svg": to_svg(shapes, CANVAS_W, CANVAS_H), "boxes": layer_boxes(shapes),
+            "canvas": {"w": CANVAS_W, "h": CANVAS_H}}
+
+
+def character_image(ch: Character, pose: Optional[Pose] = None, height: int = 1024, ss: int = 2,
+                    crop: tuple[float, float, float, float] = (0, 0, CANVAS_W, CANVAS_H)) -> Image.Image:
+    """RGBA-картинка персонажа высотой height (по области crop холста)."""
+    x0, y0, x1, y1 = crop
+    k = height / (y1 - y0)
+    w = max(2, int(round((x1 - x0) * k)))
+    return rasterize(shapes_for(ch, pose), w, height, (x0, y0, k), ss=ss)
+
+
+class SpriteCache:
+    """Кэш кадров персонажа по квантованной позе: в покое кадры повторяются."""
+
+    def __init__(self, ch: Character, height: int, crop=(0, 0, CANVAS_W, CANVAS_H), size: int = 256, ss: int = 2):
+        self.ch, self.height, self.crop, self.size, self.ss = ch, height, crop, size, ss
+        self._d: "OrderedDict[tuple, Image.Image]" = OrderedDict()
+        self._lock = Lock()
+        self.hits = self.misses = 0
+
+    def get(self, pose: Pose) -> Image.Image:
+        key = pose.key()
+        with self._lock:
+            if key in self._d:
+                self._d.move_to_end(key)
+                self.hits += 1
+                return self._d[key]
+        img = character_image(self.ch, pose, self.height, self.ss, self.crop)
+        with self._lock:
+            self.misses += 1
+            self._d[key] = img
+            while len(self._d) > self.size:
+                self._d.popitem(last=False)
+        return img
