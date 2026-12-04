@@ -27,6 +27,10 @@ CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, created);
 """
 
 
+LEGACY_SCRIPT_ERROR = ("Модель не справилась со сценарием. Нажмите «Перегенерировать» "
+                       "или выберите модель покрупнее в «Настройках».")
+
+
 def _id() -> str:
     return uuid.uuid4().hex[:12]
 
@@ -47,6 +51,8 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN character TEXT")
             if "live" not in cols:  # миграция: «Живые сцены» проекта (JSON ProjectLive)
                 self._db.execute("ALTER TABLE projects ADD COLUMN live TEXT")
+            if "length_s" not in cols:  # миграция: длительность для перегенерации
+                self._db.execute("ALTER TABLE projects ADD COLUMN length_s INTEGER")
             jcols = {r[1] for r in self._db.execute("PRAGMA table_info(jobs)").fetchall()}
             for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0")):
                 if col not in jcols:  # миграция: этап, оценка времени, пояснение и отмена рендера
@@ -81,16 +87,22 @@ class Store:
     def list_series(self) -> list[dict]:
         return self._q("SELECT * FROM series ORDER BY created DESC")
 
+    def set_series_count(self, sid: str, count: int) -> None:
+        self._x("UPDATE series SET count=? WHERE id=?", (count, sid))
+
+    def delete_series(self, sid: str) -> None:
+        self._x("DELETE FROM series WHERE id=?", (sid,))
+
     # --- projects ---
     def create_project(self, title: str, theme: str = "", series_id: Optional[str] = None,
                        script: Optional[dict] = None, state: str = "draft", audio: Optional[dict] = None,
-                       character: Optional[dict] = None) -> dict:
+                       character: Optional[dict] = None, length_s: Optional[int] = None) -> dict:
         pid, now = _id(), time.time()
-        self._x("INSERT INTO projects (id, series_id, theme, title, script, state, created, updated, audio, character) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        self._x("INSERT INTO projects (id, series_id, theme, title, script, state, created, updated, audio, character, "
+                "length_s) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, series_id, theme, title, json.dumps(script, ensure_ascii=False) if script else None,
                  state, now, now, json.dumps(audio, ensure_ascii=False) if audio else None,
-                 json.dumps(character, ensure_ascii=False) if character else None))
+                 json.dumps(character, ensure_ascii=False) if character else None, length_s))
         return self.get_project(pid)
 
     def get_project(self, pid: str) -> Optional[dict]:
@@ -118,6 +130,10 @@ class Store:
         self._x("DELETE FROM jobs WHERE project_id=?", (pid,))
         self._x("DELETE FROM projects WHERE id=?", (pid,))
 
+    def clear_jobs(self, pid: str) -> None:
+        """История рендеров проекта (кроме идущего) — после перегенерации старый статус не нужен."""
+        self._x("DELETE FROM jobs WHERE project_id=? AND status!='rendering'", (pid,))
+
     def _decorate(self, row: dict) -> dict:
         row = dict(row)
         row["script"] = json.loads(row["script"]) if row.get("script") else None
@@ -135,6 +151,8 @@ class Store:
         else:
             row["status"], row["progress"] = row["state"], 0.0
         row["has_video"] = bool(row.get("video_path")) and Path(row["video_path"]).is_file()
+        if row.get("error") and ("validation error" in row["error"] or "Модель дважды" in row["error"]):  # старые записи с дампом pydantic
+            row["error"] = LEGACY_SCRIPT_ERROR
         row.pop("video_path", None)
         row.pop("music_path_internal", None)
         return row

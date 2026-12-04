@@ -76,7 +76,11 @@ export const api = {
     auto_render?: boolean;
   }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),
+  deleteSeries: (id: string) => req<{ ok: boolean; removed: number }>(`/api/series/${id}`, { method: "DELETE" }),
   project: (id: string) => req<Project>(`/api/projects/${id}`),
+  deleteProject: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),
+  regenerate: (id: string, hint?: string) =>
+    req<Project>(`/api/projects/${id}/regenerate`, { method: "POST", body: json(hint ? { hint } : {}) }),
   saveProject: (id: string, b: { title?: string; script?: Script }) =>
     req<Project>(`/api/projects/${id}`, { method: "PUT", body: json(b) }),
   chat: (id: string, message: string) =>

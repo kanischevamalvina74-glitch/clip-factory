@@ -3,7 +3,7 @@ import { api } from "../api";
 import { modelBadge } from "../App";
 import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
-import { Field, StatusPill } from "../ui";
+import { ConfirmDialog, Field, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
 import { Icon } from "../icons";
 import type { Character, CharacterUse } from "../types";
@@ -38,6 +38,7 @@ export default function EditorPage({
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
+  const [dialog, setDialog] = useState<"regen" | "delete" | null>(null);
   const dirty = useRef(false);
   const { tracks } = useMusic();
   const setSel = (i: number) => {
@@ -152,14 +153,79 @@ export default function EditorPage({
     }
   }
 
+  async function regenerate(hint: string) {
+    window.clearTimeout(saveTimer.current);
+    dirty.current = false;
+    const p = await api.regenerate(id, hint || undefined);
+    setProject(p);
+    setShowVideo(false);
+    setStep(2);
+    setErr(null);
+  }
+
+  const dialogs = project && (
+    <>
+      {dialog === "regen" && (
+        <RegenerateDialog title={project.title} onRun={regenerate} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "delete" && (
+        <ConfirmDialog
+          title="Удалить видео?"
+          text={<>Ролик «{project.title}» будет удалён вместе со сценарием, готовым MP4, записями голоса и загруженной музыкой. Отменить нельзя.</>}
+          confirm="Удалить видео"
+          onConfirm={async () => {
+            window.clearTimeout(saveTimer.current);
+            dirty.current = false;
+            await api.deleteProject(id);
+            onBack();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  );
+  const generating = project?.status === "generating";
+  const menu = (
+    <MoreMenu
+      label="Действия с видео"
+      items={[
+        {
+          label: "Перегенерировать",
+          icon: "regenerate",
+          disabled: generating || project?.status === "rendering",
+          onSelect: () => setDialog("regen"),
+        },
+        { label: "Удалить видео", icon: "trash", danger: true, sep: true, onSelect: () => setDialog("delete") },
+      ]}
+    />
+  );
+
   if (!project) return <div className="page pad">{err ?? "Загрузка…"}</div>;
   if (!script)
     return (
       <div className="page pad">
-        <button className="btn ghost" onClick={onBack}>
-          <Icon name="back" /> Серии
-        </button>
-        <p>{project.status === "error" ? project.error : "ИИ пишет сценарий…"}</p>
+        <div className="row gap">
+          <button className="btn ghost" onClick={onBack}>
+            <Icon name="back" /> Серии
+          </button>
+          <span className="grow" />
+          {menu}
+        </div>
+        <div className="stack" style={{ marginTop: 16, maxWidth: 560 }}>
+          <p className={project.status === "error" ? "form-error" : "muted"}>
+            {project.status === "error" ? project.error : "ИИ пишет сценарий…"}
+          </p>
+          {project.status === "error" && (
+            <span>
+              <button className="btn primary" onClick={() => void regenerate("").catch((e: Error) => setErr(e.message))}>
+                <Icon name="regenerate" />
+                Перегенерировать
+              </button>
+            </span>
+          )}
+          {err && <div className="form-error">{err}</div>}
+        </div>
+        {dialogs}
       </div>
     );
 
@@ -187,13 +253,28 @@ export default function EditorPage({
             </button>
           ))}
         </div>
-        <span className="save-state">{saving ? "Сохраняю…" : dirty.current ? "Изменено" : "Сохранено"}</span>
-        <button className="btn primary" disabled={busy} onClick={() => void render()}>
+        <span className="save-state">
+          {generating ? "Пишу сценарий…" : saving ? "Сохраняю…" : dirty.current ? "Изменено" : "Сохранено"}
+        </span>
+        <button className="btn primary" disabled={busy || generating} onClick={() => void render()}>
           <Icon name="render" />
           {busy ? (project.status === "queued" ? "В очереди…" : `Рендер ${Math.round(project.progress * 100)}%`) : "Рендер MP4"}
         </button>
+        {menu}
       </header>
       {err && <div className="banner error">{err}</div>}
+      {project.status === "error" && project.error && (
+        <div className="banner error row gap">
+          <span className="grow">{project.error}</span>
+          {project.job?.status !== "error" && (
+            <button className="btn small" onClick={() => setDialog("regen")}>
+              <Icon name="regenerate" />
+              Перегенерировать
+            </button>
+          )}
+        </div>
+      )}
+      {dialogs}
 
       <div className="editor-body">
         <div className="center-col">

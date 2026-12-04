@@ -20,7 +20,7 @@ from .config import ProjectAudio, ProjectLive, SettingsStore, TTSSettings, defau
 from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
 from .product import PRODUCT
 from .render import preview_png, render_video
-from .script import TEMPLATES, Script, clean_text, generate_script, revise_script
+from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
 from .store import Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
@@ -127,6 +127,10 @@ def resolve_music(audio: ProjectAudio, project: dict, library: MusicLibrary) -> 
     if src == "upload" and project.get("music_path"):
         return Path(project["music_path"])
     return None
+
+
+class RegenerateIn(BaseModel):
+    hint: Optional[str] = Field(None, max_length=300)
 
 
 class ChatIn(BaseModel):
@@ -271,6 +275,9 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
                          music_start=audio.music_start_s, scale=render_scale, progress=cb,
                          character=project_character(p), recording=rec, **extra)
+            if not store.get_project(pid):  # ролик удалили, пока шёл рендер
+                out.unlink(missing_ok=True)
+                return
             store.update_project(pid, video_path=str(out))
             store.set_job(jid, status="done", progress=1.0, stage=None, eta_s=None)
         except Cancelled:
@@ -307,17 +314,47 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         return job
 
     def generate_into(pid: str, theme: str, length_s: int, variant: Optional[int], total: Optional[int],
-                      auto_render: bool) -> None:
+                      auto_render: bool, hint: Optional[str] = None) -> None:
+        if not store.get_project(pid):
+            return
         try:
-            script = generate_script(llm(), theme, length_s, variant=variant, total=total)
+            script = generate_script(llm(), theme, length_s, variant=variant, total=total, hint=hint)
+            if not store.get_project(pid):  # удалили во время генерации
+                return
             store.update_project(pid, title=script.title, script=script.model_dump(), state="draft", error=None)
             if auto_render:
                 enqueue(pid)
-        except (LLMError, ValueError) as e:
-            store.update_project(pid, state="error", error=str(e)[:500])
         except Exception as e:  # noqa: BLE001
-            log.exception("generation failed")
-            store.update_project(pid, state="error", error=f"Ошибка генерации: {type(e).__name__}")
+            if not isinstance(e, (LLMError, ValueError)):
+                log.exception("generation failed")
+            else:
+                log.warning("generation failed: %s", str(e)[:300])
+            if store.get_project(pid):
+                store.update_project(pid, state="error", error=human_error(e)[:500])
+
+    def remove_project_files(pid: str) -> None:
+        """Удаляет всё, что лежит на диске у ролика: видео, загруженную музыку, записи голоса."""
+        (data / "renders" / f"{pid}.mp4").unlink(missing_ok=True)
+        vp = store.video_path(pid)
+        if vp:
+            try:
+                path = Path(vp).resolve()
+                if path.is_relative_to((data / "renders").resolve()):
+                    path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        for f in (data / "uploads").glob(f"music_{pid}.*"):
+            f.unlink(missing_ok=True)
+        for f in (data / "uploads").glob(f"rec_{pid}_*"):
+            f.unlink(missing_ok=True)
+        try:
+            recordings.delete(pid)
+        except ValueError:
+            pass
+
+    def drop_project(pid: str) -> None:
+        remove_project_files(pid)
+        store.delete_project(pid)
 
     def must(pid: str) -> dict:
         p = store.get_project(pid)
@@ -547,7 +584,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         audio = {"voice_id": voice} if voice else None
         for i in range(body.count):
             p = store.create_project(title=f"{theme[:60]} · {i + 1}", theme=theme, series_id=sr["id"],
-                                     state="generating", audio=audio, character=char_use)
+                                     state="generating", audio=audio, character=char_use, length_s=body.length_s)
             gen_pool.submit(generate_into, p["id"], theme, body.length_s, i + 1, body.count, body.auto_render)
         return {**sr, "projects": store.list_projects(sr["id"])}
 
@@ -562,6 +599,17 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(404, "Серия не найдена")
         return {**s, "projects": store.list_projects(sid)}
 
+    @app.delete("/api/series/{sid}")
+    def delete_series(sid: str):
+        if not store.get_series(sid):
+            raise HTTPException(404, "Серия не найдена")
+        removed = 0
+        for p in store.list_projects(sid):
+            drop_project(p["id"])
+            removed += 1
+        store.delete_series(sid)
+        return {"ok": True, "removed": removed}
+
     # ---------- projects ----------
     @app.get("/api/projects")
     def list_projects():
@@ -575,7 +623,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not body.theme:
             raise HTTPException(400, "Нужна тема или готовый сценарий")
         theme = clean_text(body.theme, 500)
-        p = store.create_project(body.title or theme[:60], theme, state="generating")
+        p = store.create_project(body.title or theme[:60], theme, state="generating", length_s=body.length_s)
         gen_pool.submit(generate_into, p["id"], theme, body.length_s, None, None, False)
         return store.get_project(p["id"])
 
@@ -620,17 +668,39 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     @app.delete("/api/projects/{pid}")
     def delete_project(pid: str):
-        must(pid)
-        store.delete_project(pid)
+        p = must(pid)
+        drop_project(pid)
+        sid = p.get("series_id")
+        if sid and store.get_series(sid):
+            left = len(store.list_projects(sid))
+            if left == 0:
+                store.delete_series(sid)  # последний ролик — серия больше не нужна
+            else:
+                store.set_series_count(sid, left)
         return {"ok": True}
 
     @app.post("/api/projects/{pid}/regenerate")
-    def regenerate(pid: str):
+    def regenerate(pid: str, body: Optional[RegenerateIn] = None):
         p = must(pid)
         if not p.get("theme"):
             raise HTTPException(400, "У проекта нет темы")
-        store.update_project(pid, state="generating", error=None)
-        gen_pool.submit(generate_into, pid, p["theme"], 30, None, None, False)
+        if p.get("state") == "generating":
+            raise HTTPException(409, "Сценарий уже пишется")
+        if store.active_job(pid) and store.active_job(pid)["status"] == "rendering":
+            raise HTTPException(409, "Идёт рендер: дождитесь окончания")
+        hint = clean_text(body.hint, 300) if body and body.hint else None
+        series = store.get_series(p["series_id"]) if p.get("series_id") else None
+        length_s = p.get("length_s") or (series or {}).get("length_s") or 30
+        variant = total = None
+        if series:
+            ids = [x["id"] for x in store.list_projects(series["id"])]
+            total = len(ids)
+            variant = ids.index(pid) + 1 if pid in ids else None
+        # старый ролик больше не соответствует сценарию — удаляем видео и историю рендеров
+        store.clear_jobs(pid)
+        (data / "renders" / f"{pid}.mp4").unlink(missing_ok=True)
+        store.update_project(pid, state="generating", error=None, video_path=None)
+        gen_pool.submit(generate_into, pid, p["theme"], int(length_s), variant, total, False, hint)
         return store.get_project(pid)
 
     @app.post("/api/projects/{pid}/chat")
@@ -641,7 +711,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         try:
             new = revise_script(llm(), Script.model_validate(p["script"]), body.message)
         except LLMError as e:
-            raise HTTPException(502, str(e)) from None
+            raise HTTPException(502, human_error(e)) from None
         updated = store.update_project(pid, script=new.model_dump(), title=new.title, state="draft")
         return {"reply": f"Готово: {len(new.scenes)} сцен, ~{round(new.total_s)} с.", "project": updated}
 

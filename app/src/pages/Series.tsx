@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { modelBadge, modelName } from "../App";
 import type { Job, Project, Series, Settings } from "../types";
-import { StatusPill } from "../ui";
+import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { useVoices } from "../audio";
 import { Icon } from "../icons";
 import type { Character } from "../types";
@@ -10,10 +10,33 @@ import type { Character } from "../types";
 const COUNTS = [1, 3, 5, 10];
 const LENGTHS = [15, 30, 45, 60];
 
+// последний выбор «сколько видео» и длительности запоминается, чтобы чип совпадал с тем, что вы создавали
+function stored(key: string, list: number[], dflt: number): number {
+  const v = Number(window.localStorage.getItem(key));
+  return list.includes(v) ? v : dflt;
+}
+
+type Dialog =
+  | { kind: "regen"; p: Project }
+  | { kind: "delete"; p: Project }
+  | { kind: "delete-series"; s: Series }
+  | null;
+
 export default function SeriesPage({ settings, onOpen }: { settings: Settings | null; onOpen: (id: string) => void }) {
   const [theme, setTheme] = useState("");
-  const [count, setCount] = useState(3);
-  const [length, setLength] = useState(30);
+  const [count, setCountRaw] = useState(() => stored("cf.series.count", COUNTS, 3));
+  const [length, setLengthRaw] = useState(() => stored("cf.series.length", LENGTHS, 30));
+  const setCount = (n: number) => {
+    setCountRaw(n);
+    window.localStorage.setItem("cf.series.count", String(n));
+  };
+  const setLength = (n: number) => {
+    setLengthRaw(n);
+    window.localStorage.setItem("cf.series.length", String(n));
+  };
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [actionErr, setActionErr] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [voice, setVoice] = useState<string>("");
   const { info: voicesInfo } = useVoices(false);
   const voiceOptions: { id: string; label: string }[] = [
@@ -45,7 +68,8 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
   }, [load]);
 
   async function create() {
-    if (theme.trim().length < 2) return;
+    if (theme.trim().length < 2 || submitting.current) return; // защита от двойного запуска (Ctrl+↵ и кнопка)
+    submitting.current = true;
     setBusy(true);
     setErr(null);
     try {
@@ -61,8 +85,15 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     } catch (e) {
       setErr((e as Error).message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
+  }
+
+  async function regenerate(p: Project, hint = "") {
+    setActionErr(null);
+    await api.regenerate(p.id, hint || undefined);
+    load();
   }
 
   const cycle = <T,>(list: T[], v: T) => list[(list.indexOf(v) + 1) % list.length];
@@ -90,7 +121,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
           />
           <div className="prompt-row">
             <div className="chips">
-              <button className="chip" onClick={() => setCount(cycle(COUNTS, count))}>
+              <button className="chip" title="Сколько видео будет в новой серии" onClick={() => setCount(cycle(COUNTS, count))}>
                 <Icon name="series" size={14} />
                 {count} видео
               </button>
@@ -136,17 +167,43 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
         ) : (
           series.map((s) => (
             <div key={s.id} className="series-block">
-              <div className="series-title">
-                {s.theme} <span className="faint small">{s.projects.length} видео · {s.length_s} сек</span>
+              <div className="series-head">
+                <div className="series-title">
+                  <span className="theme" title={s.theme}>
+                    {s.theme}
+                  </span>
+                  <span className="faint small">
+                    {s.projects.length} видео · {s.length_s} сек
+                  </span>
+                </div>
+                <MoreMenu
+                  label="Действия с серией"
+                  items={[
+                    {
+                      label: "Удалить серию",
+                      icon: "trash",
+                      danger: true,
+                      onSelect: () => setDialog({ kind: "delete-series", s }),
+                    },
+                  ]}
+                />
               </div>
               <div className="grid">
                 {s.projects.map((p) => (
-                  <Card key={p.id} p={p} onOpen={onOpen} />
+                  <Card
+                    key={p.id}
+                    p={p}
+                    onOpen={onOpen}
+                    onRegenerate={() => setDialog({ kind: "regen", p })}
+                    onRetry={() => void regenerate(p).catch((e: Error) => setActionErr(e.message))}
+                    onDelete={() => setDialog({ kind: "delete", p })}
+                  />
                 ))}
               </div>
             </div>
           ))
         )}
+        {actionErr && <div className="form-error">{actionErr}</div>}
       </section>
       <aside className="right">
         <h3>Очередь рендера</h3>
@@ -159,33 +216,102 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
           <QueueRow key={j.id} j={j} onOpen={onOpen} />
         ))}
       </aside>
+      {dialog?.kind === "regen" && (
+        <RegenerateDialog title={dialog.p.title} onRun={(hint) => regenerate(dialog.p, hint)} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmDialog
+          title="Удалить видео?"
+          text={<>Ролик «{dialog.p.title}» будет удалён вместе со сценарием, готовым MP4, записями голоса и загруженной музыкой. Отменить нельзя.</>}
+          confirm="Удалить видео"
+          onConfirm={async () => {
+            await api.deleteProject(dialog.p.id);
+            load();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "delete-series" && (
+        <ConfirmDialog
+          title="Удалить серию?"
+          text={<>Серия «{dialog.s.theme}» и все её ролики ({dialog.s.projects.length}) будут удалены вместе с готовыми видео и записями. Отменить нельзя.</>}
+          confirm="Удалить серию"
+          onConfirm={async () => {
+            await api.deleteSeries(dialog.s.id);
+            load();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }
 
-function Card({ p, onOpen }: { p: Project; onOpen: (id: string) => void }) {
+function Card({
+  p,
+  onOpen,
+  onRegenerate,
+  onRetry,
+  onDelete,
+}: {
+  p: Project;
+  onOpen: (id: string) => void;
+  onRegenerate: () => void;
+  onRetry: () => void;
+  onDelete: () => void;
+}) {
   const canPreview = !!p.script && p.script.scenes.length > 0;
+  const generating = p.status === "generating";
+  const rendering = p.status === "rendering";
+  const failed = p.status === "error";
   return (
     <div className="card">
       <div className="thumb">
         {canPreview ? (
           <img src={api.previewUrl(p.id, 0, Math.round(p.updated))} alt="" loading="lazy" />
+        ) : failed ? (
+          <div className="thumb-empty err">Не получилось</div>
         ) : (
-          <div className="thumb-empty">{p.status === "error" ? "Ошибка" : "Пишу сценарий…"}</div>
+          <div className="thumb-empty">Пишу сценарий…</div>
         )}
         <StatusPill status={p.status} progress={p.progress} />
       </div>
       <div className="card-body">
-        <div className="card-title" title={p.title}>
-          {p.title}
+        <div className="card-title-row">
+          <div className="card-title" title={p.title}>
+            {p.title}
+          </div>
+          <MoreMenu
+            label="Действия с видео"
+            items={[
+              { label: "Открыть в редакторе", icon: "cursor", disabled: !p.script, onSelect: () => onOpen(p.id) },
+              { label: "Перегенерировать", icon: "regenerate", disabled: generating || rendering, onSelect: onRegenerate },
+              { label: "Удалить видео", icon: "trash", danger: true, sep: true, onSelect: onDelete },
+            ]}
+          />
         </div>
         <div className="card-meta">
-          {p.script ? `${p.script.scenes.length} сцен · ${Math.round(p.script.scenes.reduce((a, s) => a + s.duration_s, 0))} с` : ""}
+          {p.script && !failed
+            ? `${p.script.scenes.length} сцен · ${Math.round(p.script.scenes.reduce((a, s) => a + s.duration_s, 0))} с`
+            : ""}
         </div>
-        {p.status === "error" && p.error && <div className="form-error small">{p.error}</div>}
-        <button className="btn ghost full" disabled={!p.script} onClick={() => onOpen(p.id)}>
-          Открыть
-        </button>
+        {failed && p.error && (
+          <div className="card-error" title={p.error}>
+            {p.error}
+          </div>
+        )}
+        {failed ? (
+          <div className="card-actions">
+            <button className="btn primary small" disabled={generating} onClick={onRetry}>
+              <Icon name="regenerate" />
+              Перегенерировать
+            </button>
+          </div>
+        ) : (
+          <button className="btn ghost full" disabled={!p.script} onClick={() => onOpen(p.id)}>
+            Открыть
+          </button>
+        )}
       </div>
     </div>
   );

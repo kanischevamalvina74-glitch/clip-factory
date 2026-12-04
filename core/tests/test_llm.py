@@ -64,3 +64,50 @@ def test_unreachable():
 
 def test_api_requires_key():
     assert check_connection(LLMSettings(provider="openai-compatible", api_key=""))["ok"] is False
+
+
+class StrictlessServer(BaseHTTPRequestHandler):
+    """Сервер, который не понимает response_format (400), — клиент должен повторить без него."""
+    seen: list = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        req = json.loads(self.rfile.read(n))
+        StrictlessServer.seen.append(req)
+        if "response_format" in req:
+            code, obj = 400, {"error": "response_format not supported"}
+        else:
+            code, obj = 200, {"choices": [{"message": {"content": json.dumps(GOOD, ensure_ascii=False)}}]}
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_ollama_gets_schema_and_falls_back_without_it():
+    from clipfactory.llm import OpenAICompatClient
+    from clipfactory.script import SCRIPT_SCHEMA
+    srv = HTTPServer(("127.0.0.1", 0), StrictlessServer)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        StrictlessServer.seen = []
+        cl = OpenAICompatClient(f"http://127.0.0.1:{srv.server_address[1]}/v1", "m", structured="json_schema")
+        script = generate_script(cl, "сон", 4)
+        assert script.title == "Три факта о сне"
+        first = StrictlessServer.seen[0]["response_format"]
+        assert first["type"] == "json_schema"
+        assert first["json_schema"]["schema"]["properties"]["scenes"]["minItems"] == 1
+        assert "response_format" not in StrictlessServer.seen[1]
+        assert cl.structured == ""  # больше не просим формат
+    finally:
+        srv.shutdown()
+
+
+def test_make_client_ollama_uses_json_schema():
+    s = LLMSettings(provider="ollama", ollama_base_url="http://127.0.0.1:11434", ollama_model="m")
+    assert make_client(s).structured == "json_schema"

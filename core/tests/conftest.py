@@ -18,8 +18,9 @@ class FakeLLM:
         self.replies = list(replies)
         self.calls = []
 
-    def chat(self, messages, temperature=None):
+    def chat(self, messages, temperature=None, schema=None):
         self.calls.append(messages)
+        self.schemas = getattr(self, "schemas", []) + [schema]
         r = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         return r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
 

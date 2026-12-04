@@ -40,6 +40,7 @@ export interface Project {
   audio?: ProjectAudio;
   character?: Partial<CharacterUse>;
   has_video: boolean;
+  length_s?: number | null;
   job?: Job | null;
   updated: number;
 }

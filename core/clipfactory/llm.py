@@ -26,13 +26,16 @@ def _http(url: str, timeout: float) -> httpx.Client:
 
 
 class LLMClient(Protocol):
-    def chat(self, messages: list[dict], temperature: float | None = None) -> str: ...
+    def chat(self, messages: list[dict], temperature: float | None = None, schema: dict | None = None) -> str: ...
 
 
 class OpenAICompatClient:
     def __init__(self, base_url: str, model: str, api_key: str = "", timeout: float = 180, temperature: float = 0.7,
-                 label: str = "Модель", retries_429: int = 3, sleep: Callable[[float], None] = time.sleep):
+                 structured: str = "json_object", label: str = "Модель", retries_429: int = 3,
+                 sleep: Callable[[float], None] = time.sleep):
         self.base_url = base_url.rstrip("/")
+        # "json_schema" (Ollama ≥ 0.5: строгая схема), "json_object" или "" — без формата
+        self.structured = structured
         self.model = model
         self._api_key = api_key
         self.timeout = timeout
@@ -47,13 +50,38 @@ class OpenAICompatClient:
             h["Authorization"] = f"Bearer {self._api_key}"
         return h
 
-    def chat(self, messages: list[dict], temperature: float | None = None) -> str:
+    def _format(self, schema: dict | None) -> dict | None:
+        if schema is None or not self.structured:
+            return None
+        if self.structured == "json_schema":
+            return {"type": "json_schema", "json_schema": {"name": "script", "strict": True, "schema": schema}}
+        return {"type": "json_object"}
+
+    def chat(self, messages: list[dict], temperature: float | None = None, schema: dict | None = None) -> str:
         body = {
             "model": self.model,
             "messages": messages,
             "temperature": self.temperature if temperature is None else temperature,
             "stream": False,
         }
+        fmt = self._format(schema)
+        if fmt:
+            body["response_format"] = fmt
+        r = self._post(body)
+        if fmt and r.status_code in (400, 422):
+            # сервер или модель не умеют response_format — повторяем без него и больше не просим
+            self.structured = ""
+            body.pop("response_format", None)
+            r = self._post(body)
+        if r.status_code >= 400:
+            text = r.text[:300].replace(self._api_key, "***") if self._api_key else r.text[:300]
+            raise LLMError(f"Модель ответила {r.status_code}: {text}")
+        try:
+            return r.json()["choices"][0]["message"]["content"] or ""
+        except Exception:
+            raise LLMError("Неожиданный формат ответа модели") from None
+
+    def _post(self, body: dict) -> httpx.Response:
         for attempt in range(self.retries_429 + 1):
             try:
                 with _http(self.base_url, self.timeout) as c:
@@ -70,13 +98,7 @@ class OpenAICompatClient:
             except ValueError:
                 wait = 0.0
             self.sleep(min(30.0, max(wait, 2.0 * (2 ** attempt))))
-        if r.status_code >= 400:
-            text = r.text[:300].replace(self._api_key, "***") if self._api_key else r.text[:300]
-            raise LLMError(f"Модель ответила {r.status_code}: {text}")
-        try:
-            return r.json()["choices"][0]["message"]["content"] or ""
-        except Exception:
-            raise LLMError("Неожиданный формат ответа модели") from None
+        return r
 
 
 GROQ_BASE = "https://api.groq.com/openai/v1"
@@ -88,7 +110,8 @@ KeyGetter = Callable[[str], str]
 
 def make_client(s: LLMSettings, keys: Optional[KeyGetter] = None) -> OpenAICompatClient:
     if s.provider == "ollama":
-        return OpenAICompatClient(s.ollama_base_url.rstrip("/") + "/v1", s.ollama_model, "", s.timeout_s, s.temperature)
+        return OpenAICompatClient(s.ollama_base_url.rstrip("/") + "/v1", s.ollama_model, "", s.timeout_s, s.temperature,
+                                  structured="json_schema")
     if s.provider == "groq":
         key = keys("groq") if keys else ""
         if not key:
