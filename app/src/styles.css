@@ -201,3 +201,22 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--muted); text-transform: u
   .preview-col { width: 280px; }
   .phone { width: 220px; }
 }
+
+/* голоса и музыка */
+.voice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 18px 0 26px; }
+.voice-card { display: flex; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.voice-card.default { border-color: var(--accent); }
+.voice-avatar { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--panel2); color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 20px; }
+.voice-name { font-weight: 700; font-size: 16px; }
+.gap-s { gap: 6px; }
+.chip-select { position: relative; display: inline-flex; align-items: center; }
+.chip-select select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.track-list { display: flex; flex-direction: column; gap: 6px; }
+.track-item { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: var(--panel2); }
+.track-item.sel { border-color: var(--accent); }
+.track-pick { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; padding: 0; }
+.track-name { font-weight: 600; font-size: 13px; }
+.check-row { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+details summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
+.right-panel .segmented { align-self: stretch; }
+.right-panel .segmented button { flex: 1; padding: 7px 6px; font-size: 12px; white-space: nowrap; }

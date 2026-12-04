@@ -3,6 +3,7 @@ import { api } from "../api";
 import { modelBadge, modelName } from "../App";
 import type { Job, Project, Series, Settings } from "../types";
 import { StatusPill } from "../ui";
+import { useVoices } from "../audio";
 
 const COUNTS = [1, 3, 5, 10];
 const LENGTHS = [15, 30, 45, 60];
@@ -11,7 +12,14 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
   const [theme, setTheme] = useState("");
   const [count, setCount] = useState(3);
   const [length, setLength] = useState(30);
-  const [voice, setVoice] = useState(false);
+  const [voice, setVoice] = useState<string>("");
+  const { info: voicesInfo } = useVoices(false);
+  const voiceOptions: { id: string; label: string }[] = [
+    { id: "", label: "Голос: по умолчанию" },
+    ...(voicesInfo?.catalog ?? []).filter((v) => v.installed).map((v) => ({ id: v.id, label: `Голос: ${v.name}` })),
+    { id: "none", label: "Без голоса" },
+  ];
+  const voiceLabel = voiceOptions.find((o) => o.id === voice)?.label ?? "Голос: по умолчанию";
   const [series, setSeries] = useState<Series[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [busy, setBusy] = useState(false);
@@ -33,7 +41,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     setBusy(true);
     setErr(null);
     try {
-      await api.createSeries({ theme: theme.trim(), count, length_s: length, voice: voice ? "piper" : undefined });
+      await api.createSeries({ theme: theme.trim(), count, length_s: length, voice: voice || undefined });
       setTheme("");
       load();
     } catch (e) {
@@ -74,9 +82,16 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
               <button className="chip" onClick={() => setLength(cycle(LENGTHS, length))}>
                 {length} сек
               </button>
-              <button className={"chip" + (voice ? " on" : "")} onClick={() => setVoice(!voice)}>
-                {voice ? "Голос: Piper" : "Без голоса"}
-              </button>
+              <label className={"chip chip-select" + (voice && voice !== "none" ? " on" : "")} title="Голос для серии">
+                {voiceLabel}
+                <select value={voice} onChange={(e) => setVoice(e.target.value)} aria-label="Голос">
+                  {voiceOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <button className="btn primary" disabled={busy || theme.trim().length < 2} onClick={() => void create()}>
               {busy ? "Создаю…" : "Сгенерировать серию"}

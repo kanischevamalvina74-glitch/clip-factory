@@ -37,6 +37,7 @@ export interface Project {
   progress: number;
   error?: string | null;
   music_path?: string | null;
+  audio?: ProjectAudio;
   has_video: boolean;
   job?: Job | null;
   updated: number;
@@ -78,7 +79,61 @@ export interface TTSSettings {
   engine: "none" | "piper";
   piper_path: string;
   piper_model: string;
+  default_voice: string;
+  default_speed: number;
   music_volume: number;
+}
+
+export interface ProjectAudio {
+  voice_id?: string | null;
+  voice_speed?: number | null;
+  music_source?: "none" | "library" | "upload" | null;
+  music_id?: string | null;
+  music_name?: string | null;
+  music_volume?: number | null;
+  music_ducking?: boolean;
+  music_fade_s?: number;
+  music_start_s?: number;
+}
+
+export interface DownloadState {
+  status: "idle" | "downloading" | "done" | "error";
+  progress: number;
+  error?: string | null;
+}
+
+export interface CatalogVoice {
+  id: string;
+  name: string;
+  gender: string;
+  gender_verified: boolean;
+  size_bytes: number;
+  license: string;
+  note: string;
+  installed: boolean;
+  download: DownloadState;
+}
+
+export interface VoicesInfo {
+  engine: string;
+  engines: { id: string; name: string; available: boolean; binary_found?: boolean }[];
+  default_voice: string;
+  default_speed: number;
+  custom_model: string;
+  catalog: CatalogVoice[];
+}
+
+export interface MusicTrack {
+  id: string;
+  title: string;
+  author: string;
+  mood: string;
+  duration_s: number;
+  size_bytes: number;
+  license: string;
+  source_page: string;
+  installed: boolean;
+  download: DownloadState;
 }
 
 export interface Settings {

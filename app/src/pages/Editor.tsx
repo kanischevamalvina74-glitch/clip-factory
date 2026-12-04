@@ -4,6 +4,7 @@ import { modelBadge } from "../App";
 import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
 import { Field, StatusPill } from "../ui";
+import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
 
 const STEPS = ["Сценарий", "Сцены", "Озвучка", "Рендер"];
 const ICONS = ["circle", "square", "triangle", "star", "ring", "bolt"];
@@ -34,6 +35,7 @@ export default function EditorPage({
   const [err, setErr] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const dirty = useRef(false);
+  const { tracks } = useMusic();
   const setSel = (i: number) => {
     setSelRaw(i);
     setShowVideo(false);
@@ -380,6 +382,8 @@ export default function EditorPage({
             />
           ) : (
             <Inspector
+              project={project}
+              onProject={setProject}
               settings={settings}
               onSaved={(s) => {
                 onSettings(s);
@@ -390,7 +394,7 @@ export default function EditorPage({
         </aside>
       </div>
 
-      <Timeline script={script} sel={sel} onSel={setSel} hasMusic={!!project.music_path} total={total} />
+      <Timeline script={script} sel={sel} onSel={setSel} music={musicLabel(project, tracks)} total={total} />
       {cur && <span className="sr-only">{cur.text}</span>}
     </div>
   );
@@ -400,13 +404,13 @@ function Timeline({
   script,
   sel,
   onSel,
-  hasMusic,
+  music,
   total,
 }: {
   script: Script;
   sel: number;
   onSel: (i: number) => void;
-  hasMusic: boolean;
+  music: string | null;
   total: number;
 }) {
   return (
@@ -438,8 +442,8 @@ function Timeline({
       <div className="track">
         <span className="track-label">Музыка</span>
         <div className="track-lane">
-          <div className={"clip music" + (hasMusic ? "" : " off")} style={{ flexGrow: 1 }}>
-            {hasMusic ? "Музыка" : "нет"}
+          <div className={"clip music" + (music ? "" : " off")} style={{ flexGrow: 1 }} title={music ?? ""}>
+            {music ? `♪ ${music}` : "нет"}
           </div>
         </div>
       </div>
@@ -467,15 +471,11 @@ function VoiceStep({
   onScene: (i: number, p: Partial<Scene>) => void;
   onProject: (p: Project) => void;
 }) {
-  const [msg, setMsg] = useState<string | null>(null);
-  const engine = settings?.tts.engine ?? "none";
   return (
     <div className="stack">
       <h3>Озвучка</h3>
-      <div className="muted small">
-        Движок: {engine === "piper" ? "Piper (локально)" : "без озвучки"} — меняется в разделе «Голоса». Если поле
-        пустое, диктор прочитает текст сцены.
-      </div>
+      <VoicePicker project={project} onProject={onProject} />
+      <div className="muted small">Если поле пустое, диктор прочитает текст сцены.</div>
       {script.scenes.map((s, i) => (
         <Field key={i} label={`${i + 1}. ${s.text}`}>
           <textarea
@@ -487,34 +487,7 @@ function VoiceStep({
         </Field>
       ))}
       <h3>Музыка</h3>
-      <div className="row gap">
-        <label className="btn ghost">
-          {project.music_path ? "Заменить файл" : "Загрузить музыку"}
-          <input
-            type="file"
-            accept="audio/*"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f)
-                api
-                  .uploadMusic(project.id, f)
-                  .then((p) => {
-                    onProject(p);
-                    setMsg(`Загружено: ${f.name}`);
-                  })
-                  .catch((er: Error) => setMsg(er.message));
-            }}
-          />
-        </label>
-        {project.music_path && (
-          <button className="btn ghost" onClick={() => void api.removeMusic(project.id).then(onProject)}>
-            Убрать музыку
-          </button>
-        )}
-      </div>
-      {msg && <div className="muted small">{msg}</div>}
-      <div className="muted small">Используйте только музыку, на которую у вас есть права.</div>
+      <MusicPicker project={project} onProject={onProject} defaultVolume={settings?.tts.music_volume ?? 0.18} />
     </div>
   );
 }
@@ -575,7 +548,17 @@ function ChatPanel({ id, settings, onScript }: { id: string; settings: Settings 
   );
 }
 
-export function Inspector({ settings, onSaved }: { settings: Settings | null; onSaved: (s: Settings) => void }) {
+export function Inspector({
+  project,
+  onProject,
+  settings,
+  onSaved,
+}: {
+  project?: Project;
+  onProject?: (p: Project) => void;
+  settings: Settings | null;
+  onSaved: (s: Settings) => void;
+}) {
   const [err, setErr] = useState<string | null>(null);
   if (!settings) return <div className="muted pad">Нет связи с ядром</div>;
   const b = settings.brand;
@@ -627,21 +610,14 @@ export function Inspector({ settings, onSaved }: { settings: Settings | null; on
           )}
         </div>
       </Field>
-      <h4>Голос</h4>
-      <Field label="Озвучка">
-        <select
-          value={settings.tts.engine}
-          onChange={(e) =>
-            api
-              .saveSettings({ tts: { engine: e.target.value } })
-              .then(onSaved)
-              .catch((er: Error) => setErr(er.message))
-          }
-        >
-          <option value="none">Без озвучки</option>
-          <option value="piper">Piper (локально)</option>
-        </select>
-      </Field>
+      {project && onProject && (
+        <>
+          <h4>Голос</h4>
+          <VoicePicker project={project} onProject={onProject} />
+          <h4>Музыка</h4>
+          <MusicPicker project={project} onProject={onProject} defaultVolume={settings.tts.music_volume} />
+        </>
+      )}
       {err && <div className="form-error">{err}</div>}
     </div>
   );

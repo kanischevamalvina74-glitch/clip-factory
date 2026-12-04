@@ -1,0 +1,139 @@
+"""Каталог русских голосов Piper, загрузка в папку данных, прослушивание с кэшем.
+
+Источник: https://huggingface.co/rhasspy/piper-voices (voices.json, проверено 2026-12-04).
+Размеры и md5 взяты из voices.json. Пол диктора в MODEL_CARD не указан —
+он определён по имени голоса и НЕ проверен по первоисточнику.
+Лицензии — это лицензии датасетов из MODEL_CARD каждого голоса.
+"""
+from __future__ import annotations
+
+import hashlib
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional
+
+from .assets import AssetFile, Downloader
+
+HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+PREVIEW_TEXT = "Привет! Так звучит мой голос в ваших роликах."
+SPEED_MIN, SPEED_MAX = 0.8, 1.3
+
+
+@dataclass(frozen=True)
+class VoiceInfo:
+    id: str
+    name: str
+    gender: str           # по имени голоса; в MODEL_CARD не указан (не проверено)
+    size: int
+    md5_onnx: str
+    json_size: int
+    md5_json: str
+    license: str          # лицензия датасета из MODEL_CARD
+    note: str = ""
+
+    @property
+    def speaker(self) -> str:
+        return self.id.split("-")[1]
+
+    def files(self) -> list[AssetFile]:
+        rel = f"ru/ru_RU/{self.speaker}/medium/{self.id}"
+        return [
+            AssetFile(rel + ".onnx.json", self.id + ".onnx.json", self.json_size, md5=self.md5_json, is_json=True),
+            AssetFile(rel + ".onnx", self.id + ".onnx", self.size, md5=self.md5_onnx),
+        ]
+
+
+CATALOG: list[VoiceInfo] = [
+    VoiceInfo("ru_RU-irina-medium", "Ирина", "женский", 63201294, "21fbe77fdc68bdc35d7adb6bf4f52199",
+              4765, "e239bb7f22d5de4a44ec6b1cb6c06bb5", "датасет RHVoice, лицензия не указана"),
+    VoiceInfo("ru_RU-denis-medium", "Денис", "мужской", 63221984, "0fdddcfaf23c01e9804bab8004e7d725",
+              6196, "f4932d114829349b68007cbf4ee5147e", "датасет CC0", "нужен Piper 1.5+"),
+    VoiceInfo("ru_RU-dmitri-medium", "Дмитрий", "мужской", 63221984, "3f68914893fb107c454fd05e80196981",
+              6197, "7ba9b8c1470022d238b09c997bd46a9f", "датасет CC0", "нужен Piper 1.5+"),
+    VoiceInfo("ru_RU-ruslan-medium", "Руслан", "мужской", 63201294, "731eb188e63b4c57320e38047ba2d850",
+              4882, "ae6e273bd38d6ecb05c2d1969b24db0c", "датасет CC BY-NC-SA 4.0 (некоммерческое)"),
+]
+
+
+def clamp_speed(speed: Optional[float]) -> float:
+    try:
+        v = float(speed if speed is not None else 1.0)
+    except (TypeError, ValueError):
+        v = 1.0
+    return round(max(SPEED_MIN, min(SPEED_MAX, v)), 2)
+
+
+def length_scale(speed: Optional[float]) -> float:
+    """Скорость в UI (0.8 медленнее … 1.3 быстрее) -> --length_scale Piper (длина фонем, обратная величина)."""
+    return round(1.0 / clamp_speed(speed), 3)
+
+
+class VoiceManager:
+    def __init__(self, data_dir: Path, catalog: Optional[list[VoiceInfo]] = None, base_url: str = HF_BASE,
+                 downloader: Optional[Downloader] = None):
+        self.dir = Path(data_dir) / "voices"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir = self.dir / ".preview"
+        self.catalog = list(catalog if catalog is not None else CATALOG)
+        self.base_url = base_url
+        self.dl = downloader or Downloader(timeout=120)
+        self._preview_lock = threading.Lock()
+
+    def get(self, voice_id: str) -> Optional[VoiceInfo]:
+        return next((v for v in self.catalog if v.id == voice_id), None)
+
+    def model_path(self, voice_id: str) -> Optional[Path]:
+        onnx, cfg = self.dir / f"{voice_id}.onnx", self.dir / f"{voice_id}.onnx.json"
+        return onnx if onnx.is_file() and cfg.is_file() else None
+
+    def installed(self, voice_id: str) -> bool:
+        return self.model_path(voice_id) is not None
+
+    def list(self) -> list[dict]:
+        out = []
+        for v in self.catalog:
+            st = self.dl.state(v.id)
+            out.append({"id": v.id, "name": v.name, "gender": v.gender, "gender_verified": False,
+                        "size_bytes": v.size, "license": v.license, "note": v.note,
+                        "installed": self.installed(v.id), "download": st.public()})
+        return out
+
+    def start_download(self, voice_id: str) -> dict:
+        v = self._must(voice_id)
+        return self.dl.start(v.id, v.files(), self.dir, self.base_url).public()
+
+    def download_sync(self, voice_id: str) -> dict:
+        v = self._must(voice_id)
+        return self.dl.run(v.id, v.files(), self.dir, self.base_url).public()
+
+    def delete(self, voice_id: str) -> None:
+        self._must(voice_id)
+        for p in (self.dir / f"{voice_id}.onnx", self.dir / f"{voice_id}.onnx.json"):
+            p.unlink(missing_ok=True)
+        for p in self.cache_dir.glob(f"{voice_id}_*.wav"):
+            p.unlink(missing_ok=True)
+
+    def _must(self, voice_id: str) -> VoiceInfo:
+        v = self.get(voice_id)
+        if not v:
+            raise KeyError(voice_id)
+        return v
+
+    def preview(self, voice_id: str, speed: Optional[float], tts_factory: Callable[[str, float], object]) -> Path:
+        """WAV с фразой PREVIEW_TEXT. Кэшируется по голосу, скорости и тексту."""
+        model = self.model_path(voice_id)
+        if not model:
+            raise FileNotFoundError(voice_id)
+        sp = clamp_speed(speed)
+        tag = hashlib.sha1(f"{PREVIEW_TEXT}|{model.stat().st_size}".encode()).hexdigest()[:8]
+        out = self.cache_dir / f"{voice_id}_{sp:.2f}_{tag}.wav"
+        with self._preview_lock:
+            if out.is_file() and out.stat().st_size > 44:
+                return out
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            tts = tts_factory(str(model), length_scale(sp))
+            tmp = out.with_suffix(".tmp.wav")
+            tts.synthesize(PREVIEW_TEXT, tmp)
+            tmp.replace(out)
+        return out

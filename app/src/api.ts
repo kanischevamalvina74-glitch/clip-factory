@@ -1,4 +1,4 @@
-import type { Job, Project, Script, Series, Settings } from "./types";
+import type { DownloadState, Job, MusicTrack, Project, ProjectAudio, Script, Series, Settings, VoicesInfo } from "./types";
 
 export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
 
@@ -37,10 +37,16 @@ export const api = {
   ollamaModels: (base?: string) =>
     req<{ models: string[] }>("/api/llm/models" + (base ? `?base_url=${encodeURIComponent(base)}` : "")),
   templates: () => req<{ id: string; description: string }[]>("/api/templates"),
-  voices: () =>
-    req<{ engine: string; engines: { id: string; name: string; available: boolean; binary_found?: boolean }[] }>(
-      "/api/voices",
-    ),
+  voices: () => req<VoicesInfo>("/api/voices"),
+  downloadVoice: (id: string) => req<DownloadState>(`/api/voices/${id}/download`, { method: "POST" }),
+  deleteVoice: (id: string) => req<{ ok: boolean }>(`/api/voices/${id}`, { method: "DELETE" }),
+  voicePreviewUrl: (id: string, speed: number) =>
+    `${CORE_URL}/api/voices/${id}/preview.wav?speed=${speed.toFixed(2)}`,
+  music: () => req<MusicTrack[]>("/api/music"),
+  downloadTrack: (id: string) => req<DownloadState>(`/api/music/${id}/download`, { method: "POST" }),
+  trackPreviewUrl: (id: string) => `${CORE_URL}/api/music/${id}/preview`,
+  saveAudio: (id: string, audio: ProjectAudio) =>
+    req<Project>(`/api/projects/${id}`, { method: "PUT", body: json({ audio }) }),
   series: () => req<Series[]>("/api/series"),
   createSeries: (b: { theme: string; count: number; length_s: number; voice?: string; auto_render?: boolean }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),

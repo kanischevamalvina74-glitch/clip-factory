@@ -382,24 +382,49 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
         raise RuntimeError("ffmpeg: " + err[-400:])
 
 
+DUCK_FILTER = "sidechaincompress=threshold=0.015:ratio=10:attack=15:release=450:makeup=1"
+
+
+def music_chain(idx: str, total: float, volume: float, fade_s: float, start_s: float) -> str:
+    """Музыка: обрезка начала, зацикливание (через -stream_loop), громкость, fade in/out, длина = видео."""
+    fade = max(0.0, min(fade_s, total / 3))
+    parts = [f"[{idx}:a]aresample=44100,aformat=channel_layouts=stereo"]
+    if start_s > 0:
+        parts.append(f"atrim=start={start_s:.3f}")
+    parts += ["asetpts=PTS-STARTPTS", f"atrim=0:{total:.3f}", f"volume={volume:.3f}"]
+    if fade > 0:
+        parts += [f"afade=t=in:st=0:d={fade:.3f}", f"afade=t=out:st={max(0.0, total - fade):.3f}:d={fade:.3f}"]
+    return ",".join(parts)
+
+
 def _mix_audio(video: Path, out: Path, voice: list[tuple[float, Path]], music: Optional[Path], total: float,
-               music_volume: float):
+               music_volume: float, ducking: bool = True, fade_s: float = 1.5, start_s: float = 0.0):
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(video)]
-    filters, labels = [], []
+    filters, vlabels = [], []
     for i, (start, wav) in enumerate(voice, start=1):
         cmd += ["-i", str(wav)]
         ms = int(start * 1000)
-        filters.append(f"[{i}:a]aresample=44100,adelay={ms}|{ms}[v{i}]")
-        labels.append(f"[v{i}]")
+        filters.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{i}]")
+        vlabels.append(f"[v{i}]")
+    final: list[str] = []
+    if vlabels:
+        filters.append("".join(vlabels) + f"amix=inputs={len(vlabels)}:normalize=0:duration=longest,"
+                                          f"apad,atrim=0:{total:.3f}[vo]")
     if music:
         mi = len(voice) + 1
         cmd += ["-stream_loop", "-1", "-i", str(music)]
-        fade_st = max(0.0, total - 1.5)
-        filters.append(f"[{mi}:a]aresample=44100,volume={music_volume},atrim=0:{total:.3f},"
-                       f"afade=t=out:st={fade_st:.3f}:d=1.5[m]")
-        labels.append("[m]")
-    filters.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=longest,"
-                                      f"atrim=0:{total:.3f}[aout]")
+        filters.append(music_chain(str(mi), total, music_volume, fade_s, start_s) + "[m]")
+        if vlabels and ducking:
+            # приглушение музыки под голосом: сайдчейн-компрессор управляется дорожкой голоса
+            filters.append("[vo]asplit=2[vo1][vo2]")
+            filters.append(f"[m][vo2]{DUCK_FILTER}[md]")
+            final = ["[vo1]", "[md]"]
+        else:
+            final = (["[vo]"] if vlabels else []) + ["[m]"]
+    else:
+        final = ["[vo]"]
+    filters.append("".join(final) + f"amix=inputs={len(final)}:normalize=0:duration=longest,"
+                                    f"atrim=0:{total:.3f}[aout]")
     cmd += ["-filter_complex", ";".join(filters), "-map", "0:v", "-map", "[aout]", "-c:v", "copy",
             "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
     r = subprocess.run(cmd, capture_output=True)
@@ -408,7 +433,8 @@ def _mix_audio(video: Path, out: Path, voice: list[tuple[float, Path]], music: O
 
 
 def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, music: Optional[Path] = None,
-                 music_volume: float = 0.18, fps: int = FPS, scale: float = 1.0,
+                 music_volume: float = 0.18, music_ducking: bool = True, music_fade: float = 1.5,
+                 music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
                  progress: Optional[ProgressCb] = None) -> Path:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -434,7 +460,8 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
         _encode(ctx, script, durations, video_only, fps, progress)
         if has_audio:
             _mix_audio(video_only, out, voice, Path(music) if music and Path(music).is_file() else None,
-                       sum(durations), music_volume)
+                       sum(durations), music_volume, ducking=music_ducking, fade_s=music_fade,
+                       start_s=music_start)
     if progress:
         progress(1.0)
     return out
