@@ -66,12 +66,13 @@ def resolve_voice(audio: ProjectAudio, tts: TTSSettings, voices: VoiceManager):
     if vid == "custom":
         engine = make_tts(TTSSettings(**{**tts.model_dump(), "engine": "piper"}), length_scale=length_scale(speed))
         return engine if engine.available() else None
-    model = voices.model_path(vid)
-    if not model:
-        raise RuntimeError("Голос не скачан: откройте «Голоса» и нажмите «Скачать»")
-    engine = make_tts(tts, model=str(model), length_scale=length_scale(speed))
+    if not voices.get(vid):
+        raise RuntimeError("Голос не найден в каталоге: выберите другой в «Голосах»")
+    engine = voices.engine(vid, speed, lambda model, ls: make_tts(tts, model=model, length_scale=ls))
     if not engine.available():
-        raise RuntimeError("Piper не найден: установите piper или пакет piper-tts")
+        if getattr(engine, "name", "") == "piper":
+            raise RuntimeError("Piper не найден: установите piper или пакет piper-tts")
+        raise RuntimeError("Движок озвучки недоступен")
     return engine
 
 
@@ -250,11 +251,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.delete("/api/voices/{vid}")
     def delete_voice(vid: str):
         known_voice(vid)
-        voices.delete(vid)
+        gone = voices.delete(vid)
         s = settings.load().tts
-        if s.default_voice == vid:
+        if s.default_voice in gone:
             settings.update({"tts": {"default_voice": ""}})
-        return {"ok": True}
+        return {"ok": True, "removed": gone}
 
     @app.get("/api/voices/{vid}/preview.wav")
     def preview_voice(vid: str, speed: float = 1.0):
@@ -262,8 +263,12 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not voices.installed(vid):
             raise HTTPException(409, "Голос ещё не скачан")
         tts_s = settings.load().tts
-        if not PiperTTS(tts_s.piper_path, "")._cmd():
+        v = voices.get(vid)
+        if v.engine == "piper" and not PiperTTS(tts_s.piper_path, "")._cmd():
             raise HTTPException(409, "Piper не найден: установите piper или пакет piper-tts")
+        need = voices.needs(v)
+        if need:
+            raise HTTPException(409, f"Для голосов Silero {need}")
         try:
             wav = voices.preview(vid, speed, lambda model, ls: PiperTTS(tts_s.piper_path, model, ls))
         except RuntimeError as e:

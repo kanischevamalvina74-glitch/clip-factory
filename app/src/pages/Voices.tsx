@@ -9,12 +9,32 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
   const [tts, setTts] = useState<TTSSettings | null>(settings?.tts ?? null);
   const [msg, setMsg] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [fGender, setFGender] = useState<"all" | "f" | "m">("all");
+  const [fEngine, setFEngine] = useState<"all" | "piper" | "silero">("all");
+  const [fLic, setFLic] = useState<"all" | "free" | "personal">("all");
   useEffect(() => {
     if (settings && !tts) setTts(settings.tts);
   }, [settings, tts]);
   if (!tts) return <div className="page pad">{err ?? "Нет связи с ядром"}</div>;
 
   const piper = info?.engines.find((e) => e.id === "piper");
+  const silero = info?.engines.find((e) => e.id === "silero");
+  const catalog = info?.catalog ?? [];
+  const shown = catalog.filter(
+    (v) =>
+      (fGender === "all" || (fGender === "f" ? v.gender.includes("жен") : v.gender.includes("муж"))) &&
+      (fEngine === "all" || (v.engine ?? "piper") === fEngine) &&
+      (fLic === "all" || (fLic === "free" ? !v.personal_only : !!v.personal_only)),
+  );
+  const seg = <T extends string>(val: T, set: (x: T) => void, opts: [T, string][]) => (
+    <div className="segmented">
+      {opts.map(([k, l]) => (
+        <button key={k} className={val === k ? "on" : ""} onClick={() => set(k)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
   const save = (patch: Partial<TTSSettings>) =>
     api
       .saveSettings({ tts: patch })
@@ -31,14 +51,25 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
     <div className="page pad">
       <h1>Голоса</h1>
       <p className="muted">
-        Озвучка работает только локально через Piper — текст не уходит в облако. Скачайте голос, прослушайте и
+        Озвучка работает только локально (Piper и Silero) — текст не уходит в облако. Скачайте голос, прослушайте и
         выберите голос по умолчанию. В каждом ролике голос и скорость можно поменять в редакторе.
       </p>
       {piper && !piper.binary_found && (
         <div className="banner error">Piper не найден: установите piper.exe или пакет piper-tts (pip install piper-tts).</div>
       )}
+      {silero?.hint && (
+        <div className="banner">Голоса Silero: {silero.hint}</div>
+      )}
+      <div className="row gap-s wrap">
+        {seg(fGender, setFGender, [["all", "Пол: все"], ["f", "Женский"], ["m", "Мужской"]])}
+        {seg(fEngine, setFEngine, [["all", "Движок: все"], ["piper", "Piper"], ["silero", "Silero"]])}
+        {seg(fLic, setFLic, [["all", "Лицензия: все"], ["free", "Свободная"], ["personal", "Только личное"]])}
+        <span className="muted small">
+          {shown.length} из {catalog.length}
+        </span>
+      </div>
       <div className="voice-grid">
-        {(info?.catalog ?? []).map((v) => (
+        {shown.map((v) => (
           <VoiceCard
             key={v.id}
             v={v}
@@ -46,7 +77,9 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
             playing={playing === v.id}
             onDownload={() => run(api.downloadVoice(v.id))}
             onDelete={() => {
-              if (window.confirm(`Удалить голос «${v.name}» (${formatMb(v.size_bytes)})?`)) run(api.deleteVoice(v.id));
+              const n = catalog.filter((x) => x.model && x.model === v.model).length;
+              const what = v.engine === "silero" && n > 1 ? `модель Silero с ${n} голосами` : `голос «${v.name}»`;
+              if (window.confirm(`Удалить ${what} (${formatMb(v.size_bytes)})?`)) run(api.deleteVoice(v.id));
             }}
             onDefault={() => void save({ engine: "piper", default_voice: v.id })}
             onPlay={() => {
@@ -154,6 +187,19 @@ function VoiceCard({
           <span className="voice-name">{v.name}</span>
           {isDefault && <span className="pill pill-done inline">По умолчанию</span>}
         </div>
+        <div className="row gap-s wrap">
+          <span className="pill inline">{v.engine === "silero" ? "Silero" : "Piper"}</span>
+          {v.personal_only ? (
+            <span className="pill inline" title={v.license}>
+              {v.license_kind === "unknown" ? "лицензия не указана" : "только для личного использования"}
+            </span>
+          ) : (
+            <span className="pill pill-done inline" title={v.license}>
+              свободная лицензия
+            </span>
+          )}
+          {v.accent && <span className="pill inline">может быть акцент</span>}
+        </div>
         <div className="muted small">
           {v.gender} · {formatMb(v.size_bytes)} · {v.license}
           {v.note ? ` · ${v.note}` : ""}
@@ -167,6 +213,7 @@ function VoiceCard({
           </div>
         )}
         {d.status === "error" && <div className="form-error small">{d.error}</div>}
+        {v.needs && <div className="muted small">{v.needs}</div>}
         <div className="row gap-s wrap">
           {!v.installed && !downloading && (
             <button className="btn primary small" onClick={onDownload}>

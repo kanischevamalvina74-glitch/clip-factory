@@ -110,13 +110,19 @@ export interface CatalogVoice {
   size_bytes: number;
   license: string;
   note: string;
+  engine?: "piper" | "silero";
+  license_kind?: "free" | "noncommercial" | "unknown";
+  personal_only?: boolean;
+  accent?: boolean;
+  model?: string;
+  needs?: string | null;
   installed: boolean;
   download: DownloadState;
 }
 
 export interface VoicesInfo {
   engine: string;
-  engines: { id: string; name: string; available: boolean; binary_found?: boolean }[];
+  engines: { id: string; name: string; available: boolean; binary_found?: boolean; hint?: string | null }[];
   default_voice: string;
   default_speed: number;
   custom_model: string;
