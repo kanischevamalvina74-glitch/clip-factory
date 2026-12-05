@@ -305,14 +305,21 @@ def tpl_icon_text(d, ctx: Ctx, s: Scene, t: float, ga: float):
 
 TEMPLATE_DRAW = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_bar_chart, "quote": tpl_quote,
                  "cta": tpl_cta, "icon_text": tpl_icon_text}
+from .scenes_extra import EXTRA_ANIM, EXTRA_DRAW  # noqa: E402 — шаблоны галереи редактора (используют функции выше)
+
+TEMPLATE_DRAW.update(EXTRA_DRAW)
+DEFAULT_ANIM.update(EXTRA_ANIM)
 
 
 # ---------- кадр ----------
 def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, total: float,
                  index: int = 0, transitions: bool = True, character=None, backdrop=None,
-                 overlay=None) -> Image.Image:
+                 overlay=None, composer=None) -> Image.Image:
     """backdrop(index, t, dur) -> RGBA кадр сцены («Живые сцены») или None — обычный фон.
-    overlay(d, ctx, index, scene, t, ga) рисует титры вместо шаблона сцены."""
+    overlay(d, ctx, index, scene, t, ga) рисует титры вместо шаблона сцены.
+    composer — формат ролика из редактора (formats.Composer): рисует кадр целиком."""
+    if composer is not None:
+        return composer.frame(ctx, scene, index, t, dur, global_t)
     draw_titles = overlay
     bg = backdrop(index, t, dur) if backdrop is not None else None
     if bg is not None:
@@ -394,7 +401,7 @@ ProgressCb = Callable[[float], None]
 
 
 def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb],
-            character=None, backdrop=None, overlay=None):
+            character=None, backdrop=None, overlay=None, composer=None):
     total = sum(durations)
     n_total = max(1, int(round(total * fps)))
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -410,7 +417,7 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
             for k in range(n):
                 t = k / fps
                 img = render_frame(ctx, scene, t, dur, start_t + t, total, idx, character=character,
-                                   backdrop=backdrop, overlay=overlay)
+                                   backdrop=backdrop, overlay=overlay, composer=composer)
                 proc.stdin.write(img.tobytes())
                 done += 1
                 if cb and done % 10 == 0:
@@ -504,47 +511,65 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                  music_volume: float = 0.18, music_ducking: bool = True, music_fade: float = 1.5,
                  music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
                  progress: Optional[ProgressCb] = None, character=None,
-                 recording: Optional[dict] = None, backdrop=None, overlay=None) -> Path:
+                 recording: Optional[dict] = None, backdrop=None, overlay=None, composer=None,
+                 tts2=None) -> Path:
     """character — (Character, CharacterUse): анимированный персонаж поверх сцен, рот — под голос.
     recording — своя запись голоса вместо TTS: {"full": wav} на весь ролик или
     {"scenes": {индекс: wav}} по сценам. Сцены растягиваются под запись, как под TTS.
-    backdrop/overlay — кадры и титры «Живых сцен» (см. live/compose.py); персонаж тогда не рисуется."""
+    backdrop/overlay — кадры и титры «Живых сцен» (см. live/compose.py); персонаж тогда не рисуется.
+    composer — формат ролика из редактора (formats.Composer): раскладка, субтитры, стикеры, бит;
+    tts2 — второй голос для реплик второго персонажа (формат «Диалог»)."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
+    if backdrop is not None:
+        composer = None  # «Живые сцены» рисуют кадр сами
     with tempfile.TemporaryDirectory(prefix="cf_") as tmp:
         tmpd = Path(tmp)
-        durations = [s.duration_s for s in script.scenes]
-        voice: list[tuple[float, Path]] = []
+        minimum = [s.duration_s for s in script.scenes]
+        clips: dict[int, tuple[Path, float]] = {}
+        full: Optional[Path] = None
         if recording and recording.get("full"):
-            durations = fit_full_recording(script, durations, _wav_or_any_duration(Path(recording["full"])))
-            voice.append((0.15, Path(recording["full"])))
+            full = Path(recording["full"])
+            minimum = fit_full_recording(script, minimum, _wav_or_any_duration(full))
         elif recording and recording.get("scenes"):
-            st = 0.0
             for i, s in enumerate(script.scenes):
                 wav = recording["scenes"].get(i)
                 if wav and Path(wav).is_file():
-                    durations[i] = max(durations[i], _wav_or_any_duration(Path(wav)) + 0.4)
-                    voice.append((st + 0.15, Path(wav)))
-                st += durations[i]
+                    clips[i] = (Path(wav), _wav_or_any_duration(Path(wav)))
         elif tts is not None and getattr(tts, "name", "none") != "none":
-            wavs = []
             for i, s in enumerate(script.scenes):
                 text = s.voiceover or " ".join([s.text] + (s.items or []))
                 wav = tmpd / f"vo_{i}.wav"
-                dur = tts.synthesize(text, wav)
-                durations[i] = max(durations[i], dur + 0.4)
-                wavs.append(wav)
-            st = 0.0
-            for i, wav in enumerate(wavs):
-                voice.append((st + 0.15, wav))
-                st += durations[i]
+                eng = tts2 if (tts2 is not None and composer is not None and composer.speaker(i) == 1) else tts
+                clips[i] = (wav, eng.synthesize(text, wav))
+        for i, (_wav, dur) in clips.items():
+            minimum[i] = max(minimum[i], dur + 0.4)
+        durations = list(minimum)
+        if composer is not None:
+            durations = composer.adjust_durations(durations, minimum)
+        voice: list[tuple[float, Path]] = []
+        spans: list[tuple[int, float, float]] = []
+        st = 0.0
+        if full is not None:
+            voice.append((0.15, full))
+        for i, d in enumerate(durations):
+            if i in clips:
+                voice.append((st + 0.15, clips[i][0]))
+                spans.append((i, st + 0.15, clips[i][1]))
+            elif full is not None:
+                spans.append((i, st + 0.15, max(0.5, d - 0.3)))
+            st += d
         has_audio = bool(voice) or (music is not None and Path(music).is_file())
         video_only = tmpd / "video.mp4" if has_audio else out
-        layer = None if backdrop is not None else make_character_layer(character, ctx, script, durations, fps, voice)
+        layer = None
+        if composer is not None:
+            composer.bind(ctx, durations, voice, spans, fps)
+        elif backdrop is None:
+            layer = make_character_layer(character, ctx, script, durations, fps, voice)
         if backdrop is not None and hasattr(backdrop, "bind"):
             backdrop.bind(ctx.w, ctx.h, durations)
-        _encode(ctx, script, durations, video_only, fps, progress, layer, backdrop, overlay)
+        _encode(ctx, script, durations, video_only, fps, progress, layer, backdrop, overlay, composer)
         if has_audio:
             _mix_audio(video_only, out, voice, Path(music) if music and Path(music).is_file() else None,
                        sum(durations), music_volume, ducking=music_ducking, fade_s=music_fade,
@@ -552,3 +577,23 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
     if progress:
         progress(1.0)
     return out
+
+
+def composer_frame_png(composer, script: Script, brand: BrandSettings, t: float, scale: float = 0.4,
+                       durations: Optional[list[float]] = None, spans=None) -> bytes:
+    """Кадр ролика с форматом редактора в момент t (с начала ролика) — для плеера до рендера."""
+    ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
+    durations = durations or [s.duration_s for s in script.scenes]
+    composer.bind(ctx, durations, [], spans or [], FPS)
+    total = sum(durations)
+    t = max(0.0, min(total - 0.01, t))
+    st, idx = 0.0, 0
+    for i, d in enumerate(durations):
+        if t < st + d or i == len(durations) - 1:
+            idx = i
+            break
+        st += d
+    img = render_frame(ctx, script.scenes[idx], t - st, durations[idx], t, total, idx, composer=composer)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()

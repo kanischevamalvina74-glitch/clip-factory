@@ -53,8 +53,11 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN live TEXT")
             if "length_s" not in cols:  # миграция: длительность для перегенерации
                 self._db.execute("ALTER TABLE projects ADD COLUMN length_s INTEGER")
+            if "edit" not in cols:  # миграция: монтаж редактора (формат, субтитры, стикеры, бит) — JSON ProjectEdit
+                self._db.execute("ALTER TABLE projects ADD COLUMN edit TEXT")
             jcols = {r[1] for r in self._db.execute("PRAGMA table_info(jobs)").fetchall()}
-            for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0")):
+            for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0"),
+                             ("kind", "TEXT DEFAULT 'full'")):
                 if col not in jcols:  # миграция: этап, оценка времени, пояснение и отмена рендера
                     self._db.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
             # после перезапуска незавершённые рендеры возвращаются в очередь
@@ -117,7 +120,7 @@ class Store:
         return [self._decorate(r) for r in rows]
 
     def update_project(self, pid: str, **fields: Any) -> Optional[dict]:
-        for key in ("script", "audio", "character", "live"):
+        for key in ("script", "audio", "character", "live", "edit"):
             if key in fields and fields[key] is not None and not isinstance(fields[key], str):
                 fields[key] = json.dumps(fields[key], ensure_ascii=False)
         if not fields:
@@ -140,8 +143,10 @@ class Store:
         row["audio"] = json.loads(row["audio"]) if row.get("audio") else {}
         row["character"] = json.loads(row["character"]) if row.get("character") else {}
         row["live"] = json.loads(row["live"]) if row.get("live") else {}
+        row["edit"] = json.loads(row["edit"]) if row.get("edit") else {}
         job = self.latest_job(row["id"])
         row["job"] = job
+        row["preview_job"] = self.latest_job(row["id"], "preview")
         # единый статус карточки для UI
         if job and job["status"] in ("queued", "rendering", "error"):
             row["status"] = job["status"]
@@ -151,33 +156,47 @@ class Store:
         else:
             row["status"], row["progress"] = row["state"], 0.0
         row["has_video"] = bool(row.get("video_path")) and Path(row["video_path"]).is_file()
+        row["video_mtime"] = Path(row["video_path"]).stat().st_mtime if row["has_video"] else None
+        prev = self.preview_path(row["id"])
+        row["preview_mtime"] = prev.stat().st_mtime if prev.is_file() else None
         if row.get("error") and ("validation error" in row["error"] or "Модель дважды" in row["error"]):  # старые записи с дампом pydantic
             row["error"] = LEGACY_SCRIPT_ERROR
         row.pop("video_path", None)
         row.pop("music_path_internal", None)
         return row
 
+    def preview_path(self, pid: str) -> Path:
+        """Быстрый предпросмотр (малое разрешение) лежит рядом с базой, в renders/."""
+        return self.path.parent / "renders" / f"{pid}_preview.mp4"
+
     def video_path(self, pid: str) -> Optional[str]:
         rows = self._q("SELECT video_path FROM projects WHERE id=?", (pid,))
         return rows[0]["video_path"] if rows else None
 
     # --- jobs ---
-    def enqueue(self, pid: str) -> dict:
+    def enqueue(self, pid: str, kind: str = "full") -> dict:
+        """kind: full — итоговый MP4; preview — быстрый предпросмотр для плеера редактора."""
         jid, now = _id(), time.time()
-        self._x("INSERT INTO jobs (id, project_id, status, progress, error, created, updated) VALUES (?,?,?,?,?,?,?)",
-                (jid, pid, "queued", 0.0, None, now, now))
+        self._x("INSERT INTO jobs (id, project_id, status, progress, error, created, updated, kind) "
+                "VALUES (?,?,?,?,?,?,?,?)", (jid, pid, "queued", 0.0, None, now, now, kind))
         return self.get_job(jid)
 
     def get_job(self, jid: str) -> Optional[dict]:
         rows = self._q("SELECT * FROM jobs WHERE id=?", (jid,))
         return rows[0] if rows else None
 
-    def latest_job(self, pid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM jobs WHERE project_id=? ORDER BY created DESC LIMIT 1", (pid,))
+    def latest_job(self, pid: str, kind: str = "full") -> Optional[dict]:
+        """Последняя задача ролика этого вида (предпросмотр не меняет статус карточки)."""
+        rows = self._q("SELECT * FROM jobs WHERE project_id=? AND COALESCE(kind,'full')=? ORDER BY created DESC LIMIT 1",
+                       (pid, kind))
         return rows[0] if rows else None
 
-    def active_job(self, pid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering')", (pid,))
+    def active_job(self, pid: str, kind: Optional[str] = None) -> Optional[dict]:
+        if kind is None:
+            rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering')", (pid,))
+        else:
+            rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering') "
+                           "AND COALESCE(kind,'full')=?", (pid, kind))
         return rows[0] if rows else None
 
     def next_queued(self) -> Optional[dict]:

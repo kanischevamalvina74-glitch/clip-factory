@@ -19,7 +19,8 @@ from . import __version__
 from .config import ProjectAudio, ProjectLive, SettingsStore, TTSSettings, default_data_dir
 from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
 from .product import PRODUCT
-from .render import preview_png, render_video
+from .render import FPS, preview_png, render_video
+from .edit import ProjectEdit
 from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
 from .store import Store
 from .music import MusicLibrary
@@ -28,6 +29,7 @@ from .myvoice import REC_EXT, MyVoice, Recordings
 from .tts import PiperTTS, make_tts, voices_info
 from .voices import PREVIEW_TEXT, VoiceManager, clamp_speed, length_scale
 from .character.animate import CharacterUse
+from .editor_api import make_router as editor_router, rendered_meta
 from .character.assemble import character_svg
 from .character.model import Arm, Character, Pose, catalog_info
 from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
@@ -97,6 +99,9 @@ AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", "
                ".aac": "audio/aac", ".flac": "audio/flac"}
 
 
+PREVIEW_FPS = 15  # быстрый предпросмотр редактора: малое разрешение и 15 кадров/с
+
+
 def resolve_voice(audio: ProjectAudio, tts: TTSSettings, voices: VoiceManager):
     """Движок озвучки для проекта или None. Ошибка, если выбран голос из каталога, а он не скачан."""
     vid = audio.voice_id
@@ -142,7 +147,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None,
                keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
-               live_pipeline: Optional[LivePipeline] = None) -> FastAPI:
+               live_pipeline: Optional[LivePipeline] = None, webmusic=None,
+               preview_scale: float = 0.34) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
@@ -211,6 +217,23 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.include_router(modules_router(data))
     app.include_router(live_router(settings, keystore, live_models, gpu, live, cloud_http))
 
+    def has_voice(p: dict) -> bool:
+        """Будет ли в ролике голос (для оценки длин сцен до рендера)."""
+        audio = ProjectAudio.model_validate(p.get("audio") or {})
+        if audio.voice_id == "recorded":
+            return True
+        try:
+            return resolve_voice(audio, settings.load().tts, voices) is not None
+        except Exception:  # noqa: BLE001 — голос не скачан: оцениваем без него
+            return False
+
+    ed_router, composer_for = editor_router(
+        store=store, settings=settings, llm=llm, characters=characters, music_lib=music_lib, data=data,
+        resolve_music=lambda audio, p: resolve_music(audio, p, music_lib), has_voice=has_voice,
+        webmusic=webmusic)
+    app.include_router(ed_router)
+    app.state.composer_for = composer_for
+
     # ---------- worker ----------
     def run_job(job: dict) -> None:
         jid, pid = job["id"], job["project_id"]
@@ -220,7 +243,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             return
         store.set_job(jid, status="rendering", progress=0.0, stage=None, eta_s=None, notice=None)
         s = settings.load()
-        out = data / "renders" / f"{pid}.mp4"
+        preview = (job.get("kind") or "full") == "preview"
+        out = store.preview_path(pid) if preview else data / "renders" / f"{pid}.mp4"
         last = [0.0]
         cancelled = lambda: store.cancel_requested(jid)  # noqa: E731
         base, share = [0.0], [1.0]
@@ -248,7 +272,15 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             music = resolve_music(audio, p, music_lib)
             vol = audio.music_volume if audio.music_volume is not None else s.tts.music_volume
             extra: dict = {}
-            if live_cfg.mode == "live":
+            edit = ProjectEdit.model_validate(p.get("edit") or {})
+            composer = composer_for(p, script) if edit.format else None
+            tts2 = None
+            if composer is not None and edit.format == "dialog" and edit.voice2_id and tts is not None:
+                try:  # второй голос — для реплик второго персонажа
+                    tts2 = resolve_voice(audio.model_copy(update={"voice_id": edit.voice2_id}), s.tts, voices)
+                except RuntimeError as e:
+                    store.set_job(jid, notice=f"Второй голос недоступен ({e}) — реплики озвучены первым голосом.")
+            if live_cfg.mode == "live" and not preview:
                 def live_cb(f: float, stage: str, eta) -> None:
                     store.set_job(jid, progress=round(f, 3), stage=stage, eta_s=None if eta is None else round(eta))
                 try:
@@ -274,14 +306,25 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                     store.set_job(jid, notice="«Живые сцены» не получились из-за внутренней ошибки (подробности — "
                                               "в журнале). Ролик собран в обычном стиле. Нажмите «Повторить».",
                                   stage="Сборка видео")
+            if composer is not None and not extra:
+                extra = {"composer": composer, "tts2": tts2}
             render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
-                         music_start=audio.music_start_s, scale=render_scale, progress=cb,
+                         music_start=audio.music_start_s,
+                         scale=render_scale * (preview_scale if preview else 1.0),
+                         fps=PREVIEW_FPS if preview else FPS, progress=cb,
                          character=project_character(p), recording=rec, **extra)
-            if not store.get_project(pid):  # ролик удалили, пока шёл рендер
+            cur = store.get_project(pid)
+            if not cur:  # ролик удалили, пока шёл рендер
                 out.unlink(missing_ok=True)
                 return
-            store.update_project(pid, video_path=str(out))
+            fields: dict = {} if preview else {"video_path": str(out)}
+            if composer is not None and "composer" in extra:  # реальные длины сцен — для таймлайна
+                cur_edit = ProjectEdit.model_validate(cur.get("edit") or {})
+                fields["edit"] = cur_edit.model_copy(
+                    update={"rendered": rendered_meta(script, p.get("audio") or {}, composer)}).model_dump()
+            if fields:
+                store.update_project(pid, **fields)
             store.set_job(jid, status="done", progress=1.0, stage=None, eta_s=None)
         except Cancelled:
             store.set_job(jid, status="cancelled", stage=None, eta_s=None)
@@ -308,11 +351,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         threading.Thread(target=worker, name="cf-render", daemon=True).start()
     app.state.run_pending = lambda: [run_job(j) for j in iter(store.next_queued, None)]
 
-    def enqueue(pid: str) -> dict:
-        existing = store.active_job(pid)
+    def enqueue(pid: str, kind: str = "full") -> dict:
+        existing = store.active_job(pid, kind)
         if existing:
             return existing
-        job = store.enqueue(pid)
+        job = store.enqueue(pid, kind)
         wake.set()
         return job
 
@@ -338,6 +381,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     def remove_project_files(pid: str) -> None:
         """Удаляет всё, что лежит на диске у ролика: видео, загруженную музыку, записи голоса."""
         (data / "renders" / f"{pid}.mp4").unlink(missing_ok=True)
+        store.preview_path(pid).unlink(missing_ok=True)
         vp = store.video_path(pid)
         if vp:
             try:
@@ -666,7 +710,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 raise HTTPException(422, f"Неверные настройки «Живых сцен»: {e.errors()[0].get('msg')}") from None
         if body.character is not None:
             merged = {**(store.get_project(pid).get("character") or {}), **body.character}
-            fields["character"] = valid_use(merged) if merged.get("character_id") else {}
+            # второй персонаж (partner_id) можно выбрать и при встроенном главном — для форматов редактора
+            fields["character"] = valid_use(merged) if (merged.get("character_id") or merged.get("partner_id")) else {}
         return store.update_project(pid, **fields)
 
     @app.delete("/api/projects/{pid}")
@@ -751,13 +796,16 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         dst.write_bytes((await file.read())[:60_000_000])
         audio = {**(store.get_project(pid).get("audio") or {}), "music_source": "upload",
                  "music_name": Path(file.filename or dst.name).name[:120]}
+        for k in ("music_license", "music_attribution", "music_page"):  # свой файл — без чужой атрибуции
+            audio.pop(k, None)
         return store.update_project(pid, music_path=str(dst), audio=audio)
 
     @app.delete("/api/projects/{pid}/music")
     def delete_music(pid: str):
         p = must(pid)
         audio = {**(p.get("audio") or {}), "music_source": "none"}
-        audio.pop("music_name", None)
+        for k in ("music_name", "music_license", "music_attribution", "music_page"):
+            audio.pop(k, None)
         return store.update_project(pid, music_path=None, audio=audio)
 
     # ---------- «Мой голос»: своя запись ----------
@@ -809,15 +857,22 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         return recordings.list(pid)
 
     @app.post("/api/projects/{pid}/render")
-    def render(pid: str):
+    def render(pid: str, kind: str = "full"):
         p = must(pid)
         if not p.get("script"):
             raise HTTPException(409, "Сценарий ещё не готов")
-        return enqueue(pid)
+        if kind not in ("full", "preview"):
+            raise HTTPException(400, "kind: full или preview")
+        return enqueue(pid, kind)
 
     @app.get("/api/projects/{pid}/video")
-    def video(pid: str):
+    def video(pid: str, kind: str = "full"):
         must(pid)
+        if kind == "preview":
+            prev = store.preview_path(pid)
+            if not prev.is_file():
+                raise HTTPException(404, "Предпросмотр ещё не готов")
+            return FileResponse(prev, media_type="video/mp4", headers={"Cache-Control": "no-store"})
         path = store.video_path(pid)
         if not path or not Path(path).is_file():
             raise HTTPException(404, "Видео ещё не отрендерено")

@@ -101,6 +101,16 @@ class ProjectAudio(BaseModel):
     music_ducking: bool = True
     music_fade_s: float = Field(1.5, ge=0, le=5)
     music_start_s: float = Field(0.0, ge=0, le=600)
+    # трек «Из интернета» (Openverse/Jamendo): лицензия и атрибуция — в описание при экспорте
+    music_license: Optional[str] = None
+    music_attribution: Optional[str] = Field(None, max_length=600)
+    music_page: Optional[str] = Field(None, max_length=400)
+
+
+class MusicWebSettings(BaseModel):
+    """Музыка «Из интернета»: Openverse — без ключа; Jamendo — бесплатный client_id с developer.jamendo.com."""
+    jamendo_client_id: str = ""
+    allow_noncommercial: bool = False   # CC BY-NC — только для личных роликов
 
 
 class Settings(BaseModel):
@@ -109,6 +119,7 @@ class Settings(BaseModel):
     tts: TTSSettings = TTSSettings()
     myvoice: MyVoiceSettings = MyVoiceSettings()
     cloud: CloudSettings = CloudSettings()
+    music_web: MusicWebSettings = MusicWebSettings()
 
 
 def mask_key(key: str) -> str:
@@ -159,7 +170,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts", "myvoice", "cloud"):
+        for section in ("llm", "brand", "tts", "myvoice", "cloud", "music_web"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)
