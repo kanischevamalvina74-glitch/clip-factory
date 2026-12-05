@@ -11,7 +11,9 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from . import kinds as K
-from .assemble import WIDE_CROP, character_image, character_svg
+from .assemble import WIDE_CROP, character_image, character_svg, part_layer, shapes_for
+from .geom import layer_boxes, to_svg
+from .model import CANVAS_H, CANVAS_W, LEGACY_KEYS
 from .model import Character, default_character, pose_preset
 from .randomize import random_character
 
@@ -50,6 +52,13 @@ def _crop_svg(svg: str, box: list[float], pad: float = 0.18) -> str:
     return head + ">" + rest
 
 
+def v2_copy(ch: Character, parts: dict) -> Character:
+    """Копия с другими частями; слои v1 пересобираются из частей (их читает рисунок человека)."""
+    d = ch.model_dump(exclude=set(LEGACY_KEYS))
+    d["parts"] = {k: v.model_dump() for k, v in parts.items()}
+    return Character.model_validate(d)
+
+
 def preset_thumbs(ch: Character, pid: str) -> dict[str, str]:
     """Миниатюры всех форм части: персонаж с этой формой, кадр — по рамке части."""
     if pid not in K.PARTS or pid not in ch.parts:
@@ -60,12 +69,14 @@ def preset_thumbs(ch: Character, pid: str) -> dict[str, str]:
         parts = {k: v.model_copy(deep=True) for k, v in ch.parts.items()}
         parts[pid].shape = shape
         parts[pid].on = True
-        c2 = ch.model_copy(update={"parts": parts})
-        r = character_svg(c2)
-        box = r["part_boxes"].get(pid)
-        if not box:  # форма «нет» — показываем место, где была часть
-            box = character_svg(ch)["part_boxes"].get(pid) or [0, 0, 512, 1024]
-        out[shape] = _crop_svg(r["svg"], box)
+        c2 = v2_copy(ch, parts)
+        lay = part_layer(c2, pid)
+        only = [s for s in shapes_for(c2) if s.layer == lay]
+        if not only:  # форма «нет»: пустая миниатюра
+            out[shape] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="100%" height="100%"/>'
+            continue
+        box = layer_boxes(only)[lay]
+        out[shape] = _crop_svg(to_svg(only, CANVAS_W, CANVAS_H), box, pad=0.08)
     return out
 
 

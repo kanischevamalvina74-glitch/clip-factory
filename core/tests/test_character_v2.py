@@ -168,3 +168,17 @@ def test_v2_api(tmp_path):
         v1.pop(k)
     got = c.post("/api/characters", json=v1).json()
     assert got["parts"]["hair"]["color"] == "#aa3300"
+
+
+def test_v2_client_edits_human_parts(tmp_path):
+    """Редактор v2 шлёт только части (без слоёв v1) — слои пересобираются, рисунок меняется."""
+    c = TestClient(create_app(tmp_path, llm_factory=lambda: FakeLLM([GOOD]), start_worker=False)).post
+    d = c("/api/character/default?kind=human").json()
+    for k in ("head", "eyes", "mouth", "hair", "body", "clothes", "accessories"):
+        d.pop(k)
+    d["parts"]["hair"]["shape"] = "long"
+    d["parts"]["glasses"]["on"] = True
+    saved = c("/api/characters", json=d).json()
+    assert saved["hair"]["variant"] == "long" and saved["accessories"][0]["id"].startswith("glasses")
+    th = c("/api/character/presets", json={"character": d, "part": "hair"}).json()["thumbs"]
+    assert len(set(th.values())) == len(th)
