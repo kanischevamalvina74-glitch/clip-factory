@@ -17,7 +17,26 @@ TEMPLATES: dict[str, str] = {
     "cta": "Призыв к действию с кнопкой — финал ролика",
     "icon_text": "Простая фигура-иконка и короткий текст",
 }
-TemplateName = Literal["title", "bullets", "bar_chart", "quote", "cta", "icon_text"]
+# Шаблоны сцен редактора (галерея «Шаблоны»): модель их не выбирает сама — их ставит шаблон ролика,
+# поэтому в JSON-схеме генерации остаются только базовые TEMPLATES.
+EXTRA_TEMPLATES: dict[str, str] = {
+    "kinetic": "Кинетические титры: слова по одному крупно, ключевые — плашкой",
+    "compare": "Сравнение в две колонки: subtext «А | Б», пункты «А: …» / «Б: …»",
+    "before_after": "До / После со шторкой: subtext «До | После», items — два описания",
+    "stat": "Статистика: большое число со счётчиком и растущий график",
+    "timeline": "Таймлайн: пункты «год: событие» по очереди",
+    "quiz": "Опрос / викторина: вопрос, 2–4 варианта, subtext — правильный ответ, таймер",
+    "meme": "Мем: подпись сверху и снизу, в центре иконка или персонаж",
+    "fact": "Факт дня: карточка «Знаете ли вы?»",
+    "step": "Шаг туториала: окно терминала/экрана, строки печатаются, стрелка",
+}
+ALL_TEMPLATES: dict[str, str] = {**TEMPLATES, **EXTRA_TEMPLATES}
+TemplateName = Literal["title", "bullets", "bar_chart", "quote", "cta", "icon_text", "kinetic", "compare",
+                       "before_after", "stat", "timeline", "quiz", "meme", "fact", "step"]
+# Роль сцены в драматургии ролика (чипы «Сцены от ИИ» на таймлайне)
+ROLES: dict[str, str] = {"hook": "Хук", "problem": "Проблема", "demo": "Демонстрация", "twist": "Поворот",
+                         "cta": "Призыв"}
+RoleName = Literal["hook", "problem", "demo", "twist", "cta"]
 ICONS = ("circle", "square", "triangle", "star", "ring", "bolt")
 
 MAX_SCENES = 12
@@ -42,6 +61,7 @@ class Scene(BaseModel):
     voiceover: Optional[str] = Field(None, max_length=600)
     icon: Optional[str] = None
     animation: Literal["auto", "fade", "slide", "pop", "typewriter"] = "auto"
+    role: Optional[RoleName] = None  # None — по положению сцены (см. edit.scene_roles)
 
     @field_validator("items")
     @classmethod
@@ -110,7 +130,7 @@ def sanitize_raw(data, theme: str = "") -> dict:
         if raw is None:
             continue
         tpl = str(raw.get("template") or raw.get("type") or "").strip().lower().replace("-", "_")
-        if tpl not in TEMPLATES:
+        if tpl not in ALL_TEMPLATES:
             tpl = "bullets" if isinstance(raw.get("items"), list) and raw.get("items") else "icon_text"
         try:
             dur = float(raw.get("duration_s", raw.get("duration", 4)))
@@ -143,7 +163,9 @@ def sanitize_raw(data, theme: str = "") -> dict:
                 raw["voiceover"] = text
             text = shorten(text, 80)
         icon = str(raw.get("icon") or "").lower() or None
+        role = str(raw.get("role") or "").strip().lower()
         scenes.append({
+            **({"role": role} if role in ROLES else {}),
             "template": tpl,
             "duration_s": max(1.5, min(15.0, dur)),
             "text": text,
