@@ -336,6 +336,28 @@ class Group:
         return self
 
 
+def tag(node, layer: str):
+    """Проставить слой всем фигурам поддерева (метки и обводка части в редакторе)."""
+    if isinstance(node, Shape):
+        node.layer = layer
+    elif isinstance(node, Group):
+        for c in node.children:
+            tag(c, layer)
+    elif isinstance(node, (list, tuple)):
+        for c in node:
+            tag(c, layer)
+    return node
+
+
+def layer_order(shapes: list[Shape]) -> list[str]:
+    """Слои в порядке отрисовки (снизу вверх)."""
+    seen: list[str] = []
+    for s in shapes:
+        if s.layer and s.layer not in seen:
+            seen.append(s.layer)
+    return seen
+
+
 def flatten(node, m: Mat = IDENT, layer: str = "") -> list[Shape]:
     """Сводит дерево групп к списку фигур в координатах холста."""
     if isinstance(node, Shape):
