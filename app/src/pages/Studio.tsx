@@ -1918,7 +1918,7 @@ function RightPanel({
               <span className="st-num">{s.color}</span>
             </div>
             <div className="st-prop">
-              <span>Текст</span>
+              <span>Цвет текста</span>
               <input type="color" value={s.fg} onChange={(e) => upd({ fg: e.target.value.toUpperCase() })} />
               <span className="st-num">{s.fg}</span>
             </div>
@@ -1932,7 +1932,9 @@ function RightPanel({
               </span>
             </div>
             <div className="st-row st-g8 st-wrap">
-              {meta.stickers.map((p) => (
+              {meta.stickers
+                .filter((p, i, arr) => arr.findIndex((x) => x.color === p.color) === i)
+                .map((p) => (
                 <button key={p.text} className="st-sw" title={p.text} style={{ background: p.color }} onClick={() => upd({ color: p.color, fg: p.fg })} />
               ))}
             </div>
