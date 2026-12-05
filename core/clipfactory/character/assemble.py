@@ -7,19 +7,62 @@ from typing import Optional
 
 from PIL import Image
 
-from .geom import Shape, flatten, layer_boxes, rasterize, to_svg
+from .geom import Shape, flatten, layer_boxes, layer_order, rasterize, to_svg
 from .model import CANVAS_H, CANVAS_W, Character, Pose
 from .parts import style_for
 
+# часть человека → слой рисунка (у остальных типов слой = id части)
+HUMAN_LAYER = {"face": "head", "skin": "head", "eyes": "eyes", "brows": "brows", "nose": "nose", "mouth": "mouth",
+               "hair": "hair", "hair_fringe": "hair", "hair_back": "hair", "ponytail": "hair", "body": "body",
+               "top": "clothes", "bottom": "bottom", "shoes": "shoes", "jacket": "jacket", "scarf": "scarf",
+               "backpack": "backpack", "glasses": "accessories", "earrings": "accessories",
+               "headphones": "accessories", "hat": "accessories"}
+
+
+def builder_for(ch: Character):
+    st = style_for(ch)
+    if ch.kind == "human":
+        return st
+    from .creatures import Creature
+    return Creature(st, ch)
+
 
 def shapes_for(ch: Character, pose: Optional[Pose] = None) -> list[Shape]:
-    return flatten(style_for(ch).build(pose or Pose()))
+    return flatten(builder_for(ch).build(pose or Pose()))
 
 
-def character_svg(ch: Character, pose: Optional[Pose] = None) -> dict:
+def part_layer(ch: Character, pid: str) -> str:
+    return HUMAN_LAYER.get(pid, pid) if ch.kind == "human" else pid
+
+
+def part_boxes(ch: Character, boxes: dict) -> dict:
+    out = {}
+    for pid in ch.parts:
+        lay = part_layer(ch, pid)
+        if lay in boxes:
+            out[pid] = boxes[lay]
+    if ch.kind == "human" and "brows" not in boxes and "eyes" in boxes:
+        out["brows"] = boxes["eyes"]
+    return out
+
+
+VIEW_PAD = 120
+WIDE_CROP = (-VIEW_PAD, 0, CANVAS_W + VIEW_PAD, CANVAS_H)
+
+
+def character_svg(ch: Character, pose: Optional[Pose] = None, wide: bool = False) -> dict:
     shapes = shapes_for(ch, pose)
-    return {"svg": to_svg(shapes, CANVAS_W, CANVAS_H), "boxes": layer_boxes(shapes),
-            "canvas": {"w": CANVAS_W, "h": CANVAS_H}}
+    boxes = layer_boxes(shapes)
+    order = layer_order(shapes)
+    svg = to_svg(shapes, CANVAS_W, CANVAS_H)
+    if wide:
+        # хвост, крылья и поднятые руки выходят за холст 512 — показываем запас по бокам
+        vw = CANVAS_W + 2 * VIEW_PAD
+        svg = svg.replace(f'viewBox="0 0 {CANVAS_W} {CANVAS_H}" width="{CANVAS_W}"',
+                          f'viewBox="{-VIEW_PAD} 0 {vw} {CANVAS_H}" width="{vw}"', 1)
+    return {"svg": svg, "boxes": boxes, "part_boxes": part_boxes(ch, boxes),
+            "order": order, "canvas": {"w": CANVAS_W, "h": CANVAS_H},
+            "view": [-VIEW_PAD if wide else 0, 0, CANVAS_W + (2 * VIEW_PAD if wide else 0), CANVAS_H]}
 
 
 def character_image(ch: Character, pose: Optional[Pose] = None, height: int = 1024, ss: int = 2,

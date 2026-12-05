@@ -207,7 +207,10 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         ch = characters.get(use_raw["character_id"])
         if not ch:
             return None
-        return ch, CharacterUse.model_validate(use_raw)
+        use = CharacterUse.model_validate(use_raw)
+        if use.partner_id:  # второй персонаж («Диалог двух персонажей»)
+            use.partner = characters.get(use.partner_id)
+        return ch, use
     app.state.myvoice = myvoice
     app.state.keystore = keystore
     app.state.live = live
@@ -893,6 +896,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(422, f"Неверные настройки персонажа: {e.errors()[0].get('msg')}") from None
         if use.character_id and not characters.get(use.character_id):
             raise HTTPException(404, "Персонаж не найден")
+        if use.partner_id and not characters.get(use.partner_id):
+            raise HTTPException(404, "Второй персонаж не найден")
         return use.model_dump()
 
     @app.get("/api/character/catalog")
@@ -914,8 +919,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         finally:
             del data
         if result.get("detected"):
-            result["character"] = character_from_features(result["features"], style, name=name).model_dump()
+            result["character"] = character_from_features(result["features"], style, name=name).resync_from_legacy().model_dump()
         return result
+
+    from .character.api import character_router
+    app.include_router(character_router(characters))
 
     @app.get("/api/characters")
     def list_characters():
