@@ -241,6 +241,10 @@ export interface CharacterUse {
   size: "s" | "m" | "l";
   framing: "full" | "half";
   gestures: boolean;
+  /** второй персонаж («Диалог двух персонажей», «Сплит-экран») — единый источник правды */
+  partner_id?: string | null;
+  /** кто начинает диалог */
+  first_speaker?: "main" | "partner";
 }
 
 export interface PhotoResult {

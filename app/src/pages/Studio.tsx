@@ -2,7 +2,7 @@
 // и ИИ-режиссёр, в центре плеер, справа свойства субтитров/выбранного элемента, снизу многодорожечный таймлайн.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Character, MusicTrack, Script, Settings, VoicesInfo } from "../types";
+import type { Character, CharacterUse, MusicTrack, Script, Settings, VoicesInfo } from "../types";
 import {
   ROLE_COLOR,
   editorApi,
@@ -749,6 +749,15 @@ export default function StudioPage({
                 edit={edit}
                 chars={chars}
                 onEdit={setEdit}
+                onUse={async (patch) => {
+                  try {
+                    await flush();
+                    setProject((await api.saveProjectCharacter(id, patch)) as unknown as StudioProject);
+                    await loadTimeline();
+                  } catch (e) {
+                    setErr((e as Error).message);
+                  }
+                }}
                 onCharacter={onCharacter}
                 onScript={onScript}
               />
@@ -1488,6 +1497,7 @@ function CharacterPanel({
   edit,
   chars,
   onEdit,
+  onUse,
   onCharacter,
   onScript,
 }: {
@@ -1495,6 +1505,7 @@ function CharacterPanel({
   edit: ProjectEdit;
   chars: Character[];
   onEdit: (p: Partial<ProjectEdit>) => void;
+  onUse: (p: Partial<CharacterUse>) => void;
   onCharacter: () => void;
   onScript: () => void;
 }) {
@@ -1507,6 +1518,8 @@ function CharacterPanel({
   }, []);
   const main = chars.find((c) => c.id === project.character?.character_id);
   const two = edit.format === "split" || edit.format === "dialog";
+  const partnerId = project.character?.partner_id ?? edit.character2_id ?? "";
+  const first = project.character?.first_speaker ?? "main";
   return (
     <div className="st-col st-g12">
       <span className="st-b">Персонаж</span>
@@ -1527,8 +1540,12 @@ function CharacterPanel({
         <span className="st-xs st-mu">Второй персонаж — для «Сплит-экрана» и «Диалога»</span>
         <select
           className="st-input"
-          value={edit.character2_id ?? ""}
-          onChange={(e) => onEdit({ character2_id: e.target.value || null })}
+          value={partnerId}
+          onChange={(e) => {
+            // единый источник правды — персонаж проекта (partner_id); старое поле монтажа очищаем
+            onUse({ partner_id: e.target.value || null });
+            if (edit.character2_id) onEdit({ character2_id: null });
+          }}
         >
           <option value="">Встроенный (Куб)</option>
           {chars.filter((c) => !!c.id).map((c) => (
@@ -1537,6 +1554,19 @@ function CharacterPanel({
             </option>
           ))}
         </select>
+        {edit.format === "dialog" && (
+          <>
+            <span className="st-xs st-mu">Кто начинает диалог</span>
+            <select
+              className="st-input"
+              value={first}
+              onChange={(e) => onUse({ first_speaker: e.target.value as "main" | "partner" })}
+            >
+              <option value="main">Главный персонаж</option>
+              <option value="partner">Второй персонаж</option>
+            </select>
+          </>
+        )}
         <span className="st-xs st-mu">Второй голос — реплики второго персонажа в «Диалоге»</span>
         <select className="st-input" value={edit.voice2_id ?? ""} onChange={(e) => onEdit({ voice2_id: e.target.value || null })}>
           <option value="">Тот же голос</option>
@@ -2451,7 +2481,7 @@ function TimelineView({
   const roleChips = scenes.map((s) => ({ ...s, color: ROLE_COLOR[s.role] ?? "#888" }));
   const selScene = sel.kind === "scene" ? sel.i : -1;
   const charName = chars.find((c) => c.id === project.character?.character_id)?.name ?? "Ведущий";
-  const char2 = chars.find((c) => c.id === doc.edit.character2_id)?.name ?? "Куб";
+  const char2 = chars.find((c) => c.id === (project.character?.partner_id ?? doc.edit.character2_id))?.name ?? "Куб";
   const two = doc.edit.format === "split" || doc.edit.format === "dialog";
 
   const rulerMarks = [];

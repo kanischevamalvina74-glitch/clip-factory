@@ -62,11 +62,21 @@ def _text_case(w: str, case: str) -> str:
 
 class Composer:
     def __init__(self, edit: ProjectEdit, script: Script, character=None, character2=None,
-                 beat_info: Optional[dict] = None, music_start: float = 0.0):
-        """character — (Character, CharacterUse) из проекта или None; character2 — Character или None."""
+                 beat_info: Optional[dict] = None, music_start: float = 0.0, first_speaker: Optional[str] = None):
+        """character — (Character, CharacterUse) из проекта или None; character2 — Character или None.
+
+        Второй персонаж — один источник правды: CharacterUse.partner_id (подставлен в use.partner);
+        character2 — запасной путь для старых проектов (ProjectEdit.character2_id).
+        first_speaker — кто начинает диалог ("main"/"partner"); по умолчанию берётся из CharacterUse."""
         self.edit, self.script = edit, script
         self.fmt = edit.format
-        self.character, self.character2 = character, character2
+        self.character = character
+        use = character[1] if character else None
+        partner = getattr(use, "partner", None) if use is not None else None
+        self.character2 = partner if partner is not None else character2
+        if first_speaker is None:
+            first_speaker = getattr(use, "first_speaker", "main") if use is not None else "main"
+        self.first_speaker = first_speaker if first_speaker in ("main", "partner") else "main"
         self.beat_info, self.music_start = beat_info, music_start
         self.durations: list[float] = [s.duration_s for s in script.scenes]
         self.starts: list[float] = []
@@ -119,7 +129,10 @@ class Composer:
                 "spans": [[i, round(a, 3), round(d, 3)] for i, a, d in self.spans], "total": round(self.total, 3)}
 
     def speaker(self, index: int) -> int:
-        return index % 2 if self.fmt == "dialog" else 0
+        """Кто говорит в сцене: 0 — главный персонаж, 1 — второй (только «Диалог», реплики по очереди)."""
+        if self.fmt != "dialog":
+            return 0
+        return (index + (1 if self.first_speaker == "partner" else 0)) % 2
 
     # ---------- персонажи ----------
     def _chars(self):
@@ -163,7 +176,7 @@ class Composer:
         for (start, wav) in self.voice:
             idx = next((i for i in range(len(self.starts)) if self.starts[i] <= start - 0.1 < self.starts[i]
                         + self.durations[i]), 0)
-            (a if idx % 2 == 0 else b).append((start, wav))
+            (a if self.speaker(idx) == 0 else b).append((start, wav))
         return a, b
 
     # ---------- кадр ----------
@@ -418,8 +431,8 @@ class Composer:
                 lay.draw(frame, gt)
         if index > 0:
             prev = self.script.scenes[index - 1]
-            self._bubble(d, ctx, prev.text, (index - 1) % 2 == 0, 9.0, 1.0, ctx.u(300), faded=True)
-        self._bubble(d, ctx, scene.text, index % 2 == 0, t, ga, ctx.u(300) + (ctx.u(330) if index > 0 else 0))
+            self._bubble(d, ctx, prev.text, self.speaker(index - 1) == 0, 9.0, 1.0, ctx.u(300), faded=True)
+        self._bubble(d, ctx, scene.text, self.speaker(index) == 0, t, ga, ctx.u(300) + (ctx.u(330) if index > 0 else 0))
 
     def _tutorial(self, frame, d, ctx, scene, index, t, dur, gt, ga):
         n = len(self.script.scenes)

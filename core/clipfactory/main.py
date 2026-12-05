@@ -710,7 +710,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 raise HTTPException(422, f"Неверные настройки «Живых сцен»: {e.errors()[0].get('msg')}") from None
         if body.character is not None:
             merged = {**(store.get_project(pid).get("character") or {}), **body.character}
-            fields["character"] = valid_use(merged) if merged.get("character_id") else {}
+            # второй персонаж (partner_id) можно выбрать и при встроенном главном — для форматов редактора
+            fields["character"] = valid_use(merged) if (merged.get("character_id") or merged.get("partner_id")) else {}
         return store.update_project(pid, **fields)
 
     @app.delete("/api/projects/{pid}")

@@ -96,12 +96,23 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
             return Path(path), None
 
     def project_chars(p: dict, edit: ProjectEdit):
+        """(главный, второй, кто начинает) для Composer.
+
+        Второй персонаж — один источник правды: project.character.partner_id (данные C2);
+        ProjectEdit.character2_id читается только как запасной путь для старых проектов."""
         from .character.animate import CharacterUse
         use_raw = p.get("character") or {}
-        ch = characters.get(use_raw["character_id"]) if use_raw.get("character_id") else None
-        c1 = (ch, CharacterUse.model_validate(use_raw)) if ch else None
-        c2 = characters.get(edit.character2_id) if edit.character2_id else None
-        return c1, c2
+        try:
+            use = CharacterUse.model_validate(use_raw)
+        except ValidationError:
+            use = CharacterUse()
+        ch = characters.get(use.character_id) if use.character_id else None
+        partner = characters.get(use.partner_id) if use.partner_id else None
+        if partner is None and edit.character2_id:
+            partner = characters.get(edit.character2_id)
+        use.partner = partner
+        c1 = (ch, use) if ch else None
+        return c1, partner, use.first_speaker
 
     def composer_for(p: dict, script: Optional[Script] = None) -> Optional[Composer]:
         """Composer проекта или None, если формат не выбран."""
@@ -111,8 +122,8 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         script = script or Script.model_validate(p["script"])
         _path, info = music_info(p)
         audio = ProjectAudio.model_validate(p.get("audio") or {})
-        c1, c2 = project_chars(p, edit)
-        return Composer(edit, script, c1, c2, beat_info=info, music_start=audio.music_start_s)
+        c1, c2, first = project_chars(p, edit)
+        return Composer(edit, script, c1, c2, beat_info=info, music_start=audio.music_start_s, first_speaker=first)
 
     def layout(p: dict, script: Script, edit: ProjectEdit, comp: Optional[Composer]):
         """Длины сцен и голос: из последнего рендера, если сценарий не менялся, иначе оценка."""
@@ -180,9 +191,14 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
             err = e.errors()[0]
             raise HTTPException(422, f"Неверные настройки монтажа: {'.'.join(map(str, err.get('loc', ())))} "
                                      f"{err.get('msg')}") from None
-        if new.character2_id and not characters.get(new.character2_id):
-            raise HTTPException(404, "Второй персонаж не найден")
-        return store.update_project(pid, edit=new.model_dump())
+        fields: dict = {}
+        if new.character2_id:
+            # старое поле второго персонажа: переносим в единый источник — project.character.partner_id
+            if not characters.get(new.character2_id):
+                raise HTTPException(404, "Второй персонаж не найден")
+            fields["character"] = {**(p.get("character") or {}), "partner_id": new.character2_id}
+            new = new.model_copy(update={"character2_id": None})
+        return store.update_project(pid, edit=new.model_dump(), **fields)
 
     @r.get("/api/projects/{pid}/timeline")
     def timeline(pid: str):
