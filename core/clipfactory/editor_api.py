@@ -21,7 +21,7 @@ from .formats import Composer
 from .llm import LLMError
 from .render import composer_frame_png, preview_png
 from .script import ROLES, Script, human_error
-from .webmusic import WebMusic, WebMusicError
+from .webmusic import WebMusic, WebMusicError, translate_query
 
 log = logging.getLogger("clipfactory")
 
@@ -315,6 +315,8 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         if not q:
             raise HTTPException(400, "Введите запрос")
         mw = settings.load().music_web
+        query = translate_query(q)
+        q = query
         try:
             if source == "jamendo":
                 res = web.search_jamendo(q, mw.jamendo_client_id, max(1, page), mw.allow_noncommercial)
@@ -322,7 +324,7 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
                 res = web.search_openverse(q, max(1, page), mw.allow_noncommercial)
         except WebMusicError as e:
             raise HTTPException(502, str(e)) from None
-        return {"results": [t.public() for t in res], "source": source}
+        return {"results": [t.public() for t in res], "source": source, "query": query}
 
     @r.post("/api/projects/{pid}/music/web")
     def web_import(pid: str, body: WebTrackIn):

@@ -146,6 +146,7 @@ class Store:
         row["edit"] = json.loads(row["edit"]) if row.get("edit") else {}
         job = self.latest_job(row["id"])
         row["job"] = job
+        row["preview_job"] = self.latest_job(row["id"], "preview")
         # единый статус карточки для UI
         if job and job["status"] in ("queued", "rendering", "error"):
             row["status"] = job["status"]
@@ -184,12 +185,18 @@ class Store:
         rows = self._q("SELECT * FROM jobs WHERE id=?", (jid,))
         return rows[0] if rows else None
 
-    def latest_job(self, pid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM jobs WHERE project_id=? ORDER BY created DESC LIMIT 1", (pid,))
+    def latest_job(self, pid: str, kind: str = "full") -> Optional[dict]:
+        """Последняя задача ролика этого вида (предпросмотр не меняет статус карточки)."""
+        rows = self._q("SELECT * FROM jobs WHERE project_id=? AND COALESCE(kind,'full')=? ORDER BY created DESC LIMIT 1",
+                       (pid, kind))
         return rows[0] if rows else None
 
-    def active_job(self, pid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering')", (pid,))
+    def active_job(self, pid: str, kind: Optional[str] = None) -> Optional[dict]:
+        if kind is None:
+            rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering')", (pid,))
+        else:
+            rows = self._q("SELECT * FROM jobs WHERE project_id=? AND status IN ('queued','rendering') "
+                           "AND COALESCE(kind,'full')=?", (pid, kind))
         return rows[0] if rows else None
 
     def next_queued(self) -> Optional[dict]:

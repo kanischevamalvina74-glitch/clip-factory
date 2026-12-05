@@ -73,6 +73,38 @@ def make_attribution(title: str, creator: str, code: str, version: str, url: str
     return f"Музыка: «{title}»{who}, лицензия {lic}{tail}{src}"
 
 
+# Openverse и Jamendo ищут по английским тегам: русский запрос даёт 0 результатов (проверено 2026-12-05),
+# поэтому частые слова настроения/жанра переводим, остальное оставляем как есть.
+RU_TERMS: dict[str, str] = {
+    "весел": "happy", "радост": "happy", "позитив": "upbeat", "бодр": "upbeat", "энерг": "energetic",
+    "грус": "sad", "печал": "sad", "меланхол": "melancholic", "спокой": "calm", "расслаб": "relaxing",
+    "тих": "quiet", "нежн": "soft", "романт": "romantic", "любов": "love", "эпич": "epic", "драм": "dramatic",
+    "напряж": "tense", "страш": "dark", "мрачн": "dark", "загадоч": "mysterious", "таинств": "mysterious",
+    "мотив": "motivational", "вдохнов": "inspiring", "смешн": "funny", "забав": "funny", "детск": "kids",
+    "мечтат": "dreamy", "летн": "summer", "зимн": "winter", "новогод": "christmas", "рождеств": "christmas",
+    "танц": "dance", "электрон": "electronic", "рок": "rock", "поп": "pop", "джаз": "jazz", "хип": "hip hop",
+    "рэп": "hip hop", "лоу": "lofi", "лофи": "lofi", "фортепиан": "piano", "пианин": "piano", "гитар": "guitar",
+    "оркестр": "orchestral", "классич": "classical", "кинемат": "cinematic", "фон": "background",
+    "корпорат": "corporate", "техн": "tech", "игров": "game", "космос": "space", "природ": "nature",
+    "быстр": "fast", "медлен": "slow", "барабан": "drums", "бит": "beat", "амбиент": "ambient", "эмбиент": "ambient",
+}
+
+
+def translate_query(q: str) -> str:
+    """Русские слова запроса → английские теги (по началу слова); латиница остаётся."""
+    out: list[str] = []
+    for w in re.split(r"\s+", q.strip()):
+        lw = w.lower().replace("ё", "е")
+        if not re.search(r"[а-я]", lw):
+            if w:
+                out.append(w)
+            continue
+        hit = next((en for ru, en in sorted(RU_TERMS.items(), key=lambda kv: -len(kv[0])) if lw.startswith(ru)), None)
+        if hit and hit not in out:
+            out.append(hit)
+    return " ".join(out) or q.strip()
+
+
 def _client(timeout: float) -> httpx.Client:
     return httpx.Client(timeout=timeout, headers={"User-Agent": UA}, follow_redirects=True)
 
