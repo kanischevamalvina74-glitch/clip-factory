@@ -359,7 +359,7 @@ def make_character_layer(character, ctx: "Ctx", script: Script, durations: list[
     """character = (Character, CharacterUse) или None."""
     if character is None:
         return None
-    from .character.animate import CharacterLayer
+    from .character.animate import layer_for
     ch, use = character
     scenes, st = [], 0.0
     for s, d in zip(script.scenes, durations):
@@ -367,7 +367,7 @@ def make_character_layer(character, ctx: "Ctx", script: Script, durations: list[
         st += d
     if still:
         use = use.model_copy(update={"gestures": False})
-    return CharacterLayer(ch, use, ctx.w, ctx.h, fps, scenes, st, voice=voice)
+    return layer_for(ch, use, ctx.w, ctx.h, fps, scenes, st, voice=voice)
 
 
 def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: float | None = None,

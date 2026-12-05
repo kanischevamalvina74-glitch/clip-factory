@@ -66,6 +66,8 @@ def character_tokens(ch) -> str:
     if ch is None:
         return "a friendly young host"
     d = ch.model_dump() if hasattr(ch, "model_dump") else dict(ch)
+    if d.get("kind") and d.get("kind") != "human":
+        return creature_tokens(d)
     parts = []
     lay = lambda k: d.get(k) if isinstance(d.get(k), dict) else {}  # noqa: E731
     skin, hair_v, hair_c = lay("head").get("color"), lay("hair").get("variant"), lay("hair").get("color")
@@ -88,6 +90,44 @@ def character_tokens(ch) -> str:
         if aid in names:
             parts.append(names[aid])
     return ", ".join(parts)
+
+
+SPECIES_EN = {"cat": "cat", "fox": "fox", "dog": "dog", "rabbit": "rabbit", "panda": "panda", "bear": "bear cub",
+              "robot": "robot", "blob": "blob creature", "cup": "coffee cup", "book": "book", "phone": "smartphone",
+              "dragon": "baby dragon", "spirit": "ghost spirit", "monster": "little monster"}
+BODY_PART = {"cat": "head", "fox": "head", "dog": "head", "rabbit": "head", "panda": "head", "bear": "head",
+             "dragon": "head", "robot": "chassis", "blob": "blob", "monster": "blob", "cup": "vessel", "book": "book",
+             "phone": "phone", "spirit": "ghost"}
+
+
+def creature_tokens(d: dict) -> str:
+    """Описание не-человека: вид, основной цвет, заметные части (одинаково во всех сценах)."""
+    sp = str(d.get("species") or "")
+    parts = d.get("parts") if isinstance(d.get("parts"), dict) else {}
+    on = lambda pid: bool((parts.get(pid) or {}).get("on")) and (parts.get(pid) or {}).get("shape") != "none"  # noqa: E731
+    main = (parts.get(BODY_PART.get(sp, "")) or {}).get("color")
+    noun = SPECIES_EN.get(sp, "cartoon creature")
+    who = [f"one anthropomorphic cartoon {noun}"]
+    if main:
+        who[0] = f"one anthropomorphic cartoon {color_name(main)} {noun}"
+    if d.get("kind") == "object":
+        who.append("with a cute face, small arms and legs")
+    extras = {"wings": "wings", "horns": "horns", "antenna": "antenna", "steam": "steam rising", "lid": "a lid",
+              "crest": "spiky crest", "glow": "glowing aura", "whiskers": "whiskers"}
+    for pid, word in extras.items():
+        if pid in parts and on(pid):
+            pc = (parts.get(pid) or {}).get("color")
+            who.append(f"{color_name(pc)} {word}" if pc and pid in ("wings", "horns") else word)
+    tail = parts.get("tail") or {}
+    if tail.get("on") and tail.get("shape") in ("fluffy", "three"):
+        who.append("fluffy tail" if tail.get("shape") == "fluffy" else "three tails")
+    acc = {"scarf": "scarf", "backpack": "backpack", "shirt": "shirt", "glasses": "glasses",
+           "headphones": "headphones", "hat": "hat"}
+    for pid, word in acc.items():
+        if on(pid):
+            pc = (parts.get(pid) or {}).get("color")
+            who.append(f"{color_name(pc)} {word}" if pc else word)
+    return ", ".join(who)
 
 
 def look_tokens(look: str, ch=None) -> str:
