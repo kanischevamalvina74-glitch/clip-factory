@@ -23,11 +23,33 @@ class CharacterStore:
             raise KeyError(cid)
         return self.dir / f"{cid}.json"
 
+    def _load(self, p: Path) -> Character:
+        raw = p.read_text("utf-8")
+        self._backup_v1(p, raw)
+        return Character.model_validate_json(raw)
+
+    def _backup_v1(self, p: Path, raw: str) -> None:
+        """Файл модели v1 (до типов персонажей) один раз копируется в characters/backup-v1/ как есть."""
+        try:
+            ver = json.loads(raw).get("schema_version", 1)
+        except (ValueError, AttributeError):
+            return
+        if isinstance(ver, int) and ver >= 2:
+            return
+        dst = self.dir / "backup-v1" / p.name
+        if dst.exists():
+            return
+        try:
+            dst.parent.mkdir(exist_ok=True)
+            dst.write_text(raw, "utf-8")
+        except OSError:
+            pass
+
     def list(self) -> list[dict]:
         out = []
         for p in self.dir.glob("*.json"):
             try:
-                out.append(Character.model_validate_json(p.read_text("utf-8")).model_dump())
+                out.append(self._load(p).model_dump())
             except Exception:
                 continue
         return sorted(out, key=lambda c: c.get("updated") or 0, reverse=True)
@@ -40,7 +62,7 @@ class CharacterStore:
         if not p.is_file():
             return None
         try:
-            return Character.model_validate_json(p.read_text("utf-8"))
+            return self._load(p)
         except Exception:
             return None
 
@@ -52,6 +74,11 @@ class CharacterStore:
                                            "created": ch.created or now})
             ch = ch.model_copy(update={"updated": now})
             p = self._path(ch.id)
+            if p.is_file():
+                try:
+                    self._backup_v1(p, p.read_text("utf-8"))
+                except OSError:
+                    pass
             tmp = p.with_suffix(".tmp")
             tmp.write_text(ch.model_dump_json(indent=2), "utf-8")
             os.replace(tmp, p)

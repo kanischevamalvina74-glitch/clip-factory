@@ -46,12 +46,23 @@ def part_boxes(ch: Character, boxes: dict) -> dict:
     return out
 
 
-def character_svg(ch: Character, pose: Optional[Pose] = None) -> dict:
+VIEW_PAD = 120
+WIDE_CROP = (-VIEW_PAD, 0, CANVAS_W + VIEW_PAD, CANVAS_H)
+
+
+def character_svg(ch: Character, pose: Optional[Pose] = None, wide: bool = False) -> dict:
     shapes = shapes_for(ch, pose)
     boxes = layer_boxes(shapes)
     order = layer_order(shapes)
-    return {"svg": to_svg(shapes, CANVAS_W, CANVAS_H), "boxes": boxes, "part_boxes": part_boxes(ch, boxes),
-            "order": order, "canvas": {"w": CANVAS_W, "h": CANVAS_H}}
+    svg = to_svg(shapes, CANVAS_W, CANVAS_H)
+    if wide:
+        # хвост, крылья и поднятые руки выходят за холст 512 — показываем запас по бокам
+        vw = CANVAS_W + 2 * VIEW_PAD
+        svg = svg.replace(f'viewBox="0 0 {CANVAS_W} {CANVAS_H}" width="{CANVAS_W}"',
+                          f'viewBox="{-VIEW_PAD} 0 {vw} {CANVAS_H}" width="{vw}"', 1)
+    return {"svg": svg, "boxes": boxes, "part_boxes": part_boxes(ch, boxes),
+            "order": order, "canvas": {"w": CANVAS_W, "h": CANVAS_H},
+            "view": [-VIEW_PAD if wide else 0, 0, CANVAS_W + (2 * VIEW_PAD if wide else 0), CANVAS_H]}
 
 
 def character_image(ch: Character, pose: Optional[Pose] = None, height: int = 1024, ss: int = 2,
