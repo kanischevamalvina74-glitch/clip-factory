@@ -23,11 +23,13 @@ export default function EditorPage({
   settings,
   onBack,
   onSettings,
+  onMontage,
 }: {
   id: string;
   settings: Settings | null;
   onBack: () => void;
   onSettings: (s: Settings) => void;
+  onMontage?: () => void;
 }) {
   const [project, setProject] = useState<Project | null>(null);
   const [script, setScript] = useState<Script | null>(null);
@@ -256,6 +258,12 @@ export default function EditorPage({
         <span className="save-state">
           {generating ? "Пишу сценарий…" : saving ? "Сохраняю…" : dirty.current ? "Изменено" : "Сохранено"}
         </span>
+        {onMontage && (
+          <button className="btn" disabled={generating} onClick={onMontage} title="Таймлайн, формат, субтитры, музыка">
+            <Icon name="music" />
+            Монтаж
+          </button>
+        )}
         <button className="btn primary" disabled={busy || generating} onClick={() => void render()}>
           <Icon name="render" />
           {busy ? (project.status === "queued" ? "В очереди…" : `Рендер ${Math.round(project.progress * 100)}%`) : "Рендер MP4"}

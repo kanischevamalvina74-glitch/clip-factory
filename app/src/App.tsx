@@ -10,6 +10,7 @@ import BrandPage from "./pages/Brand";
 import CharacterPage from "./pages/Character";
 import { Icon } from "./icons";
 import MyVoicePage from "./myvoice";
+import StudioPage from "./pages/Studio";
 
 export type Route =
   | { page: "series" }
@@ -19,7 +20,8 @@ export type Route =
   | { page: "myvoice" }
   | { page: "brand" }
   | { page: "settings" }
-  | { page: "editor"; id: string };
+  | { page: "editor"; id: string }
+  | { page: "script"; id: string };
 
 const NAV: ({ page: Route["page"]; label: string; icon: string } | "sep")[] = [
   { page: "series", label: "Серии", icon: "series" },
@@ -35,6 +37,7 @@ const NAV: ({ page: Route["page"]; label: string; icon: string } | "sep")[] = [
 function initialRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   if (h.startsWith("editor/")) return { page: "editor", id: h.slice(7) };
+  if (h.startsWith("script/")) return { page: "script", id: h.slice(7) };
   if (["templates", "voices", "brand", "settings", "character", "myvoice"].includes(h)) return { page: h as Route["page"] } as Route;
   return { page: "series" };
 }
@@ -46,7 +49,7 @@ export default function App() {
 
   const go = useCallback((r: Route) => {
     setRoute(r);
-    window.location.hash = r.page === "editor" ? `editor/${r.id}` : r.page;
+    window.location.hash = r.page === "editor" || r.page === "script" ? `${r.page}/${r.id}` : r.page;
   }, []);
 
   const reloadSettings = useCallback(() => {
@@ -73,7 +76,21 @@ export default function App() {
     return () => window.clearInterval(t);
   }, [reloadSettings, coreError]);
 
-  const active = route.page === "editor" ? "series" : route.page;
+  const active = route.page === "editor" || route.page === "script" ? "series" : route.page;
+
+  if (route.page === "editor") {
+    // монтаж (E2) — на весь экран, как в макете
+    return (
+      <StudioPage
+        id={route.id}
+        settings={settings}
+        coreError={coreError}
+        onBack={() => go({ page: "series" })}
+        onScript={() => go({ page: "script", id: route.id })}
+        onCharacter={() => go({ page: "character" })}
+      />
+    );
+  }
 
   return (
     <div className="shell">
@@ -109,8 +126,14 @@ export default function App() {
       <main className="main">
         {coreError && <div className="banner error">{coreError}</div>}
         {route.page === "series" && <SeriesPage settings={settings} onOpen={(id) => go({ page: "editor", id })} />}
-        {route.page === "editor" && (
-          <EditorPage id={route.id} settings={settings} onBack={() => go({ page: "series" })} onSettings={setSettings} />
+        {route.page === "script" && (
+          <EditorPage
+            id={route.id}
+            settings={settings}
+            onBack={() => go({ page: "series" })}
+            onSettings={setSettings}
+            onMontage={() => go({ page: "editor", id: route.id })}
+          />
         )}
         {route.page === "settings" && <SettingsPage settings={settings} onSaved={setSettings} />}
         {route.page === "templates" && <TemplatesPage />}
