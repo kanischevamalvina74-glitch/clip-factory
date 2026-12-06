@@ -299,6 +299,10 @@ python -m clipfactory
 Ядро слушает `http://127.0.0.1:8790` (только локально). Данные — в `%APPDATA%\ClipFactory`
 (настройки, база, рендеры, загруженные файлы). Папку можно сменить переменной `CLIPFACTORY_DATA`.
 
+Рендер сам выбирает аппаратный кодек (NVIDIA NVENC, Intel QSV, AMD AMF, macOS VideoToolbox), если он есть
+и проходит пробное сжатие, иначе — libx264. `CLIPFACTORY_ENCODER=libx264` — только процессор;
+`CLIPFACTORY_RENDER_THREADS=N` — число потоков отрисовки кадров (по умолчанию ядра − 1, не больше 8).
+
 Интерфейс (окно PowerShell №2):
 
 ```powershell
