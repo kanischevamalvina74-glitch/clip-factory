@@ -1,9 +1,86 @@
-// Разделы настроек для приложения на Windows: «Папка данных» и «Модули».
+// Разделы настроек для приложения на Windows: «Обновления», «Папка данных» и «Модули».
 // Отдельный файл, чтобы не мешать редизайну страницы настроек.
 import { useEffect, useState } from "react";
-import { desktop, fetchModules, isDesktop, type DesktopInfo, type ModulesStatus } from "../desktop";
+import { desktop, fetchModules, isDesktop, type DesktopInfo, type ModulesStatus, type UpdateCheck } from "../desktop";
 import { Field } from "../ui";
 import { LiveModulesSection } from "../live";
+
+export function UpdatesSection() {
+  const [info, setInfo] = useState<DesktopInfo | null>(null);
+  const [check, setCheck] = useState<UpdateCheck | null>(null);
+  const [busy, setBusy] = useState<"check" | "install" | null>(null);
+  const [error, setError] = useState("");
+
+  async function runCheck() {
+    setBusy("check");
+    setError("");
+    try {
+      setCheck(await desktop.checkUpdate());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    desktop
+      .info()
+      .then((i) => {
+        setInfo(i);
+        if (i.updates_configured) void runCheck();
+      })
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  if (!isDesktop()) return null;
+
+  async function install() {
+    setBusy("install");
+    setError("");
+    try {
+      await desktop.installUpdate(); // при успехе программа перезапустится сама
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <h3>Обновления</h3>
+      <div className="muted small">
+        Версия <b>{info?.version ?? "…"}</b>
+        {info && !info.updates_configured && " · обновления в этой сборке не настроены"}
+      </div>
+      {check?.available && (
+        <div className="ok-msg">
+          Доступна версия {check.version}
+          {check.notes ? `: ${check.notes}` : ""}
+        </div>
+      )}
+      {check && !check.available && <div className="muted small">Установлена последняя версия.</div>}
+      {info?.updates_configured && (
+        <div className="row gap">
+          {check?.available ? (
+            <button className="btn primary" disabled={!!busy} onClick={() => void install()}>
+              {busy === "install" ? "Скачиваю и ставлю…" : "Обновить и перезапустить"}
+            </button>
+          ) : (
+            <button className="btn ghost" disabled={!!busy} onClick={() => void runCheck()}>
+              {busy === "check" ? "Проверяю…" : "Проверить обновления"}
+            </button>
+          )}
+        </div>
+      )}
+      {busy === "install" && (
+        <div className="muted small">Проекты и настройки сохранятся: обновляется только программа.</div>
+      )}
+      {error && <div className="form-error">{error}</div>}
+    </>
+  );
+}
 
 export function DataFolderSection() {
   const [info, setInfo] = useState<DesktopInfo | null>(null);
@@ -181,6 +258,7 @@ export function ModulesSection() {
 export default function DesktopSettings() {
   return (
     <>
+      <UpdatesSection />
       <DataFolderSection />
       <ModulesSection />
       <LiveModulesSection />
