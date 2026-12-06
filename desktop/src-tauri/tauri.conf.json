@@ -29,7 +29,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Clip Factory",
     "copyright": "Copyright © 2026 Clip Factory",
     "shortDescription": "Вертикальные ролики из темы",
@@ -46,15 +48,31 @@
       "../../build/desktop/licenses/": "licenses/"
     },
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["Russian"],
+        "languages": [
+          "Russian"
+        ],
         "displayLanguageSelector": false,
-        "customLanguageFiles": { "Russian": "nsis/Russian.nsh" },
+        "customLanguageFiles": {
+          "Russian": "nsis/Russian.nsh"
+        },
         "installerHooks": "nsis/hooks.nsh",
         "installerIcon": "icons/icon.ico",
         "startMenuFolder": "Clip Factory"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

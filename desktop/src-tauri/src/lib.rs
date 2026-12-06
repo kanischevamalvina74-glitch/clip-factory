@@ -8,6 +8,10 @@
 //!
 //! Журналы: %APPDATA%\ClipFactory\logs\ (desktop.log — оболочка, core.log — ядро).
 //! Папка данных: настраивается в приложении, хранится в %APPDATA%\ClipFactory\desktop.json.
+//!
+//! Обновления: tauri-plugin-updater. Публичный ключ и адрес latest.json задаются при сборке
+//! (CLIPFACTORY_UPDATER_PUBKEY, CLIPFACTORY_UPDATE_URL). Без ключа сборка работает, а
+//! проверка обновлений честно отвечает «не настроены».
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -19,11 +23,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_updater::UpdaterExt;
 
 const PORT: u16 = 8790;
 /// Сколько ждём первого ответа ядра. Холодный старт с HDD бывает долгим.
 const START_TIMEOUT: Duration = Duration::from_secs(180);
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Публичный ключ подписи обновлений (minisign, из `tauri signer generate`). Задаётся при сборке.
+const UPDATER_PUBKEY: Option<&str> = option_env!("CLIPFACTORY_UPDATER_PUBKEY");
+/// Откуда брать latest.json. Задаётся при сборке; по умолчанию — последний релиз на GitHub.
+const UPDATE_URL: Option<&str> = option_env!("CLIPFACTORY_UPDATE_URL");
+const DEFAULT_UPDATE_URL: &str =
+    "https://github.com/kanischevamalvina74-glitch/clip-factory/releases/latest/download/latest.json";
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -370,6 +381,7 @@ fn info_value() -> Value {
         "logs_dir": logs_dir().display().to_string(),
         "core_log": core_log_path().display().to_string(),
         "port": PORT,
+        "updates_configured": non_empty(UPDATER_PUBKEY).is_some(),
     })
 }
 
@@ -428,6 +440,64 @@ fn open_folder(which: String) -> Result<(), String> {
     Command::new(program).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+// ---------- обновления ----------
+
+fn non_empty(v: Option<&'static str>) -> Option<&'static str> {
+    v.map(str::trim).filter(|s| !s.is_empty())
+}
+
+fn update_url() -> &'static str {
+    non_empty(UPDATE_URL).unwrap_or(DEFAULT_UPDATE_URL)
+}
+
+fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
+    let key = non_empty(UPDATER_PUBKEY).ok_or_else(|| "Обновления в этой сборке не настроены".to_string())?;
+    let url = tauri::Url::parse(update_url()).map_err(|e| format!("неверный адрес обновлений: {e}"))?;
+    app.updater_builder()
+        .pubkey(key)
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Есть ли новая версия. Ничего не скачивает.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Value, String> {
+    let up = updater(&app)?;
+    let found = up.check().await.map_err(|e| format!("Не удалось проверить обновления: {e}"))?;
+    log(&format!("update check: {}", found.as_ref().map(|u| u.version.as_str()).unwrap_or("нет")));
+    Ok(match found {
+        Some(u) => json!({
+            "available": true,
+            "current": VERSION,
+            "version": u.version,
+            "notes": u.body,
+            "date": u.date.map(|d| d.to_string()),
+        }),
+        None => json!({ "available": false, "current": VERSION }),
+    })
+}
+
+/// Скачать, проверить подпись, остановить ядро и поставить обновление.
+/// Установщик NSIS сам закрывает программу и запускает новую версию.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let up = updater(&app)?;
+    let Some(u) = up.check().await.map_err(|e| format!("Не удалось проверить обновления: {e}"))? else {
+        return Err("Обновлений нет".into());
+    };
+    log(&format!("update download {} -> {}", VERSION, u.version));
+    let bytes = u
+        .download(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("Не удалось скачать обновление: {e}"))?;
+    stop_core(&app);
+    log("update install");
+    u.install(bytes).map_err(|e| format!("Не удалось установить обновление: {e}"))?;
+    app.restart();
+}
+
 #[tauri::command]
 fn quit_app(app: AppHandle) {
     app.exit(0);
@@ -445,6 +515,7 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(CoreState { child: Mutex::new(None), starting: AtomicBool::new(false) })
         .setup(|app| {
             start_in_background(app.handle().clone());
@@ -456,6 +527,8 @@ pub fn run() {
             restart_core,
             set_data_dir,
             open_folder,
+            check_update,
+            install_update,
             quit_app
         ])
         .build(tauri::generate_context!())

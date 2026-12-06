@@ -61,6 +61,8 @@
   в установщик не входит. Раздел показывает, чего не хватает, и команду установки в папку модулей
   (нужен Python 3.12 с python.org); загрузка прямо из приложения появится позже. OpenCV (персонаж по фото),
   NumPy и словари ударений silero-stress уже внутри.
+- **Обновления** («Настройки» → «Обновления»): приложение само находит новую версию, скачивает её с проверкой подписи и
+  перезапускается. Работает в сборках из релизов с ключом подписи; как его настроить и выпустить релиз — [docs/updates.md](docs/updates.md).
 - Повторный запуск ярлыка просто разворачивает уже открытое окно; при закрытии окна ядро завершается.
 - Сборка локально: `pip install -r core/requirements.txt -r packaging/requirements-desktop.txt`,
   `pip install --no-deps -r packaging/requirements-desktop-nodeps.txt`, `python packaging/build_core.py --ffmpeg`, `cd app && npm ci && npm run build`,

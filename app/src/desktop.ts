@@ -18,6 +18,16 @@ export interface DesktopInfo {
   logs_dir: string;
   core_log: string;
   port: number;
+  /** В сборку зашит ключ подписи обновлений. */
+  updates_configured?: boolean;
+}
+
+export interface UpdateCheck {
+  available: boolean;
+  current: string;
+  version?: string;
+  notes?: string | null;
+  date?: string | null;
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -35,6 +45,8 @@ export const desktop = {
   setDataDir: (path: string | null) => call<DesktopInfo>("set_data_dir", { path }),
   restartCore: () => call<DesktopInfo>("restart_core"),
   openFolder: (which: "data" | "logs") => call<void>("open_folder", { which }),
+  checkUpdate: () => call<UpdateCheck>("check_update"),
+  installUpdate: () => call<void>("install_update"),
 };
 
 export interface ModuleInstall {
