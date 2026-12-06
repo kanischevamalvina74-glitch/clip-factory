@@ -19,7 +19,7 @@ from typing import Optional, Sequence
 from PIL import Image, ImageDraw, ImageFilter
 
 from .edit import ProjectEdit, scene_roles, scene_speech, word_timeline
-from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, draw_lines, ease_back, ease_out, prog,
+from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back, ease_out, prog,
                      rgb)
 from .scenes_extra import INK, YELLOW, draw_arrow, draw_window, step_lines
 from .script import Scene, Script
@@ -192,7 +192,7 @@ class Composer:
         # векторная графика формата рисуется на отдельном слое: ImageDraw не смешивает полупрозрачное с фоном
         fg = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
         draw(frame, ImageDraw.Draw(fg), ctx, scene, index, t, dur, global_t, ga)
-        frame.alpha_composite(fg)
+        composite_layer(frame, fg)
         ov = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
         d = ImageDraw.Draw(ov)
         self._stickers(ov, ctx, global_t)
@@ -203,7 +203,7 @@ class Composer:
                         fill=ctx.accent + (200,))
         if ctx._logo is not None:
             ov.alpha_composite(ctx._logo, (ctx.w - ctx._logo.width - ctx.u(50), ctx.u(60)))
-        frame.alpha_composite(ov)
+        composite_layer(frame, ov)
         if tr == "wipe" and index > 0 and t < WIPE:
             p = t / WIPE
             wipe = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
@@ -212,7 +212,7 @@ class Composer:
             band = ctx.u(260)
             wd.polygon([(x, 0), (x + band, 0), (x + band - ctx.u(500), ctx.h), (x - ctx.u(500), ctx.h)],
                        fill=ctx.accent + (_a(0.9 * (1 - p)),))
-            frame.alpha_composite(wipe)
+            composite_layer(frame, wipe)
         out = frame.convert("RGB")
         if self.edit.effects.beat_pulse and self.grid:
             out = self._pulse(out, global_t)
