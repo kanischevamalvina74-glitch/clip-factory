@@ -102,6 +102,35 @@ AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", "
 PREVIEW_FPS = 15  # быстрый предпросмотр редактора: малое разрешение и 15 кадров/с
 
 
+UPLOAD_CHUNK = 1024 * 1024
+
+
+async def save_upload(file: UploadFile, dst: Path, limit: int, label: str = "Файл") -> Path:
+    """Сохраняет загрузку потоком по 1 МБ, не держа файл целиком в памяти.
+    Больше limit байт — 413 и недописанный файл удаляется (раньше файл молча обрезался и портился)."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    size = 0
+    try:
+        with open(dst, "wb") as f:
+            while chunk := await file.read(UPLOAD_CHUNK):
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, f"{label} больше {limit // 1_000_000} МБ")
+                f.write(chunk)
+    except BaseException:
+        dst.unlink(missing_ok=True)
+        raise
+    return dst
+
+
+async def read_upload(file: UploadFile, limit: int, label: str = "Файл") -> bytes:
+    """Читает небольшую загрузку в память с тем же ограничением, что и save_upload."""
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"{label} больше {limit // 1_000_000} МБ")
+    return data
+
+
 def resolve_voice(audio: ProjectAudio, tts: TTSSettings, voices: VoiceManager):
     """Движок озвучки для проекта или None. Ошибка, если выбран голос из каталога, а он не скачан."""
     vid = audio.voice_id
@@ -530,7 +559,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if ext not in REC_EXT:
             raise HTTPException(400, "Образец: WAV, MP3, OGG, WEBM, M4A, AAC, FLAC или OPUS")
         tmp = data / "uploads" / f"voice_sample{ext}"
-        tmp.write_bytes((await file.read())[:50_000_000])
+        await save_upload(file, tmp, 50_000_000, "Образец голоса")
         try:
             prof = myvoice.create_profile(name, consent, tmp, settings.load().myvoice.use_gpu)
         except PermissionError as e:
@@ -608,7 +637,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if ext not in (".png", ".jpg", ".jpeg", ".webp"):
             raise HTTPException(400, "Логотип: PNG, JPG или WEBP")
         dst = data / "uploads" / f"logo{ext}"
-        dst.write_bytes((await file.read())[:10_000_000])
+        await save_upload(file, dst, 10_000_000, "Логотип")
         settings.update({"brand": {"logo_path": str(dst)}})
         return settings.public()
 
@@ -793,7 +822,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         dst = data / "uploads" / f"music_{pid}{ext}"
         for old in (data / "uploads").glob(f"music_{pid}.*"):
             old.unlink(missing_ok=True)
-        dst.write_bytes((await file.read())[:60_000_000])
+        await save_upload(file, dst, 60_000_000, "Музыка")
         audio = {**(store.get_project(pid).get("audio") or {}), "music_source": "upload",
                  "music_name": Path(file.filename or dst.name).name[:120]}
         for k in ("music_license", "music_attribution", "music_page"):  # свой файл — без чужой атрибуции
@@ -829,7 +858,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if ext not in REC_EXT:
             raise HTTPException(400, "Запись: WAV, MP3, OGG, WEBM, M4A, AAC, FLAC или OPUS")
         tmp = data / "uploads" / f"rec_{pid}_{key}{ext}"
-        tmp.write_bytes((await file.read())[:100_000_000])
+        await save_upload(file, tmp, 100_000_000, "Запись")
         try:
             dur = recordings.save(pid, key, tmp)
         except ValueError as e:
@@ -912,7 +941,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.post("/api/character/from-photo")
     async def character_from_photo(file: UploadFile = File(...), style: str = "flat", name: Optional[str] = None):
         # фото читается в память, разбирается локально и не сохраняется
-        data = await file.read(15_000_000)
+        data = await read_upload(file, 15_000_000, "Фото")
         try:
             result = analyze_photo(data)
         except PhotoError as e:

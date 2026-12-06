@@ -7,8 +7,9 @@
 Всё работает локально: модель — через Ollama на вашем компьютере (или любой OpenAI-совместимый API, если
 хотите), рендер — Pillow + ffmpeg, озвучка — Piper. Облачных сервисов по умолчанию нет.
 
-> Статус: MVP. Работает ядро (генерация сценария, рендер, очередь, API) и веб-интерфейс.
-> Установщик для Windows (Tauri) — следующий этап, см. [docs/roadmap.md](docs/roadmap.md).
+> Статус: MVP+. Работают ядро (сценарий, рендер, очередь, API), интерфейс, персонаж, редактор «Монтаж»,
+> «Живые сцены» и установщик для Windows (Tauri + NSIS, см. «Установка на Windows»).
+> Что дальше — [docs/roadmap.md](docs/roadmap.md).
 
 ## Что умеет MVP
 
@@ -326,8 +327,11 @@ cd app && npm run build                                                   # tsc 
 ```
 core/clipfactory/   FastAPI-ядро: config, llm, script, textlayout, render, tts, voices, music, assets, store, main
 core/clipfactory/character/  персонаж: geom (векторы, SVG, растр), parts (4 стиля), model, photo, animate, store
+core/clipfactory/live/       «Живые сцены»: SD 1.5 / FLUX, IP-Adapter, MuseTalk, профиль видеокарты
 core/tests/         pytest: JSON-валидация, перенос, рендер настоящего mp4, маскирование ключа, API
 app/                React + Vite + TypeScript, весь интерфейс на русском
+desktop/            оболочка Tauri 2 (Rust), установщик NSIS
+packaging/          сборка ядра и Piper в exe (PyInstaller), smoke-тест
 docs/roadmap.md     этапы развития
 ```
 
