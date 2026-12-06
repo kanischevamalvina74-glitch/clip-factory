@@ -11,7 +11,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from clipfactory import modules as M
@@ -23,7 +22,7 @@ from clipfactory.live.local_sd import StillJob
 from clipfactory.live.vram import Cancelled, LiveUnavailable, Quirks
 from clipfactory.script import Script
 from conftest import GOOD, FakeLLM
-from test_live import FakeLips, FakeSD, FakeTTS, app_with, make_pipeline, prof
+from test_live import FakeSD, app_with, make_pipeline, prof
 
 
 # ---------- заглушка движка FLUX для конвейера ----------

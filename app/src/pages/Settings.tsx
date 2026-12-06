@@ -24,7 +24,6 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
         .ollamaModels(llm.ollama_base_url)
         .then((r) => setModels(r.models))
         .catch(() => setModels([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llm?.provider, llm?.ollama_base_url]);
 
   useEffect(() => {

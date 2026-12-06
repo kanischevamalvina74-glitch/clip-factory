@@ -5,12 +5,11 @@ import json
 import logging
 import shutil
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, ValidationError
@@ -26,10 +25,10 @@ from .store import Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
 from .myvoice import REC_EXT, MyVoice, Recordings
-from .tts import PiperTTS, make_tts, voices_info
+from .tts import make_tts
 # UPLOAD_CHUNK реэкспортируется: на него опирается tests/test_uploads.py.
 from .uploads import UPLOAD_CHUNK, read_upload, save_upload  # noqa: F401
-from .voices import PREVIEW_TEXT, VoiceManager, clamp_speed, length_scale
+from .voices import VoiceManager, clamp_speed, length_scale
 from .character.animate import CharacterUse
 from .editor_api import make_router as editor_router, rendered_meta
 from .library_api import make_router as library_router, require_track, require_voice

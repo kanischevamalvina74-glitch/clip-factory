@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .assets import AssetFile, Downloader
-from .silero import MODELS as SILERO_MODELS, SILERO_BASE, SileroTTS, SileroVoice, missing_hint, silero_catalog
+from .silero import SILERO_BASE, SileroTTS, SileroVoice, missing_hint, silero_catalog
 
 HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 PREVIEW_TEXT = "Привет! Так звучит мой голос в ваших роликах."

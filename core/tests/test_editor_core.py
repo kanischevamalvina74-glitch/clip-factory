@@ -15,7 +15,7 @@ from clipfactory.edit import (FORMATS, CaptionStyle, ProjectEdit, Sticker, Word,
                               estimate_layout, even_words, is_key, scene_roles, split_words, word_timeline,
                               words_relative)
 from clipfactory.formats import Composer
-from clipfactory.render import Ctx, composer_frame_png, preview_png, render_video
+from clipfactory.render import composer_frame_png, preview_png, render_video
 from clipfactory.scenes_extra import EXTRA_DRAW
 from clipfactory.script import EXTRA_TEMPLATES, Scene, Script, sanitize_raw
 from clipfactory.webmusic import WebMusic, WebMusicError, translate_query
@@ -160,7 +160,7 @@ def test_snap_durations_only_lengthens():
     grid = [i * 0.5 for i in range(40)]
     out = snap_durations([1.2, 1.9, 2.1], grid, 1.0)
     st = 0.0
-    for d, orig in zip(out, [1.2, 1.9, 2.1]):
+    for d in out:
         st += d
         assert min(abs(st - g) for g in grid) < 1e-6
     assert all(o >= 0 for o in out)

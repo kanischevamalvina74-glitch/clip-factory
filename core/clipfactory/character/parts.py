@@ -13,8 +13,8 @@ from typing import Optional
 
 from .geom import (P, Group, Poly, Shape, arc, bbox, capsule, clip_convex, dots_in, ellipse, hatch, jitter,
                    mat_mul, mix, rotate, rrect, scale, shade, tag, translate)
-from .model import Arm, Character, Layer, Part, Pose
-from .paint import insert_after_fill, overlay, spots, stripes
+from .model import Arm, Character, Part, Pose
+from .paint import insert_after_fill, overlay
 
 CX = 256.0
 PAPER = "#f3efe7"
@@ -700,8 +700,8 @@ class Style:
             rx, ry = self.head_rx, self.head_ry
             dots = []
             for s in (-1, 1):
-                for i, (fx, fy) in enumerate(((0.42, 0.28), (0.52, 0.22), (0.6, 0.31), (0.48, 0.36), (0.36, 0.33),
-                                              (0.57, 0.4))):
+                for fx, fy in ((0.42, 0.28), (0.52, 0.22), (0.6, 0.31), (0.48, 0.36), (0.36, 0.33),
+                               (0.57, 0.4)):
                     dots.append(ellipse(s * rx * fx, ry * fy, 2.1, 2.1, 8))
             out.append(Shape(dots, shade(self.skin, -0.32), None, 0, 0.75, True, "head"))
         return out
@@ -712,7 +712,6 @@ class Style:
         ch = self.ch
         top_v = ch.clothes.variant
         bottom = ch.clothes.color2 or "#3a3d44"
-        bp = ch.parts.get("bottom")
         skin_legs = [capsule(CX - 30, d["waist"] + 60, CX - 30, d["ankle"], 20, 14),
                      capsule(CX + 30, d["waist"] + 60, CX + 30, d["ankle"], 20, 14)]
         if top_v == "dress":

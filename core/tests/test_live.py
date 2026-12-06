@@ -5,7 +5,6 @@ import io
 import json
 import math
 import struct
-import time
 import wave
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,12 +16,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from clipfactory import cloud
-from clipfactory.assets import AssetFile, Downloader, file_digest
+from clipfactory.assets import AssetFile, Downloader
 from clipfactory.config import ProjectLive
 from clipfactory.keystore import FileBackend, SecretStore
 from clipfactory.live import catalog
 from clipfactory.live.catalog import LiveModels, ModelInfo, Pack
-from clipfactory.live.compose import LiveBackdrop, LiveOverlay, SceneVisual, chunks, even_words, ken_burns
+from clipfactory.live.compose import LiveBackdrop, SceneVisual, chunks, even_words, ken_burns
 from clipfactory.live.gpu import GpuCache, GpuInfo, detect, make_profile, parse_smi
 from clipfactory.live.local_sd import LocalSD, StillJob
 from clipfactory.live.pipeline import LivePipeline

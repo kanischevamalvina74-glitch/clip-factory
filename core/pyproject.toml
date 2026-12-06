@@ -7,3 +7,60 @@ description = "Clip Factory core: script generation and motion-graphics video re
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["clipfactory/third_party"]
+
+[tool.ruff.lint]
+# Набор ловит ошибки, а не стиль: синтаксис, неопределённые имена, неиспользуемое, типичные баги (bugbear).
+select = ["E4", "E7", "E9", "F", "B"]
+# B008: File()/Depends() в значениях по умолчанию — штатный приём FastAPI.
+# B905: zip(strict=) — стиль, поведение не меняет.
+ignore = ["B008", "B905"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["clipfactory"]
+exclude = ["clipfactory/third_party/"]
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+
+# Модули, которые пока не проходят mypy. Остальные проверяются в CI, а новые модули — сразу.
+# Починили модуль — уберите его из списка.
+[[tool.mypy.overrides]]
+module = [
+    "clipfactory.character.creatures",
+    "clipfactory.character.geom",
+    "clipfactory.character.model",
+    "clipfactory.character.parts",
+    "clipfactory.character.photo",
+    "clipfactory.character.randomize",
+    "clipfactory.character.store",
+    "clipfactory.config",
+    "clipfactory.edit",
+    "clipfactory.editor_api",
+    "clipfactory.formats",
+    "clipfactory.live.catalog",
+    "clipfactory.live.compose",
+    "clipfactory.live.lipsync",
+    "clipfactory.live.local_flux",
+    "clipfactory.live.pipeline",
+    "clipfactory.live.prompts",
+    "clipfactory.main",
+    "clipfactory.myvoice",
+    "clipfactory.render",
+    "clipfactory.scenes_extra",
+    "clipfactory.store",
+    "clipfactory.voices",
+    "clipfactory.webmusic",
+]
+ignore_errors = true
+
+# Чужой код (OpenVoice) не проверяем.
+[[tool.mypy.overrides]]
+module = ["clipfactory.third_party.*"]
+ignore_errors = true
+follow_imports = "skip"

@@ -19,7 +19,7 @@ from typing import Optional, Sequence
 from PIL import Image, ImageDraw, ImageFilter
 
 from .edit import ProjectEdit, scene_roles, scene_speech, word_timeline
-from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back,
+from .render import (FADE_IN, FADE_OUT, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back,
                      ease_out, prog, rgb, template_layer)
 from .scenes_extra import INK, YELLOW, draw_arrow, draw_window, step_lines
 from .script import Scene, Script
