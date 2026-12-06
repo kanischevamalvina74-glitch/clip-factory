@@ -11,6 +11,7 @@ import CharacterPage from "./pages/Character";
 import { Icon } from "./icons";
 import MyVoicePage from "./myvoice";
 import StudioPage from "./pages/Studio";
+import FirstRun from "./pages/FirstRun";
 
 export type Route =
   | { page: "series" }
@@ -46,6 +47,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>(initialRoute);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [coreError, setCoreError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<"unknown" | "show" | "hidden">("unknown");
 
   const go = useCallback((r: Route) => {
     setRoute(r);
@@ -75,6 +77,30 @@ export default function App() {
     }, 4000);
     return () => window.clearInterval(t);
   }, [reloadSettings, coreError]);
+
+  // мастер первого запуска: спрашиваем ядро один раз, когда оно ответило
+  useEffect(() => {
+    if (!settings || setup !== "unknown") return;
+    api
+      .setupStatus(false)
+      .then((st) => setSetup(st.done ? "hidden" : "show"))
+      .catch(() => setSetup("hidden"));
+  }, [settings, setup]);
+
+  const firstRun =
+    setup === "show" ? (
+      <FirstRun
+        onClose={() => setSetup("hidden")}
+        onSettings={() => {
+          setSetup("hidden");
+          go({ page: "settings" });
+        }}
+        onCreated={() => {
+          setSetup("hidden");
+          go({ page: "series" });
+        }}
+      />
+    ) : null;
 
   const active = route.page === "editor" || route.page === "script" ? "series" : route.page;
 
@@ -142,6 +168,7 @@ export default function App() {
         {route.page === "brand" && <BrandPage settings={settings} onSaved={setSettings} />}
         {route.page === "character" && <CharacterPage />}
       </main>
+      {firstRun}
     </div>
   );
 }
