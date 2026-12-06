@@ -19,8 +19,8 @@ from typing import Optional, Sequence
 from PIL import Image, ImageDraw, ImageFilter
 
 from .edit import ProjectEdit, scene_roles, scene_speech, word_timeline
-from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back, ease_out, prog,
-                     rgb)
+from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back,
+                     ease_out, prog, rgb, template_layer)
 from .scenes_extra import INK, YELLOW, draw_arrow, draw_window, step_lines
 from .script import Scene, Script
 from .textlayout import fit_text, get_font, wrap
@@ -243,9 +243,7 @@ class Composer:
 
     # ---------- графика сцены в области ----------
     def _scene_layer(self, ctx: Ctx, scene: Scene, t: float, ga: float) -> Image.Image:
-        lay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
-        TEMPLATE_DRAW[scene.template](ImageDraw.Draw(lay), ctx, scene, t, ga)
-        return lay
+        return template_layer(ctx, scene, t, ga)
 
     def _content_box(self, ctx: Ctx, scene: Scene, index: int):
         """Рамка содержимого сцены в «устоявшемся» кадре — одна на сцену, чтобы не дрожал масштаб."""
