@@ -29,7 +29,7 @@ jobs:
         run: python -m pytest -q
 
   app:
-    name: Сборка UI
+    name: UI (типы, тесты, сборка)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,5 +45,7 @@ jobs:
         run: npm ci
       - name: Типы
         run: npx tsc --noEmit
+      - name: Тесты UI
+        run: npm test
       - name: Сборка
         run: npm run build
