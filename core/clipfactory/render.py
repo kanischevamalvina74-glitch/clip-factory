@@ -5,6 +5,7 @@ import io
 import math
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -305,7 +306,17 @@ def tpl_icon_text(d, ctx: Ctx, s: Scene, t: float, ga: float):
 
 TEMPLATE_DRAW = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_bar_chart, "quote": tpl_quote,
                  "cta": tpl_cta, "icon_text": tpl_icon_text}
-from .scenes_extra import EXTRA_ANIM, EXTRA_DRAW  # noqa: E402 — шаблоны галереи редактора (используют функции выше)
+try:
+    from .scenes_extra import EXTRA_ANIM, EXTRA_DRAW  # noqa: E402 — шаблоны галереи редактора (используют функции выше)
+except ImportError:
+    # Сюда попадаем, когда scenes_extra импортируют ПЕРВЫМ: он ещё не дошёл до
+    # EXTRA_* и в этот момент импортирует нас. Свою часть регистрации он
+    # доведёт в конце себя (см. хвост scenes_extra.py), поэтому пустые словари
+    # здесь безопасны. Любую другую ошибку пробрасываем: иначе галерея шаблонов
+    # молча исчезла бы из TEMPLATE_DRAW/DEFAULT_ANIM.
+    if f"{__package__}.scenes_extra" not in sys.modules:
+        raise
+    EXTRA_ANIM, EXTRA_DRAW = {}, {}
 
 TEMPLATE_DRAW.update(EXTRA_DRAW)
 DEFAULT_ANIM.update(EXTRA_ANIM)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { modelBadge } from "../App";
+import { modelBadge } from "../lib/modelLabel";
 import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
 import { ConfirmDialog, Field, MoreMenu, RegenerateDialog, StatusPill } from "../ui";

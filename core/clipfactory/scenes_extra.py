@@ -390,3 +390,12 @@ EXTRA_DRAW = {"kinetic": tpl_kinetic, "compare": tpl_compare, "before_after": tp
 EXTRA_ANIM = {k: "fade" for k in EXTRA_DRAW}
 
 __all__ = ["EXTRA_DRAW", "EXTRA_ANIM", "draw_window", "draw_arrow", "mono_font", "step_lines", "YELLOW", "INK", "rgb"]
+
+# Регистрация галереи в render. Нужна, когда ЭТОТ модуль импортируют первым:
+# render в этот момент не смог забрать EXTRA_* (он импортирует нас в середине
+# себя, см. try/except у render.py) и оставил словари пустыми. При обычном
+# порядке импорта render уже сделал то же самое, а dict.update идемпотентен.
+from . import render as _render  # noqa: E402 — импорт в хвосте и есть точка разрыва цикла
+
+_render.TEMPLATE_DRAW.update(EXTRA_DRAW)
+_render.DEFAULT_ANIM.update(EXTRA_ANIM)
