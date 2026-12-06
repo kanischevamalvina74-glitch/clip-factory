@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -36,19 +37,29 @@ class AssetFile:
 
 @dataclass
 class DownloadState:
-    status: str = "idle"           # idle | downloading | done | error
+    status: str = "idle"           # idle | downloading | done | error | cancelled
     progress: float = 0.0
     error: Optional[str] = None
     done_bytes: int = 0
     total_bytes: int = 0
+    eta_s: Optional[float] = None  # оценка оставшегося времени по скорости этой загрузки
+    speed_bps: Optional[float] = None
+    started_at: float = 0.0
+    start_bytes: int = -1          # сколько уже было на диске к началу (докачка не считается в скорость)
 
     def public(self) -> dict:
         return {"status": self.status, "progress": round(self.progress, 3), "error": self.error,
-                "done_bytes": self.done_bytes, "total_bytes": self.total_bytes}
+                "done_bytes": self.done_bytes, "total_bytes": self.total_bytes,
+                "eta_s": None if self.eta_s is None else round(self.eta_s),
+                "speed_bps": None if self.speed_bps is None else round(self.speed_bps)}
 
 
 class DownloadError(RuntimeError):
     pass
+
+
+class DownloadCancelled(DownloadError):
+    """Загрузку отменили: недокачанный большой файл (*.part) остаётся для докачки."""
 
 
 def file_digest(path: Path, algo: str) -> str:
@@ -66,6 +77,7 @@ class Downloader:
         self.timeout = timeout
         self._client_factory = client_factory
         self._states: dict[str, DownloadState] = {}
+        self._cancel: set[str] = set()
         self._lock = threading.Lock()
 
     def state(self, key: str) -> DownloadState:
@@ -77,12 +89,35 @@ class Downloader:
             st = self._states.setdefault(key, DownloadState())
             for k, v in kw.items():
                 setattr(st, k, v)
+            if "done_bytes" in kw and st.status == "downloading":
+                now = time.time()
+                if st.start_bytes < 0:
+                    st.start_bytes, st.started_at = st.done_bytes, now
+                dt, got = now - st.started_at, st.done_bytes - st.start_bytes
+                if dt >= 2.0 and got > 0:
+                    st.speed_bps = got / dt
+                    st.eta_s = max(0.0, (st.total_bytes - st.done_bytes) / st.speed_bps) if st.total_bytes else None
+
+    def cancel(self, key: str) -> DownloadState:
+        """Просит остановить загрузку; скачанная часть больших файлов остаётся для докачки."""
+        with self._lock:
+            st = self._states.get(key)
+            if st and st.status == "downloading":
+                self._cancel.add(key)
+        return self.state(key)
+
+    def _check_cancel(self, key: str) -> None:
+        with self._lock:
+            if key in self._cancel:
+                self._cancel.discard(key)
+                raise DownloadCancelled("Загрузка отменена")
 
     def start(self, key: str, files: list[AssetFile], dest: Path, base_url: str = "") -> DownloadState:
         with self._lock:
             st = self._states.get(key)
             if st and st.status == "downloading":
                 return st
+            self._cancel.discard(key)
             self._states[key] = DownloadState(status="downloading",
                                               total_bytes=sum(f.size or 0 for f in files))
         threading.Thread(target=self._run_safe, args=(key, files, dest, base_url), daemon=True,
@@ -99,7 +134,9 @@ class Downloader:
     def _run_safe(self, key: str, files: list[AssetFile], dest: Path, base_url: str) -> None:
         try:
             self._download(key, files, Path(dest), base_url)
-            self._set(key, status="done", progress=1.0, error=None)
+            self._set(key, status="done", progress=1.0, error=None, eta_s=0.0)
+        except DownloadCancelled:
+            self._set(key, status="cancelled", error=None, eta_s=None)
         except Exception as e:  # noqa: BLE001
             self._set(key, status="error", error=str(e)[:300])
 
@@ -115,6 +152,7 @@ class Downloader:
         done = 0
         with self._client() as client:
             for af in files:
+                self._check_cancel(key)
                 url = af.url if af.url.startswith(("http://", "https://")) else base_url.rstrip("/") + "/" + af.url
                 final = dest / af.name
                 final.parent.mkdir(parents=True, exist_ok=True)
@@ -142,6 +180,7 @@ class Downloader:
                         if mode:
                             with open(part, mode) as out:
                                 for chunk in r.iter_bytes(CHUNK):
+                                    self._check_cancel(key)
                                     out.write(chunk)
                                     got += len(chunk)
                                     if af.size and got > af.size:

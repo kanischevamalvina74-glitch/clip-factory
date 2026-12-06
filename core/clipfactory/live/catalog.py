@@ -26,6 +26,9 @@ IPA_REV = "018e402774aeeddd60609b4ecdb7e298259dc729"
 MUSETALK_REV = "c9ac4cdcedcae22c186fbbf67261961e246c4760"
 SDVAE_REV = "31f26fdeee1355a5c34592e401dd41e45d25a493"
 WHISPER_REV = "169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
+# FLUX.2 [klein] 4B, заранее сжатый в 4 бита (bitsandbytes NF4): сообщество, Apache-2.0, сверено 2026-12-06
+FLUX_KLEIN_NF4_REV = "199c1411ab9dc4111e9fe7e8e3dc3fc4e63c2648"
+FLUX_KLEIN_REV = "e7b7dc27f91deacad38e78976d1f2b499d76a294"   # оригинал BFL — для сверки VAE (тот же sha256)
 
 
 def _hf(repo: str, rev: str, path: str, name: str, size: Optional[int] = None, sha256: Optional[str] = None,
@@ -151,10 +154,46 @@ WHISPER = ModelInfo(
            _hf("openai/whisper-tiny", WHISPER_REV, "model.safetensors", "model.safetensors", 151061672,
                "7ebd0e69e78190ffe1438491fa05cc1f5c1aa3a4c4db3bc1723adbb551ea2395")])
 
+FK = "hlhc/FLUX.2-klein-4B-bnb-4bit"
+FLUX_KLEIN = ModelInfo(
+    id="flux2-klein-4b-nf4", name="FLUX.2 [klein] 4B (сжатие NF4)",
+    role="«Высокое качество»: рисует кадр по описанию и по картинке персонажа (несколько референсов)",
+    license="Apache-2.0", license_url=f"{HF}/black-forest-labs/FLUX.2-klein-4B",
+    web_ok="check",
+    note="Модель Black Forest Labs под Apache-2.0 (коммерческое использование разрешено). Сжатую в 4 бита копию "
+         f"выложил участник сообщества ({HF}/{FK}, тоже Apache-2.0): для личного использования — без ограничений, "
+         "для платной веб-версии — проверить происхождение или сжать оригинал самим. VAE совпадает с оригиналом "
+         "байт в байт (sha256).",
+    subdir="flux2-klein-4b-nf4",
+    files=[
+        _hf(FK, FLUX_KLEIN_NF4_REV, "model_index.json", "model_index.json", 493, is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "scheduler/scheduler_config.json", "scheduler/scheduler_config.json", 481,
+            is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "tokenizer/chat_template.jinja", "tokenizer/chat_template.jinja", 4168),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "tokenizer/tokenizer.json", "tokenizer/tokenizer.json", 11422650,
+            "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506", is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "tokenizer/tokenizer_config.json", "tokenizer/tokenizer_config.json", 377,
+            is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "text_encoder/config.json", "text_encoder/config.json", 2074, is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "text_encoder/generation_config.json", "text_encoder/generation_config.json", 214,
+            is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "text_encoder/model.safetensors", "text_encoder/model.safetensors",
+            2653133899, "343a6e1fa77194b4fcc9e8a336ea18159c73c54cd223c35d50090c05f827a135"),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "transformer/config.json", "transformer/config.json", 999, is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "transformer/diffusion_pytorch_model.safetensors",
+            "transformer/diffusion_pytorch_model.safetensors",
+            1999511936, "cef148dda6860f07a7ffd83b47fb4feec4980c9bc5067f3087fb933a9778ba3b"),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "vae/config.json", "vae/config.json", 952, is_json=True),
+        _hf(FK, FLUX_KLEIN_NF4_REV, "vae/diffusion_pytorch_model.safetensors", "vae/diffusion_pytorch_model.safetensors",
+            168120878, "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"),
+    ])
+
 PACKS: list[Pack] = [
     Pack("images", "Кадры сцен", "Stable Diffusion 1.5 + LCM + IP-Adapter: рисует сцены с вашим персонажем",
          [DREAMSHAPER, LCM, IPA, IPA_ENC]),
     Pack("lipsync", "Губы под голос", "MuseTalk 1.5: персонаж говорит в кадре", [MUSETALK, SDVAE, WHISPER]),
+    Pack("flux", "Кадры — высокое качество", "FLUX.2 [klein] 4B: детальнее и точнее по описанию, тот же персонаж "
+         "по его картинке; на 4 ГБ заметно медленнее «Быстро»", [FLUX_KLEIN]),
 ]
 
 # Облако NVIDIA: условия бесплатного ключа (API Trial Terms of Service, разделы 1.2 и 1.4)
@@ -239,6 +278,10 @@ class LiveModels:
                         n += cand.stat().st_size
                         break
         return n
+
+    def cancel_download(self, pid: str) -> dict:
+        self._must(pid)
+        return self.dl.cancel(f"live:{pid}").public()
 
     def delete(self, pid: str) -> None:
         p = self._must(pid)

@@ -117,9 +117,12 @@ class LocalSD:
         pipe.vae.to(dtype=torch.float32)
         pipe.enable_attention_slicing()
         try:
-            pipe.enable_vae_slicing()
+            pipe.vae.enable_slicing()   # pipe.enable_vae_slicing() убран в новых diffusers
         except Exception:  # noqa: BLE001
-            pass
+            try:
+                pipe.enable_vae_slicing()
+            except Exception:  # noqa: BLE001
+                pass
         if offload == "sequential":
             pipe.enable_sequential_cpu_offload()
         elif offload == "model":

@@ -116,17 +116,24 @@ def install_instructions(spec: ModuleSpec, data_dir: Path) -> dict:
             return f'py -{_py_tag()} -m pip install --target "{target}" {pkgs}{extra}'
         return f"{Path(sys.executable).name} -m pip install {pkgs}{extra}"
 
-    if frozen and sys.platform.startswith("win"):
-        cmd = " && ".join(one(p, e, True) for p, e in steps_pip)
+    win = frozen and sys.platform.startswith("win")
+    # По одной команде на строку: « && » не работает в Windows PowerShell 5.1, а строки подряд
+    # выполняются по очереди и в «Командной строке», и в PowerShell (можно вставить все сразу).
+    commands = [one(p, e, win) for p, e in steps_pip]
+    many = len(commands) > 1
+    if win:
         steps = [
             f"Установите Python {_py_tag()} с python.org (галочка «Add python.exe to PATH»).",
-            "Откройте «Командную строку» и выполните команду ниже.",
+            ("Откройте «Командную строку» или PowerShell и выполните команды ниже по очереди — каждая на своей "
+             "строке (можно вставить все строки сразу — они выполнятся одна за другой)."
+             if many else "Откройте «Командную строку» или PowerShell и выполните команду ниже."),
             "Перезапустите Clip Factory — модуль появится сам.",
         ]
     else:
-        cmd = " && ".join(one(p, e, False) for p, e in steps_pip)
-        steps = ["Выполните команду в окружении, где запускается ядро, и перезапустите ядро."]
-    return {"command": cmd, "steps": steps, "target_dir": str(target),
+        steps = [("Выполните команды по очереди (каждая на своей строке) в окружении, где запускается ядро, "
+                  "и перезапустите ядро." if many else
+                  "Выполните команду в окружении, где запускается ядро, и перезапустите ядро.")]
+    return {"command": "\n".join(commands), "commands": commands, "steps": steps, "target_dir": str(target),
             "python_version": _py_tag(), "auto_install": False}
 
 

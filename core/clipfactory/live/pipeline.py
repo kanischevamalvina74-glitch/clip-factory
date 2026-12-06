@@ -33,6 +33,7 @@ from .catalog import LiveModels
 from .compose import LiveBackdrop, LiveOverlay, SceneVisual, even_words
 from .gpu import GpuCache
 from .lipsync import LipsyncFailed, MuseTalkLite, face_box
+from .local_flux import MIN_RAM_MB, LocalFlux, deps_problem, total_ram_mb
 from .local_sd import H, W, LocalSD, StillJob
 from .prompts import NEGATIVE, full_prompt, scene_prompts, stable_seed
 from .vram import Cancelled, LiveUnavailable, Quirks
@@ -46,7 +47,11 @@ STAGES = [("prompts", "Описания кадров", 0.03), ("voice", "Озв�
 PREP_SHARE = 0.85
 # априорные секунды на единицу работы (уточняются по факту); это оценки, не замеры
 PRIOR = {"4gb": {"still": 40.0, "lips_per_s": 35.0}, "6gb+": {"still": 12.0, "lips_per_s": 12.0},
-         "cloud": {"still": 6.0}, "voice": 2.0, "render_per_s": 1.2}
+         "cloud": {"still": 6.0}, "voice": 2.0, "render_per_s": 1.2,
+         "flux": {"4gb": 75.0, "6gb+": 20.0}}   # FLUX.2 klein NF4, 4 шага — тоже оценки
+SD_TAG = "dreamshaper-8+lcm+ipa-plus"
+FLUX_TAG = "flux2-klein-4b-nf4+ref"
+ENGINE_NAMES = {"sd15": "«Быстро» (SD 1.5)", "flux2_klein": "«Высокое качество» (FLUX.2 klein)"}
 
 
 def deps_installed() -> bool:
@@ -117,13 +122,15 @@ class LiveResult:
     recording: Optional[dict]
     notices: list[str]
     backend: str
+    engine: str = ""          # sd15 | flux2_klein | "" (только облако)
 
 
 class LivePipeline:
     def __init__(self, data_dir: Path, models: LiveModels, gpu: GpuCache, keys: Callable[[str], str],
                  cloud_settings: Callable[[], object], cloud_http=None, libs=None,
                  sd_factory: Optional[Callable] = None, lips_factory: Optional[Callable] = None,
-                 deps_check: Callable[[], bool] = deps_installed):
+                 deps_check: Callable[[], bool] = deps_installed, flux_factory: Optional[Callable] = None,
+                 flux_deps: Callable[[], str] = deps_problem, ram_mb: Callable[[], int] = total_ram_mb):
         self.data = Path(data_dir)
         self.cache = self.data / "live" / "cache"
         self.models, self.gpu, self.keys = models, gpu, keys
@@ -137,6 +144,9 @@ class LivePipeline:
         self.http = cloud_http
         self.sd_factory = sd_factory or (lambda prof, cancel: LocalSD(self.models, prof.id, prof.gpu.name,
                                                                       self.quirks, self.libs, cancel))
+        self.flux_factory = flux_factory or (lambda prof, cancel: LocalFlux(self.models, prof.id, prof.gpu.name,
+                                                                            self.quirks, self.libs, cancel))
+        self.flux_deps, self.ram_mb = flux_deps, ram_mb
         self.lips_factory = lips_factory or (lambda prof, cancel: MuseTalkLite(self.models, self.quirks, prof.gpu.name,
                                                                                 prof.id, self.libs, cancel))
 
@@ -156,16 +166,18 @@ class LivePipeline:
         prof = self.gpu.get()
         deps = self.deps_check()
         img_pack, lip_pack = self.models.installed("images"), self.models.installed("lipsync")
+        flux_pack = self.models.installed("flux")
+        flux = self.flux_status(prof, deps, flux_pack)
         nv_key = bool(self.keys("nvidia"))
         cloud_model = self.cloud_image_model() if nv_key else None
-        local_images = prof.id != "none" and deps and img_pack
+        local_images = prof.id != "none" and deps and (img_pack or flux["available"])
         local_lips = prof.id != "none" and deps and lip_pack
         reasons = []
         if prof.id == "none":
             reasons.append(prof.title + " — локально «Живые сцены» не работают.")
         elif not deps:
             reasons.append("Нужен модуль «Живые сцены» (PyTorch с CUDA, diffusers): «Настройки» → «Модули».")
-        elif not img_pack:
+        elif not img_pack and not flux["available"]:
             reasons.append("Скачайте набор «Кадры сцен» в «Настройках» → «Модули».")
         if not nv_key:
             cloud_reason = "Ключ NVIDIA не введён («Настройки» → «Облачные сервисы»)."
@@ -173,7 +185,8 @@ class LivePipeline:
             cloud_reason = "Ключ NVIDIA проверен, но ни одна модель картинок для него не отвечает."
         else:
             cloud_reason = ""
-        return {"profile": prof.id, "gpu": prof.gpu.name, "deps": deps, "packs": {"images": img_pack, "lipsync": lip_pack},
+        return {"profile": prof.id, "gpu": prof.gpu.name, "deps": deps,
+                "packs": {"images": img_pack, "lipsync": lip_pack, "flux": flux_pack}, "flux": flux,
                 "local_images": local_images, "local_lipsync": local_lips,
                 "cloud_images": bool(nv_key and cloud_model), "cloud_model": cloud_model,
                 "available": bool(local_images or (nv_key and cloud_model)),
@@ -182,6 +195,40 @@ class LivePipeline:
                 "lipsync_reason": "" if local_lips else (
                     "Губы под голос работают только на своей видеокарте NVIDIA от 4 ГБ с набором «Губы под голос»."
                     if prof.id == "none" or not deps else "Скачайте набор «Губы под голос» в «Модулях».")}
+
+    def flux_status(self, prof, deps: bool, pack: bool) -> dict:
+        """Можно ли сейчас «Высокое качество» (FLUX.2 klein) и если нет — почему (по-русски)."""
+        ram = self.ram_mb()
+        reason = ""
+        if prof.id == "none":
+            reason = prof.title + " — для FLUX.2 klein нужна NVIDIA от 4 ГБ."
+        elif not deps:
+            reason = "Нужен модуль «Живые сцены» (PyTorch с CUDA, diffusers): «Настройки» → «Модули»."
+        elif self.flux_deps():
+            reason = self.flux_deps()
+        elif not pack:
+            reason = "Скачайте набор «Кадры — высокое качество» (≈4,8 ГБ) в «Настройках» → «Модули»."
+        elif ram and ram < MIN_RAM_MB:
+            reason = (f"Для FLUX.2 klein нужно от 12 ГБ ОЗУ (части модели ждут своей очереди в памяти), "
+                      f"а в компьютере ≈{round(ram / 1024)} ГБ.")
+        return {"available": not reason, "reason": reason, "pack": pack, "ram_mb": ram}
+
+    def resolve_engine(self, live: ProjectLive, av: dict) -> tuple[str, Optional[str]]:
+        """Какой движок рисует кадры на своей видеокарте и пояснение, если выбранный недоступен."""
+        img_pack, flux = av["packs"]["images"], av["flux"]
+        if getattr(live, "engine", "sd15") == "flux2_klein":
+            if flux["available"]:
+                return "flux2_klein", None
+            if img_pack:
+                return "sd15", (f"«Высокое качество» (FLUX.2 klein) сейчас недоступно: {flux['reason']} "
+                                "Кадры нарисованы в режиме «Быстро» (SD 1.5).")
+            raise LiveUnavailable(flux["reason"])
+        if img_pack:
+            return "sd15", None
+        if flux["available"]:
+            return "flux2_klein", ("Набор «Кадры сцен» (SD 1.5) не скачан — кадры нарисованы в режиме "
+                                   "«Высокое качество» (FLUX.2 klein), это медленнее.")
+        raise LiveUnavailable("Скачайте набор «Кадры сцен» в «Настройках» → «Модули».")
 
     def choose_backend(self, live: ProjectLive, av: dict) -> str:
         if live.backend == "local":
@@ -213,7 +260,17 @@ class LivePipeline:
         ch = character[0] if character else None
         seed = stable_seed(live.seed, pid)
         speech_s = sum(len((s.voiceover or s.text).split()) * 0.42 for s in script.scenes)
-        still_s = PRIOR["cloud"]["still"] if backend == "nvidia" else PRIOR.get(prof.id, PRIOR["4gb"])["still"]
+        engine = ""
+        if backend == "local":
+            engine, why = self.resolve_engine(live, av)
+            if why:
+                notices.append(why)
+        if backend == "nvidia":
+            still_s = PRIOR["cloud"]["still"]
+        elif engine == "flux2_klein":
+            still_s = PRIOR["flux"].get(prof.id, PRIOR["flux"]["4gb"])
+        else:
+            still_s = PRIOR.get(prof.id, PRIOR["4gb"])["still"]
         lips_on = live.lipsync and av["local_lipsync"]
         lips_eta = speech_s * PRIOR.get(prof.id, PRIOR["4gb"]).get("lips_per_s", 35.0) if lips_on else 0.0
         render_eta = sum(s.duration_s for s in script.scenes) * PRIOR["render_per_s"]
@@ -268,8 +325,14 @@ class LivePipeline:
         stills: list[Optional[Path]] = [None] * n
         sdir = self.cache / "stills"
         sdir.mkdir(parents=True, exist_ok=True)
-        model_tag = self.cloud_image_model() if backend == "nvidia" else "dreamshaper-8+lcm+ipa-plus"
-        paths = [sdir / f"{_sha(model_tag, pf, seed, live.look, chash, W, H)}.png" for pf in prompts_full]
+        def tag_of(eng: str) -> str:
+            return FLUX_TAG if eng == "flux2_klein" else SD_TAG
+
+        def path_of(tag: str, i: int) -> Path:
+            return sdir / f"{_sha(tag, prompts_full[i], seed, live.look, chash, W, H)}.png"
+
+        model_tag = self.cloud_image_model() if backend == "nvidia" else tag_of(engine)
+        paths = [path_of(model_tag, i) for i in range(n)]
         t0, done = time.time(), 0
 
         def tick():
@@ -289,14 +352,31 @@ class LivePipeline:
             failed_cloud = self._cloud_stills(todo, prompts_full, paths, seed, stills, notices, tick, check)
             if failed_cloud and live.backend == "auto" and av["local_images"]:
                 notices.append("Облако NVIDIA не ответило — недостающие кадры рисует своя видеокарта.")
-                local_paths = [sdir / f"{_sha('dreamshaper-8+lcm+ipa-plus', prompts_full[i], seed, live.look, chash, W, H)}.png"
-                               for i in range(n)]
+                engine, why = self.resolve_engine(live, av)
+                if why:
+                    notices.append(why)
                 for i in failed_cloud:
-                    paths[i] = local_paths[i]
+                    paths[i] = path_of(tag_of(engine), i)
                 todo = failed_cloud
                 backend = "nvidia+local"
             else:
                 todo = []
+        if todo and engine == "flux2_klein":
+            try:
+                self._flux_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel)
+                todo = []
+            except LiveUnavailable as e:
+                todo = [i for i in todo if stills[i] is None]
+                if not av["packs"]["images"]:
+                    raise LiveUnavailable(f"{e} Набор «Кадры сцен» (SD 1.5) для запасного пути не скачан.") from None
+                notices.append(f"«Высокое качество»: {e} Недостающие кадры нарисованы в режиме «Быстро» (SD 1.5).")
+                engine = "sd15"
+                for i in todo:
+                    paths[i] = path_of(SD_TAG, i)
+                    if paths[i].is_file():
+                        stills[i] = paths[i]
+                        tick()
+                todo = [i for i in todo if stills[i] is None]
         if todo:
             self._local_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel)
         missing = [i + 1 for i, p in enumerate(stills) if p is None]
@@ -325,7 +405,7 @@ class LivePipeline:
             sv.words = self._words(wav, script.scenes[i], use_groq, notices)
         pr.update(1.0, render_eta)
         return LiveResult(LiveBackdrop(visuals), LiveOverlay(visuals, captions=live.captions), rec_out,
-                          list(dict.fromkeys(notices)), backend)
+                          list(dict.fromkeys(notices)), backend, engine)
 
     # ---------- превью из кэша (без LLM и без видеокарты) ----------
     def cached_visuals(self, pid: str, script: Script, live: ProjectLive, character=None) -> Optional[list[SceneVisual]]:
@@ -343,7 +423,8 @@ class LivePipeline:
         seed = stable_seed(live.seed, pid)
         chash = _sha(ch.model_dump() if ch is not None else None)
         from ..cloud import IMAGE_MODELS
-        tags = ["dreamshaper-8+lcm+ipa-plus"] + [m.id for m in IMAGE_MODELS]
+        tags = ([FLUX_TAG, SD_TAG] if getattr(live, "engine", "sd15") == "flux2_klein" else [SD_TAG, FLUX_TAG]) + \
+            [m.id for m in IMAGE_MODELS]
         out, any_found = [], False
         for i, p in enumerate(prompts):
             found = None
@@ -410,6 +491,27 @@ class LivePipeline:
             tick()
 
         sd.generate(jobs, emb, on_done=done)
+        for j in jobs:
+            if j.out.is_file():
+                stills[j.idx] = j.out
+
+    # ---------- кадры: своя видеокарта, «Высокое качество» ----------
+    def _flux_stills(self, prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel) -> None:
+        fx = self.flux_factory(prof, cancel)
+        ref_path = None
+        if ch is not None:
+            # та же картинка, что отдаёт GET /api/characters/{id}/reference.png (анфас, светлый фон)
+            import io
+            from ..character.api import reference_png
+            ref = Image.open(io.BytesIO(reference_png(ch, 768))).convert("RGB")
+            ref_path = fx.character_embeds(ref, self.cache / "refs" / f"{chash}.png")
+        jobs = [StillJob(i, prompts_full[i], "", seed, paths[i]) for i in todo]
+
+        def done(j: StillJob):
+            stills[j.idx] = j.out
+            tick()
+
+        fx.generate(jobs, ref_path, on_done=done)
         for j in jobs:
             if j.out.is_file():
                 stills[j.idx] = j.out

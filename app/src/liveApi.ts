@@ -6,6 +6,8 @@ export interface ProjectLive {
   mode: "classic" | "live";
   backend: "local" | "nvidia" | "auto";
   look: "character" | "cinematic" | "anime" | "cartoon3d";
+  /** Движок кадров на своей видеокарте: «Быстро» (SD 1.5) или «Высокое качество» (FLUX.2 klein). */
+  engine: "sd15" | "flux2_klein";
   lipsync: boolean;
   captions: boolean;
   seed?: number | null;
@@ -15,6 +17,7 @@ export const LIVE_DEFAULT: ProjectLive = {
   mode: "classic",
   backend: "auto",
   look: "character",
+  engine: "sd15",
   lipsync: true,
   captions: true,
   seed: null,
@@ -45,13 +48,19 @@ export interface LiveModelInfo {
 }
 
 export interface LivePack {
-  id: "images" | "lipsync";
+  id: "images" | "lipsync" | "flux";
   name: string;
   purpose: string;
   size_bytes: number;
   have_bytes: number;
   installed: boolean;
-  download: DownloadState & { done_bytes?: number; total_bytes?: number };
+  download: Omit<DownloadState, "status"> & {
+    status: DownloadState["status"] | "cancelled";
+    done_bytes?: number;
+    total_bytes?: number;
+    eta_s?: number | null;
+    speed_bps?: number | null;
+  };
   models: LiveModelInfo[];
 }
 
@@ -67,7 +76,9 @@ export interface LiveStatus {
   profile: GpuProfile["id"];
   gpu: string;
   deps: boolean;
-  packs: { images: boolean; lipsync: boolean };
+  packs: { images: boolean; lipsync: boolean; flux?: boolean };
+  flux?: { available: boolean; reason: string; pack: boolean; ram_mb: number };
+  engines?: LiveEngine[];
   local_images: boolean;
   local_lipsync: boolean;
   cloud_images: boolean;
@@ -81,6 +92,19 @@ export interface LiveStatus {
   packs_detail: LivePack[];
   models_dir: string;
   cloud_terms: Terms[];
+}
+
+export interface LiveEngine {
+  id: ProjectLive["engine"];
+  name: string;
+  pack: LivePack["id"];
+  size_bytes: number;
+  installed: boolean;
+  available: boolean;
+  speed: string;
+  quality: string;
+  memory?: string;
+  reason: string;
 }
 
 export interface ImageModelRow {
@@ -129,6 +153,7 @@ export const liveApi = {
   status: () => req<LiveStatus>("/api/live/status"),
   gpu: (refresh = false) => req<GpuProfile>(`/api/gpu${refresh ? "?refresh=true" : ""}`),
   download: (pack: string) => req<DownloadState>(`/api/live/models/${pack}/download`, { method: "POST" }),
+  cancelDownload: (pack: string) => req<DownloadState>(`/api/live/models/${pack}/cancel`, { method: "POST" }),
   remove: (pack: string) => req<{ ok: boolean }>(`/api/live/models/${pack}`, { method: "DELETE" }),
   saveProjectLive: (id: string, live: Partial<ProjectLive>) =>
     req<Project & { live?: Partial<ProjectLive> }>(`/api/projects/${id}`, { method: "PUT", body: JSON.stringify({ live }) }),

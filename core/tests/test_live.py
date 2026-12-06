@@ -436,14 +436,14 @@ class FakeLips:
         return np.full((30, y2 - y1, x2 - x1, 3), 255, np.uint8)
 
 
-def make_pipeline(tmp, gpu_profile, keys=None, deps=True, packs=True, http=None, cloud_cs=None):
+def make_pipeline(tmp, gpu_profile, keys=None, deps=True, packs=True, http=None, cloud_cs=None, **kw):
     models = LiveModels(tmp)
     if packs:
         models.installed = lambda pid: True  # type: ignore[assignment]
     cs = cloud_cs or SimpleNamespace(nvidia_image_models=[], nvidia_image_model="", whisper_captions=False)
     return LivePipeline(tmp, models, GpuCache(detector=lambda: gpu_profile), (keys or {}).get if keys else (lambda n: ""),
                         lambda: cs, cloud_http=http, sd_factory=lambda p, c: FakeSD(), lips_factory=lambda p, c: FakeLips(),
-                        deps_check=lambda: deps)
+                        deps_check=lambda: deps, **{"flux_deps": lambda: "", "ram_mb": lambda: 16384, **kw})
 
 
 def test_pipeline_local_caches_stills_when_voice_changes(tmp_path, monkeypatch):
@@ -704,12 +704,13 @@ def test_api_cloud_keys_never_returned(tmp_path):
 def test_api_status_modules_and_project_live(tmp_path):
     app, c, _ = app_with(tmp_path, prof())
     st = c.get("/api/live/status").json()
-    assert st["profile"] == "4gb" and "GTX 1650" in st["gpu"] and len(st["packs_detail"]) == 2
+    assert st["profile"] == "4gb" and "GTX 1650" in st["gpu"] and len(st["packs_detail"]) == 3
     assert st["packs_detail"][0]["size_bytes"] > 4e9 and st["cloud_terms"][0]["web_ok"] == "no"
     assert c.get("/api/gpu").json()["id"] == "4gb"
     mods = {m["id"]: m for m in c.get("/api/modules").json()["modules"]}
     cmd = mods["live"]["install"]["command"]
-    assert "live" in mods and "cu124" in cmd and " && " in cmd and "\"diffusers>=0.31,<0.36\"" in cmd
+    assert "live" in mods and "cu124" in cmd and " && " not in cmd and "\"diffusers>=0.37,<0.44\"" in cmd
+    assert len(mods["live"]["install"]["commands"]) == 2 and cmd == "\n".join(mods["live"]["install"]["commands"])
     p = c.post("/api/projects", json={"script": GOOD}).json()
     r = c.put(f"/api/projects/{p['id']}", json={"live": {"mode": "live", "backend": "nvidia"}})
     assert r.status_code == 200 and r.json()["live"]["mode"] == "live" and r.json()["live"]["lipsync"] is True
