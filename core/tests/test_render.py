@@ -56,3 +56,66 @@ def test_piper_python_module_fallback(monkeypatch, tmp_path):
     engine = tts_mod.PiperTTS("нет-такого-piper", str(model))
     assert engine.available()
     assert engine._cmd()[1:] == ["-m", "piper"]
+
+
+# ---------- параллельный рендер кадров ----------
+def _frames_md5(path):
+    import hashlib
+    r = subprocess.run([ffmpeg_exe(), "-loglevel", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True, check=True)
+    return hashlib.md5(r.stdout).hexdigest()
+
+
+def test_parallel_render_matches_serial(tmp_path, monkeypatch, good_script):
+    """Кадры из пула потоков уходят в ffmpeg в том же порядке и те же самые, что и в одном потоке."""
+    script = Script.model_validate(good_script)
+    hashes = {}
+    for n in ("1", "3"):
+        monkeypatch.setenv("CLIPFACTORY_RENDER_THREADS", n)
+        out = render_video(script, BrandSettings(), tmp_path / f"t{n}.mp4", scale=0.25)
+        hashes[n] = _frames_md5(out)
+    assert hashes["1"] == hashes["3"]
+
+
+def test_render_threads_env(monkeypatch):
+    from clipfactory.render import render_threads
+    monkeypatch.setenv("CLIPFACTORY_RENDER_THREADS", "1")
+    assert render_threads() == 1
+    monkeypatch.setenv("CLIPFACTORY_RENDER_THREADS", "0")
+    assert render_threads() == 1
+    monkeypatch.setenv("CLIPFACTORY_RENDER_THREADS", "мусор")
+    assert 1 <= render_threads() <= 8
+    monkeypatch.delenv("CLIPFACTORY_RENDER_THREADS")
+    assert 1 <= render_threads() <= 8
+
+
+def test_parallel_render_cancel_stops_ffmpeg(tmp_path, monkeypatch, good_script):
+    """Отмена из колбэка прогресса прерывает рендер в потоках, а не ждёт конца ролика."""
+    import pytest
+
+    class Stop(Exception):
+        pass
+
+    def cb(p):
+        if p > 0.1:
+            raise Stop()
+
+    monkeypatch.setenv("CLIPFACTORY_RENDER_THREADS", "3")
+    script = Script.model_validate(good_script)
+    with pytest.raises(Stop):
+        render_video(script, BrandSettings(), tmp_path / "c.mp4", scale=0.25, progress=cb)
+
+
+def test_composite_layer_same_as_full_composite():
+    from PIL import ImageDraw
+    from clipfactory.render import composite_layer
+    base = Image.new("RGBA", (200, 300), (10, 20, 30, 255))
+    layer = Image.new("RGBA", (200, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse((40, 60, 120, 200), fill=(250, 100, 0, 140))
+    a, b = base.copy(), base.copy()
+    a.alpha_composite(layer)
+    composite_layer(b, layer)
+    assert a.tobytes() == b.tobytes()
+    empty = base.copy()
+    composite_layer(empty, Image.new("RGBA", (200, 300), (0, 0, 0, 0)))
+    assert empty.tobytes() == base.tobytes()

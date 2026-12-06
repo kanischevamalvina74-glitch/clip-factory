@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import io
 import math
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -114,6 +117,17 @@ class Ctx:
 
 
 # ---------- примитивы ----------
+def composite_layer(frame: Image.Image, layer: Image.Image) -> None:
+    """alpha_composite только по непрозрачной области слоя.
+
+    Слои титров/шторки почти целиком прозрачные; полный 1080x1920 alpha_composite —
+    самая дорогая операция кадра. Прозрачный пиксель кадр не меняет, так что
+    результат тот же, пиксель в пиксель."""
+    bb = layer.getbbox(alpha_only=True)
+    if bb:
+        frame.alpha_composite(layer, bb[:2], bb)
+
+
 def _a(alpha: float) -> int:
     return int(255 * clamp(alpha))
 
@@ -358,7 +372,7 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
     d.rectangle((0, 0, int(ctx.w * clamp(global_t / total if total else 0)), ctx.u(10)), fill=ctx.accent + (200,))
     if ctx._logo is not None:
         overlay.alpha_composite(ctx._logo, (ctx.w - ctx._logo.width - ctx.u(50), ctx.u(60)))
-    frame.alpha_composite(overlay)
+    composite_layer(frame, overlay)
     if transitions and index > 0 and t < WIPE:
         # акцентная «шторка» между сценами
         p = t / WIPE
@@ -368,7 +382,7 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
         band = ctx.u(260)
         wd.polygon([(x, 0), (x + band, 0), (x + band - ctx.u(500), ctx.h), (x - ctx.u(500), ctx.h)],
                    fill=ctx.accent + (_a(0.9 * (1 - p)),))
-        frame.alpha_composite(wipe)
+        composite_layer(frame, wipe)
     return frame.convert("RGB")
 
 
@@ -411,29 +425,77 @@ def preview_png(scene: Scene, brand: BrandSettings, scale: float = 0.5, at: floa
 ProgressCb = Callable[[float], None]
 
 
+def render_threads() -> int:
+    """Сколько потоков рисуют кадры. CLIPFACTORY_RENDER_THREADS=1 — по-старому, в одном потоке.
+
+    По умолчанию — ядра минус одно (его оставляем ffmpeg), не больше 8: дальше упираемся
+    в GIL (часть операций Pillow его не отпускает) и только тратим память на очередь кадров."""
+    env = os.environ.get("CLIPFACTORY_RENDER_THREADS", "").strip()
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass
+    return max(1, min(8, (os.cpu_count() or 2) - 1))
+
+
+def _frame_times(durations: list[float], fps: int):
+    """(индекс сцены, t в сцене, t с начала ролика) для каждого кадра — по порядку."""
+    start_t = 0.0
+    for idx, dur in enumerate(durations):
+        n = int(round((start_t + dur) * fps)) - int(round(start_t * fps))
+        for k in range(n):
+            t = k / fps
+            yield idx, t, start_t + t
+        start_t += dur
+
+
 def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb],
-            character=None, backdrop=None, overlay=None, composer=None):
+            character=None, backdrop=None, overlay=None, composer=None, threads: Optional[int] = None):
     total = sum(durations)
     n_total = max(1, int(round(total * fps)))
+    ctx.background()  # ленивый кэш фона заполняем до потоков, чтобы они не гонялись за ним
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{ctx.w}x{ctx.h}", "-r", str(fps), "-i", "-",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
            "-movflags", "+faststart", str(out)]
+
+    def draw(job) -> bytes:
+        idx, t, gt = job
+        return render_frame(ctx, script.scenes[idx], t, durations[idx], gt, total, idx, character=character,
+                            backdrop=backdrop, overlay=overlay, composer=composer).tobytes()
+
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     done = 0
-    start_t = 0.0
+
+    def write(data: bytes) -> None:
+        nonlocal done
+        proc.stdin.write(data)
+        done += 1
+        if cb and done % 10 == 0:
+            cb(min(0.95, done / n_total * 0.95))
+
+    workers = threads if threads is not None else render_threads()
     try:
-        for idx, (scene, dur) in enumerate(zip(script.scenes, durations)):
-            n = int(round((start_t + dur) * fps)) - int(round(start_t * fps))
-            for k in range(n):
-                t = k / fps
-                img = render_frame(ctx, scene, t, dur, start_t + t, total, idx, character=character,
-                                   backdrop=backdrop, overlay=overlay, composer=composer)
-                proc.stdin.write(img.tobytes())
-                done += 1
-                if cb and done % 10 == 0:
-                    cb(min(0.95, done / n_total * 0.95))
-            start_t += dur
+        if workers <= 1:
+            for job in _frame_times(durations, fps):
+                write(draw(job))
+        else:
+            # кадры рисуются параллельно, а в ffmpeg уходят строго по порядку;
+            # очередь ограничена, чтобы не держать в памяти весь ролик
+            with ThreadPoolExecutor(workers, thread_name_prefix="cf-render") as pool:
+                pending: deque = deque()
+                try:
+                    for job in _frame_times(durations, fps):
+                        pending.append(pool.submit(draw, job))
+                        if len(pending) >= workers * 2:
+                            write(pending.popleft().result())
+                    while pending:
+                        write(pending.popleft().result())
+                except BaseException:
+                    for f in pending:
+                        f.cancel()
+                    raise
         proc.stdin.close()
     except BrokenPipeError:
         pass
