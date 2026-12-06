@@ -16,3 +16,6 @@ build/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 !core/tests/data/
+
+# graphify (локальный граф знаний)
+graphify-out/

@@ -146,12 +146,7 @@ export default function App() {
   );
 }
 
-export function modelBadge(s: Settings | null): string {
-  if (!s) return "—";
-  return s.llm.provider === "ollama" ? "Ollama · локально" : "API";
-}
-
-export function modelName(s: Settings | null): string {
-  if (!s) return "";
-  return s.llm.provider === "ollama" ? s.llm.ollama_model : s.llm.api_model;
-}
+// Вынесено в lib/modelLabel.ts: страницы импортировали эти функции из App,
+// а App импортирует страницы — получался цикл (App → pages → App). Реэкспорт
+// сохраняет старый путь импорта для прочего кода.
+export { modelBadge, modelName } from "./lib/modelLabel";

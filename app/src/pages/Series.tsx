@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { modelBadge, modelName } from "../App";
+import { modelBadge, modelName } from "../lib/modelLabel";
 import type { Job, Project, Series, Settings } from "../types";
 import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { useVoices } from "../audio";
