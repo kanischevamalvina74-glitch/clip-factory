@@ -12,7 +12,7 @@
 | NumPy | `core\_internal\numpy\` | BSD-3-Clause | https://numpy.org |
 | silero-stress 1.5 (словари ударений; работает только с PyTorch из «Модулей») | `core\_internal\silero_stress\` | MIT | https://pypi.org/project/silero-stress/ |
 | Шрифт Montserrat | `core\_internal\clipfactory\fonts\` | SIL OFL 1.1 | https://github.com/JulietaUla/Montserrat |
-| Tauri, WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
+| Tauri (+ плагины single-instance, updater), WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
 | keyring (хранение ключей Groq/NVIDIA в «Диспетчере учётных данных») | `core\_internal\keyring\` | MIT | https://pypi.org/project/keyring/ |
 
 Модели «Живых сцен» (Stable Diffusion 1.5, IP-Adapter, MuseTalk и др.), PyTorch и diffusers в установщик
