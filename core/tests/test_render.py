@@ -119,3 +119,92 @@ def test_composite_layer_same_as_full_composite():
     empty = base.copy()
     composite_layer(empty, Image.new("RGBA", (200, 300), (0, 0, 0, 0)))
     assert empty.tobytes() == base.tobytes()
+
+
+# ---------- кэш устоявшихся слоёв ----------
+def test_template_layer_cache_is_pixel_exact(monkeypatch):
+    """Кэш слоя шаблона даёт те же кадры, что и рисование каждого кадра заново."""
+    import hashlib
+    from clipfactory import render
+    from clipfactory.render import Ctx, render_frame
+    from clipfactory.script import Scene
+    scenes = [Scene.model_validate({"template": tp, "animation": an, "text": "Пять причин учить Python",
+                                    "items": ["Быстро: 3", "Работа: 5.5", "ИИ: 7"], "subtext": "Автор",
+                                    "duration_s": 3})
+              for tp in ("title", "bullets", "bar_chart", "quote", "cta", "icon_text")
+              for an in ("auto", "pop", "typewriter")]
+
+    def run():
+        ctx = Ctx(brand=BrandSettings(), scale=0.25, w=270, h=480)
+        h = hashlib.md5()
+        for i, s in enumerate(scenes):
+            for k in range(0, 90, 2):
+                h.update(render_frame(ctx, s, k / 30, 3, i * 3 + k / 30, len(scenes) * 3, i).tobytes())
+        return h.hexdigest()
+
+    cached = run()
+    monkeypatch.setattr(render, "settle_time", lambda s: None)
+    assert run() == cached
+
+
+def test_settle_time_skips_endless_animations():
+    from clipfactory.render import settle_time
+    from clipfactory.script import Scene
+    assert settle_time(Scene.model_validate({"template": "cta", "text": "x"})) is None
+    assert settle_time(Scene.model_validate({"template": "icon_text", "text": "x"})) is None
+    assert settle_time(Scene.model_validate({"template": "title", "text": "x"})) > 0
+
+
+# ---------- видеокодек ----------
+def test_pick_encoder_env_forces_cpu(monkeypatch):
+    from clipfactory.render import SOFTWARE_ENCODER, pick_encoder
+    monkeypatch.setenv("CLIPFACTORY_ENCODER", "libx264")
+    assert pick_encoder() == SOFTWARE_ENCODER
+
+
+def test_detect_encoder_falls_back_when_probe_fails(monkeypatch):
+    from clipfactory import render
+
+    class R:
+        returncode = 0
+        stdout = b" V....D h264_nvenc   NVIDIA NVENC\n V....D libx264  x264\n"
+
+    monkeypatch.setattr(render.subprocess, "run", lambda *a, **k: R())
+    monkeypatch.setattr(render, "_probe_encoder", lambda exe, enc: False)
+    render._detect_encoder.cache_clear()
+    try:
+        assert render._detect_encoder("ffmpeg", "auto") == render.SOFTWARE_ENCODER
+        monkeypatch.setattr(render, "_probe_encoder", lambda exe, enc: enc[0] == "h264_nvenc")
+        render._detect_encoder.cache_clear()
+        assert render._detect_encoder("ffmpeg", "auto")[0] == "h264_nvenc"
+    finally:
+        render._detect_encoder.cache_clear()
+
+
+def test_broken_hw_encoder_falls_back_to_libx264(tmp_path, monkeypatch, good_script):
+    """Если аппаратный кодек падает посреди рендера, ролик пересобирается на libx264."""
+    from clipfactory import render
+    bogus = ("h264_no_such_encoder", (), "yuv420p")
+    monkeypatch.setattr(render, "pick_encoder", lambda: bogus)
+    monkeypatch.setattr(render, "_broken_encoders", set())
+    script = Script.model_validate(good_script)
+    out = render_video(script, BrandSettings(), tmp_path / "hw.mp4", scale=0.25)
+    assert out.is_file() and "h264" in probe(out)
+    assert "h264_no_such_encoder" in render._broken_encoders
+
+
+def test_cancel_is_not_retried_on_cpu(tmp_path, monkeypatch, good_script):
+    import pytest
+    from clipfactory import render
+    from clipfactory.live.vram import Cancelled
+    monkeypatch.setattr(render, "pick_encoder", lambda: ("h264_nvenc", (), "yuv420p"))
+    calls = []
+
+    def fake_encode(*a, **k):
+        calls.append(k.get("encoder"))
+        raise Cancelled()
+
+    monkeypatch.setattr(render, "_encode", fake_encode)
+    with pytest.raises(Cancelled):
+        render_video(Script.model_validate(good_script), BrandSettings(), tmp_path / "x.mp4", scale=0.25)
+    assert len(calls) == 1

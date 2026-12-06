@@ -11,6 +11,8 @@ import tempfile
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import lru_cache
+from threading import Lock
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -35,6 +37,60 @@ def ffmpeg_exe() -> str:
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:
         raise RuntimeError("Не найден ffmpeg: установите его или пакет imageio-ffmpeg") from None
+
+
+# ---------- видеокодек ----------
+# (имя, параметры качества, pix_fmt). Аппаратные — по порядку предпочтения; libx264 — запасной.
+SOFTWARE_ENCODER = ("libx264", ("-preset", "veryfast", "-crf", "20"), "yuv420p")
+HW_ENCODERS = (
+    ("h264_nvenc", ("-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0"), "yuv420p"),       # NVIDIA
+    ("h264_qsv", ("-preset", "faster", "-global_quality", "21"), "nv12"),                        # Intel
+    ("h264_amf", ("-quality", "balanced", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22"), "yuv420p"),  # AMD
+    ("h264_videotoolbox", ("-q:v", "65"), "yuv420p"),                                            # macOS
+)
+_broken_encoders: set = set()
+
+
+class EncoderError(RuntimeError):
+    """ffmpeg не смог сжать видео (в отличие от отмены или ошибки рисования кадра)."""
+
+
+def _probe_encoder(exe: str, enc: tuple) -> bool:
+    """Кодек может быть в сборке ffmpeg, но без видеокарты/драйвера — пробуем сжать 3 кадра."""
+    name, args, pix = enc
+    cmd = [exe, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30:d=0.2",
+           "-frames:v", "3", "-c:v", name, *args, "-pix_fmt", pix, "-f", "null", "-"]
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+@lru_cache(maxsize=4)
+def _detect_encoder(exe: str, pref: str) -> tuple:
+    try:
+        listed = subprocess.run([exe, "-hide_banner", "-encoders"], capture_output=True, timeout=20).stdout
+        listed = listed.decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return SOFTWARE_ENCODER
+    names = {ln.split()[1] for ln in listed.splitlines() if len(ln.split()) > 1}
+    for enc in HW_ENCODERS:
+        if pref not in ("auto", enc[0]) or enc[0] not in names:
+            continue
+        if _probe_encoder(exe, enc):
+            return enc
+    return SOFTWARE_ENCODER
+
+
+def pick_encoder() -> tuple:
+    """Видеокодек для рендера: аппаратный, если есть и работает, иначе libx264.
+
+    CLIPFACTORY_ENCODER: auto (по умолчанию) | libx264 (только процессор) | h264_nvenc / h264_qsv / ..."""
+    pref = os.environ.get("CLIPFACTORY_ENCODER", "auto").strip().lower() or "auto"
+    if pref in ("libx264", "cpu", "software", "sw"):
+        return SOFTWARE_ENCODER
+    enc = _detect_encoder(ffmpeg_exe(), pref)
+    return SOFTWARE_ENCODER if enc[0] in _broken_encoders else enc
 
 
 # ---------- easing ----------
@@ -74,6 +130,9 @@ class Ctx:
     _bg: Optional[Image.Image] = field(default=None, repr=False)
     _blob: Optional[Image.Image] = field(default=None, repr=False)
     _logo: Optional[Image.Image] = field(default=None, repr=False)
+    # устоявшиеся слои шаблонов сцен: ключ -> (обрезанный слой, левый верхний угол) или None (пустой)
+    _layers: dict = field(default_factory=dict, repr=False)
+    _layers_lock: Lock = field(default_factory=Lock, repr=False)
 
     def u(self, v: float) -> int:
         return int(round(v * self.scale))
@@ -336,6 +395,63 @@ TEMPLATE_DRAW.update(EXTRA_DRAW)
 DEFAULT_ANIM.update(EXTRA_ANIM)
 
 
+# ---------- кэш устоявшихся слоёв ----------
+def _main_settle(kind: str, start: float = 0.0) -> float:
+    """Когда главный текст сцены перестаёт меняться (см. entrance/main_text)."""
+    return start + (1.6 if kind == "typewriter" else 0.6)
+
+
+def settle_time(scene: Scene) -> Optional[float]:
+    """Момент сцены, после которого её шаблон при ga=1 рисуется одинаково в каждом кадре.
+
+    None — шаблон анимирован всю сцену (пульсация кнопки, вращение иконки) или неизвестен
+    (галерея scenes_extra): такие сцены рисуются каждый кадр, как раньше."""
+    tpl = scene.template
+    if tpl not in DEFAULT_ANIM or tpl in ("cta", "icon_text") or tpl in EXTRA_DRAW:
+        return None
+    kind = anim_kind(scene)
+    if tpl == "title":
+        return max(_main_settle(kind), 0.95, 1.2)
+    if tpl == "bullets":
+        items = scene.items or ([scene.subtext] if scene.subtext else [])
+        n = min(len(items), 6)
+        return max(_main_settle("fade" if kind == "slide" else kind), 0.45 + (n - 1) * 0.35 + 0.55 if n else 0.0)
+    if tpl == "bar_chart":
+        n = max(1, min(len(scene.items or []), 6))
+        return max(_main_settle(kind), 0.4 + (n - 1) * 0.22 + 0.9)
+    if tpl == "quote":
+        typing_end = 0.25 + (1.6 if kind == "typewriter" else 0.4)
+        return max(0.5, _main_settle(kind, 0.25), typing_end + 0.5)
+    return None
+
+
+def template_layer(ctx: Ctx, scene: Scene, t: float, ga: float, key=None) -> Image.Image:
+    """Слой шаблона сцены (прозрачный, во весь кадр).
+
+    Когда анимации сцены доехали и прозрачность полная, слой больше не меняется:
+    рисуем его один раз, храним обрезанным по непрозрачной области и дальше только
+    копируем — вместо повторной вёрстки текста в каждом кадре. Результат тот же пиксель в пиксель."""
+    st = settle_time(scene) if ga == 1.0 else None
+    if st is None or t < st:
+        lay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+        TEMPLATE_DRAW[scene.template](ImageDraw.Draw(lay), ctx, scene, t, ga)
+        return lay
+    k = (key if key is not None else id(scene), ctx.w, ctx.h)
+    with ctx._layers_lock:
+        hit = ctx._layers.get(k, False)
+    if hit is False:
+        full = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+        TEMPLATE_DRAW[scene.template](ImageDraw.Draw(full), ctx, scene, st, 1.0)
+        bb = full.getbbox(alpha_only=True)
+        hit = (full.crop(bb), bb[:2]) if bb else None
+        with ctx._layers_lock:
+            ctx._layers[k] = hit
+    lay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+    if hit is not None:
+        lay.paste(hit[0], hit[1])
+    return lay
+
+
 # ---------- кадр ----------
 def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, total: float,
                  index: int = 0, transitions: bool = True, character=None, backdrop=None,
@@ -358,16 +474,17 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
     if character is not None:
         # персонаж под текстом: титры всегда читаются, даже если заходят на персонажа
         character.draw(frame, global_t)
-    overlay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(overlay)
     ga = 1.0
     if transitions:
         ga = clamp(t / FADE_IN) if index > 0 else 1.0
         ga *= clamp((dur - t) / FADE_OUT)
     if draw_titles is not None and bg is not None:
+        overlay = Image.new("RGBA", (ctx.w, ctx.h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(overlay)
         draw_titles(d, ctx, index, scene, t, ga)
     else:
-        TEMPLATE_DRAW[scene.template](d, ctx, scene, t, ga)
+        overlay = template_layer(ctx, scene, t, ga, key=("scene", index, id(scene)))
+        d = ImageDraw.Draw(overlay)
     # прогресс ролика
     d.rectangle((0, 0, int(ctx.w * clamp(global_t / total if total else 0)), ctx.u(10)), fill=ctx.accent + (200,))
     if ctx._logo is not None:
@@ -451,13 +568,14 @@ def _frame_times(durations: list[float], fps: int):
 
 
 def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: int, cb: Optional[ProgressCb],
-            character=None, backdrop=None, overlay=None, composer=None, threads: Optional[int] = None):
+            character=None, backdrop=None, overlay=None, composer=None, threads: Optional[int] = None,
+            encoder: tuple = SOFTWARE_ENCODER):
     total = sum(durations)
     n_total = max(1, int(round(total * fps)))
     ctx.background()  # ленивый кэш фона заполняем до потоков, чтобы они не гонялись за ним
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{ctx.w}x{ctx.h}", "-r", str(fps), "-i", "-",
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-c:v", encoder[0], *encoder[1], "-pix_fmt", encoder[2],
            "-movflags", "+faststart", str(out)]
 
     def draw(job) -> bytes:
@@ -505,7 +623,7 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
         raise
     err = proc.stderr.read().decode("utf-8", "replace")
     if proc.wait() != 0:
-        raise RuntimeError("ffmpeg: " + err[-400:])
+        raise EncoderError("ffmpeg: " + err[-400:])
 
 
 DUCK_FILTER = "sidechaincompress=threshold=0.015:ratio=10:attack=15:release=450:makeup=1"
@@ -642,7 +760,18 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
             layer = make_character_layer(character, ctx, script, durations, fps, voice)
         if backdrop is not None and hasattr(backdrop, "bind"):
             backdrop.bind(ctx.w, ctx.h, durations)
-        _encode(ctx, script, durations, video_only, fps, progress, layer, backdrop, overlay, composer)
+        enc = pick_encoder()
+        try:
+            _encode(ctx, script, durations, video_only, fps, progress, layer, backdrop, overlay, composer,
+                    encoder=enc)
+        except EncoderError:
+            if enc == SOFTWARE_ENCODER:
+                raise
+            # аппаратный кодек сломался посреди ролика (драйвер, память видеокарты) —
+            # больше его не берём и пересобираем на процессоре
+            _broken_encoders.add(enc[0])
+            _encode(ctx, script, durations, video_only, fps, progress, layer, backdrop, overlay, composer,
+                    encoder=SOFTWARE_ENCODER)
         if has_audio:
             _mix_audio(video_only, out, voice, Path(music) if music and Path(music).is_file() else None,
                        sum(durations), music_volume, ducking=music_ducking, fade_s=music_fade,
