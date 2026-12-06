@@ -324,6 +324,7 @@ npm run dev
 ```bash
 cd core && pip install -r requirements-dev.txt && python -m pytest -q   # тесты ядра с фейковой моделью
 cd app && npm run build                                                   # tsc --noEmit + vite build
+cd app && npm test                                                        # тесты UI (Vitest + Testing Library)
 ```
 
 Структура:
@@ -332,6 +333,7 @@ cd app && npm run build                                                   # tsc 
 core/clipfactory/   FastAPI-ядро: config, llm, script, textlayout, render, tts, voices, music, assets, store, main
 core/clipfactory/character/  персонаж: geom (векторы, SVG, растр), parts (4 стиля), model, photo, animate, store
 core/clipfactory/live/       «Живые сцены»: SD 1.5 / FLUX, IP-Adapter, MuseTalk, профиль видеокарты
+app/src/__tests__/  Vitest: запросы к ядру, помощники «Монтажа» и «Персонажа», ползунки и переключатели
 core/tests/         pytest: JSON-валидация, перенос, рендер настоящего mp4, маскирование ключа, API
 app/                React + Vite + TypeScript, весь интерфейс на русском
 desktop/            оболочка Tauri 2 (Rust), установщик NSIS
