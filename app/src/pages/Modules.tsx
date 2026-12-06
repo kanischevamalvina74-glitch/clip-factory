@@ -131,12 +131,24 @@ export function ModulesSection() {
                     <li key={s}>{s}</li>
                   ))}
                 </ol>
-                <code style={{ userSelect: "text", whiteSpace: "pre-wrap", wordBreak: "break-all", fontSize: 12 }}>
-                  {m.install.command}
-                </code>
+                {/* по одной команде на строку: « && » не работает в Windows PowerShell 5.1 */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {(m.install.commands?.length ? m.install.commands : m.install.command.split("\n")).map((c, i) => (
+                    <code
+                      key={i}
+                      style={{ userSelect: "text", whiteSpace: "pre-wrap", wordBreak: "break-all", fontSize: 12, display: "block" }}
+                    >
+                      {c}
+                    </code>
+                  ))}
+                </div>
                 <div className="row gap">
                   <button className="btn small ghost" onClick={() => void copy(m.id, m.install!.command)}>
-                    {copied === m.id ? "Скопировано" : "Скопировать команду"}
+                    {copied === m.id
+                      ? "Скопировано"
+                      : (m.install.commands?.length ?? 1) > 1
+                        ? "Скопировать команды"
+                        : "Скопировать команду"}
                   </button>
                 </div>
               </>

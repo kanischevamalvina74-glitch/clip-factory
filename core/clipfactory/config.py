@@ -83,6 +83,8 @@ class ProjectLive(BaseModel):
     mode: Literal["classic", "live"] = "classic"
     backend: Literal["local", "nvidia", "auto"] = "auto"   # auto: облако NVIDIA, если нет — видеокарта
     look: Literal["character", "cinematic", "anime", "cartoon3d"] = "character"
+    # движок кадров на своей видеокарте: «Быстро» (SD 1.5) или «Высокое качество» (FLUX.2 klein 4B, медленнее)
+    engine: Literal["sd15", "flux2_klein"] = "sd15"
     lipsync: bool = True
     captions: bool = True
     seed: Optional[int] = Field(None, ge=0, le=2_147_483_647)  # None — от id проекта

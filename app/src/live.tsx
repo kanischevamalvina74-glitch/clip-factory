@@ -85,6 +85,7 @@ export function LiveSection({ project, onProject }: { project: WithLive; onProje
               ))}
             </select>
           </Field>
+          {live.backend !== "nvidia" && <EngineField st={st} live={live} save={save} />}
           <Field label="Вид кадров">
             <select value={live.look} onChange={(e) => void save({ look: e.target.value as ProjectLive["look"] })}>
               {LOOKS.map(([k, v]) => (
@@ -116,6 +117,55 @@ export function LiveSection({ project, onProject }: { project: WithLive; onProje
       )}
       {err && <div className="form-error">{err}</div>}
     </div>
+  );
+}
+
+const ENGINE_FALLBACK: Record<ProjectLive["engine"], string> = {
+  sd15: "Быстро — SD 1.5",
+  flux2_klein: "Высокое качество — FLUX.2 klein",
+};
+
+/** Движок кадров на своей видеокарте: размер скачивания и насколько медленнее. */
+function EngineField({
+  st,
+  live,
+  save,
+}: {
+  st: LiveStatus | null;
+  live: ProjectLive;
+  save: (p: Partial<ProjectLive>) => Promise<void>;
+}) {
+  const engines = st?.engines ?? [];
+  const cur = engines.find((e) => e.id === live.engine);
+  return (
+    <>
+      <Field label="Качество кадров (своя видеокарта)">
+        <select value={live.engine} onChange={(e) => void save({ engine: e.target.value as ProjectLive["engine"] })}>
+          {(engines.length ? engines.map((e) => e.id) : (["sd15", "flux2_klein"] as const)).map((id) => {
+            const e = engines.find((x) => x.id === id);
+            return (
+              <option key={id} value={id}>
+                {e?.name ?? ENGINE_FALLBACK[id]}
+                {e ? ` · ${e.installed ? "скачано" : "скачать " + gb(e.size_bytes)}` : ""}
+              </option>
+            );
+          })}
+        </select>
+      </Field>
+      {cur && (
+        <div className="faint small">
+          {cur.quality}. {cur.speed}.{cur.memory ? ` ${cur.memory}.` : ""}
+          {!cur.installed && ` Веса ≈${gb(cur.size_bytes)} — «Настройки» → «Модули».`}
+        </div>
+      )}
+      {cur && !cur.available && cur.reason && (
+        <div className="notice small">
+          {cur.id === "flux2_klein"
+            ? `Сейчас недоступно: ${cur.reason} Пока ролик будет нарисован в режиме «Быстро» (SD 1.5), если он скачан.`
+            : cur.reason}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -345,9 +395,19 @@ export function LiveModulesSection() {
               </div>
               <div className="card-meta">{p.purpose}</div>
               {busy && (
-                <div className="bar">
-                  <div style={{ width: `${Math.round(d.progress * 100)}%` }} />
-                </div>
+                <>
+                  <div className="bar">
+                    <div style={{ width: `${Math.round(d.progress * 100)}%` }} />
+                  </div>
+                  <div className="faint small">
+                    {gb(d.done_bytes ?? 0)} из {gb(d.total_bytes || p.size_bytes)}
+                    {d.speed_bps ? ` · ${gb(d.speed_bps)}/с` : ""}
+                    {d.eta_s != null ? ` · осталось ${eta(d.eta_s)}` : " · оцениваю время…"}
+                  </div>
+                </>
+              )}
+              {d.status === "cancelled" && !p.installed && (
+                <div className="faint small">Загрузка остановлена — скачанное сохранено, можно продолжить.</div>
               )}
               {d.status === "error" && <div className="form-error">{d.error} — нажмите «Продолжить загрузку».</div>}
               <table className="small lic-table">
@@ -384,6 +444,19 @@ export function LiveModulesSection() {
                     }
                   >
                     {p.have_bytes > 0 ? `Продолжить загрузку (${gb(p.size_bytes - p.have_bytes)})` : `Скачать ${gb(p.size_bytes)}`}
+                  </button>
+                )}
+                {busy && (
+                  <button
+                    className="btn ghost small"
+                    onClick={() =>
+                      void liveApi
+                        .cancelDownload(p.id)
+                        .then(load)
+                        .catch((e: Error) => setErr(e.message))
+                    }
+                  >
+                    Отменить
                   </button>
                 )}
                 {(p.installed || p.have_bytes > 0) && !busy && (

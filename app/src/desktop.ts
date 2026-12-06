@@ -43,6 +43,8 @@ export interface ModuleInstall {
   target_dir: string;
   python_version: string;
   auto_install: boolean;
+  /** Команды по одной на строку (в cmd и PowerShell выполняются по очереди). */
+  commands?: string[];
 }
 
 export interface ModuleInfo {
