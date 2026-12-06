@@ -325,6 +325,8 @@ npm run dev
 cd core && pip install -r requirements-dev.txt && python -m pytest -q   # тесты ядра с фейковой моделью
 cd app && npm run build                                                   # tsc --noEmit + vite build
 cd app && npm test                                                        # тесты UI (Vitest + Testing Library)
+cd core && pip install -r requirements-lint.txt && ruff check clipfactory tests && mypy   # линтеры ядра
+cd app && npm run lint                                                    # ESLint
 ```
 
 Структура:

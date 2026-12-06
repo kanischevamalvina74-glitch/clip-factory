@@ -9,7 +9,7 @@ import math
 import random
 import subprocess
 import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional, Sequence
 
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from pydantic import BaseModel, Field
 
 from .assemble import SpriteCache
-from .model import CANVAS_W, Arm, Character, Pose, pose_preset
+from .model import CANVAS_W, Character, Pose, pose_preset
 
 Side = Literal["left", "right", "bottom"]
 

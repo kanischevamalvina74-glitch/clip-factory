@@ -21,7 +21,7 @@ from . import kinds as K
 from .geom import (P, Group, Poly, Shape, bbox, capsule, clip_convex, ellipse, mat_mul, mix, rotate, rrect, scale,
                    shade, tag, translate)
 from .model import Arm, Character, Part, Pose
-from .paint import gradient, overlay, smooth, spots, stripes, tabby
+from .paint import gradient, smooth, spots, tabby
 
 CX = 256.0
 GROUND = 972.0
@@ -227,7 +227,7 @@ class Creature:
             return [ellipse(0, r * 0.4, r * 0.95, r * 0.9, 22), capsule(0, r * 0.8, inward * 2, r * 2.6, r * 0.38, r * 0.32)]
         if hand == "open":
             out = [ellipse(0, r * 0.5, r, r * 0.95, 22)]
-            for i, a in enumerate((-30, -10, 10, 30)):
+            for a in (-30, -10, 10, 30):
                 ra = math.radians(a)
                 out.append(capsule(math.sin(ra) * r * 0.5, r * 0.9, math.sin(ra) * r * 1.5, r * 0.9 + math.cos(ra) * r * 1.0,
                                    r * 0.3, r * 0.26))
@@ -330,7 +330,7 @@ class Creature:
                 out.append(Shape([star], c, None, 0, min(1.0, 0.5 + 0.5 * pw) * puls, True, pid))
             return out
         out = []
-        for i, kk in enumerate((1.28, 1.14, 1.02)):
+        for kk in (1.28, 1.14, 1.02):
             out.append(Shape([ellipse(cx, cy, rx * kk, ry * kk, 60)], c, None, 0, (0.08 + 0.1 * pw) * puls, True, pid))
         return out
 
@@ -844,7 +844,7 @@ class Creature:
 
     # ---------------------------- робот ----------------------------
     def build_robot(self, pose: Pose) -> list:
-        st, ch = self.st, self.ch
+        st = self.st
         emo = self.emo
         cp = self.part("chassis")
         sp = self.part("screen")
@@ -1013,7 +1013,6 @@ class Creature:
         p = self.part(pid)
         wk = p.val("width", 100) / 100
         hk = p.val("height", 100) / 100
-        st = self.st
         top = 300.0 + (1 - hk) * 260
         bot = 840.0
         H = bot - top
@@ -1096,7 +1095,7 @@ class Creature:
         return [pts], CX, cy - ry * 0.12, W, bot, extras
 
     def build_mono(self, pose: Pose) -> list:
-        st, ch = self.st, self.ch
+        st = self.st
         emo = self.emo
         pid = self.main_pid
         mp = self.part(pid)

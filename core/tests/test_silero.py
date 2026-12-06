@@ -16,7 +16,7 @@ from clipfactory.config import BrandSettings, ProjectAudio, TTSSettings
 from clipfactory.main import create_app, resolve_voice
 from clipfactory.render import render_video
 from clipfactory.script import Script
-from clipfactory.silero import CIS_SPEAKERS, MODELS, SileroModel, SileroTTS, silero_catalog, split_text
+from clipfactory.silero import MODELS, SileroModel, SileroTTS, silero_catalog, split_text
 from clipfactory.voices import VoiceManager
 from conftest import GOOD, FakeLLM
 

@@ -25,10 +25,10 @@ EYES = ["#4a3426", "#2a1e18", "#3d6fa8", "#4f8a3c", "#7a4a22", "#5a5f6a"]
 def _jitter(c: str, rnd: random.Random, amount: float = 0.06) -> str:
     """Тот же цвет с лёгким сдвигом тона и яркости."""
     r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    h, lum, s = colorsys.rgb_to_hls(r, g, b)
     h = (h + rnd.uniform(-amount, amount) * 0.5) % 1.0
-    l = max(0.05, min(0.97, l + rnd.uniform(-amount, amount)))
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
+    lum = max(0.05, min(0.97, lum + rnd.uniform(-amount, amount)))
+    r, g, b = colorsys.hls_to_rgb(h, lum, s)
     return "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in (r, g, b))
 
 

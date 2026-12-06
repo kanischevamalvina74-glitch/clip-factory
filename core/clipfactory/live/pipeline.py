@@ -426,7 +426,7 @@ class LivePipeline:
         tags = ([FLUX_TAG, SD_TAG] if getattr(live, "engine", "sd15") == "flux2_klein" else [SD_TAG, FLUX_TAG]) + \
             [m.id for m in IMAGE_MODELS]
         out, any_found = [], False
-        for i, p in enumerate(prompts):
+        for p in prompts:
             found = None
             for speaking in (True, False):
                 full = full_prompt(p, live.look, ch, speaking=speaking)

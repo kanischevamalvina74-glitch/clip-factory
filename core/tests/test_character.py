@@ -1,13 +1,12 @@
 """Персонаж: сборка частей, разбор фото, рот под звук, рендер с персонажем."""
 import io
-import math
-import struct
 import wave
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -102,7 +101,7 @@ def test_pose_changes_mouth_eyes_and_arms():
 
 
 def test_validation_rejects_bad_color_and_fixes_variant():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         Character(head={"variant": "oval", "color": "red"})
     ch = Character(hair={"variant": "нет-такой", "color": "#123456"})
     assert ch.hair.variant in CATALOG["hair"]["variants"]

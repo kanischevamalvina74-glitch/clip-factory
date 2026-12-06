@@ -311,7 +311,7 @@ export function MusicPanel({
     }
   };
 
-  const useWeb = async (t: WebTrack) => {
+  const applyWebTrack = async (t: WebTrack) => {
     setBusy(t.id);
     try {
       await onProject(await editorApi.webImport(id, t));
@@ -322,7 +322,7 @@ export function MusicPanel({
     }
   };
 
-  const useLib = async (t: MusicTrack) => {
+  const applyLibTrack = async (t: MusicTrack) => {
     setBusy(t.id);
     try {
       if (!t.installed) {
@@ -382,7 +382,7 @@ export function MusicPanel({
       >
         <I n="star" size={14} />
       </button>
-      <button className="st-btn s" disabled={!!busy} onClick={() => void useWeb(t)}>
+      <button className="st-btn s" disabled={!!busy} onClick={() => void applyWebTrack(t)}>
         {busy === t.id ? "…" : "В ролик"}
       </button>
     </div>
@@ -489,7 +489,7 @@ export function MusicPanel({
               <button
                 className={"st-btn s" + (audio.music_source === "library" && audio.music_id === t.id ? " on" : "")}
                 disabled={!!busy}
-                onClick={() => void useLib(t)}
+                onClick={() => void applyLibTrack(t)}
               >
                 {busy === t.id ? (t.installed ? "…" : "Скачиваю…") : audio.music_source === "library" && audio.music_id === t.id ? "В ролике" : "В ролик"}
               </button>

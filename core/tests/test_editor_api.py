@@ -1,10 +1,9 @@
 """HTTP API экрана редактора (E2)."""
-import httpx
 from fastapi.testclient import TestClient
 
 from clipfactory.main import create_app
 from conftest import FakeLLM
-from test_editor_core import OV, click_track, five_scenes, mock_web
+from test_editor_core import click_track, five_scenes, mock_web
 
 REVISED = {"title": "Пять шагов", "scenes": [
     {"template": "title", "duration_s": 2, "text": "Острый хук", "role": "hook"},

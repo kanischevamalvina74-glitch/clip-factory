@@ -91,7 +91,6 @@ class StrictlessServer(BaseHTTPRequestHandler):
 
 def test_ollama_gets_schema_and_falls_back_without_it():
     from clipfactory.llm import OpenAICompatClient
-    from clipfactory.script import SCRIPT_SCHEMA
     srv = HTTPServer(("127.0.0.1", 0), StrictlessServer)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

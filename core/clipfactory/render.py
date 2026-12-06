@@ -724,7 +724,7 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
             full = Path(recording["full"])
             minimum = fit_full_recording(script, minimum, _wav_or_any_duration(full))
         elif recording and recording.get("scenes"):
-            for i, s in enumerate(script.scenes):
+            for i in range(len(script.scenes)):
                 wav = recording["scenes"].get(i)
                 if wav and Path(wav).is_file():
                     clips[i] = (Path(wav), _wav_or_any_duration(Path(wav)))
