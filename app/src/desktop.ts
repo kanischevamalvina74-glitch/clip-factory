@@ -72,16 +72,43 @@ export interface ModuleInfo {
   install?: ModuleInstall;
 }
 
+export interface ModuleInstallState {
+  status: "idle" | "running" | "done" | "error" | "cancelled";
+  module: string | null;
+  step: number;
+  steps: number;
+  message: string;
+  error: string | null;
+  needs_restart: boolean;
+  log: string[];
+}
+
 export interface ModulesStatus {
   modules_dir: string;
   frozen: boolean;
   python_version: string;
   modules: ModuleInfo[];
   missing: string[];
+  install?: ModuleInstallState;
 }
 
-export async function fetchModules(): Promise<ModulesStatus> {
-  const r = await fetch(CORE_URL + "/api/modules");
-  if (!r.ok) throw new Error(`Модули: ${r.status}`);
-  return (await r.json()) as ModulesStatus;
+async function coreJson<T>(path: string, method = "GET"): Promise<T> {
+  const r = await fetch(CORE_URL + path, { method });
+  if (!r.ok) {
+    let msg = `Модули: ${r.status}`;
+    try {
+      const j = (await r.json()) as { detail?: unknown };
+      if (typeof j.detail === "string") msg = j.detail;
+    } catch {
+      /* пусто */
+    }
+    throw new Error(msg);
+  }
+  return (await r.json()) as T;
 }
+
+export const fetchModules = (refresh = false): Promise<ModulesStatus> =>
+  coreJson<ModulesStatus>("/api/modules" + (refresh ? "?refresh=true" : ""));
+export const installModule = (id: string) => coreJson<ModuleInstallState>(`/api/modules/${id}/install`, "POST");
+export const moduleInstallState = () => coreJson<ModuleInstallState>("/api/modules/install");
+export const cancelModuleInstall = () => coreJson<ModuleInstallState>("/api/modules/install/cancel", "POST");

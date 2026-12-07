@@ -15,18 +15,24 @@ PyTorch (Silero, «Мой голос») весит около гигабайта
     register_module(ModuleSpec(id="silero", name="Silero TTS", imports=["torch"], ...))
 
 API: ``GET /api/modules`` — список модулей и что из них отсутствует,
-``GET /api/modules/{id}`` — один модуль. Реальная загрузка из приложения — позже,
-сейчас отдаются инструкции по установке.
+``GET /api/modules/{id}`` — один модуль, ``POST /api/modules/{id}/install`` — поставить из
+приложения, ``GET /api/modules/install`` — ход установки, ``POST /api/modules/install/cancel``.
+
+Установка из приложения запускает pip того же Python, что у ядра (3.12): в собранном exe
+своего pip нет, поэтому ищется установленный Python нужной версии (``py -3.12``, ``python``).
+Если его нет, экран «Модули» показывает команду и шаги, как раньше.
 """
 from __future__ import annotations
 
 import importlib
 import importlib.util
+import subprocess
 import sys
 import threading
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from fastapi import APIRouter, HTTPException
 
@@ -103,10 +109,69 @@ def _py_tag() -> str:
     return f"{sys.version_info.major}.{sys.version_info.minor}"
 
 
-def install_instructions(spec: ModuleSpec, data_dir: Path) -> dict:
+def _pip_steps(spec: ModuleSpec) -> list[tuple[list[str], list[str]]]:
+    return spec.pip_steps or [(spec.pip, spec.pip_extra_args)]
+
+
+# ---------- поиск Python для установки ----------
+
+Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
+
+
+def _no_window() -> dict:
+    if sys.platform.startswith("win"):
+        return {"creationflags": 0x0800_0000}  # CREATE_NO_WINDOW: без мигающей консоли
+    return {}
+
+
+def _run(argv: Sequence[str]) -> "subprocess.CompletedProcess[str]":
+    return subprocess.run(list(argv), capture_output=True, text=True, timeout=20, **_no_window())
+
+
+def python_candidates() -> list[list[str]]:
+    tag = _py_tag()
+    out: list[list[str]] = []
+    if not getattr(sys, "frozen", False):
+        out.append([sys.executable])          # запуск из исходников: тот же интерпретатор
+    if sys.platform.startswith("win"):
+        out.append(["py", f"-{tag}"])         # Python Launcher с python.org
+    out += [["python"], [f"python{tag}"], ["python3"]]
+    return out
+
+
+def find_python(runner: Runner = _run, candidates: Optional[list[list[str]]] = None) -> Optional[list[str]]:
+    """Python той же версии, что у ядра, и с pip. None — не найден."""
+    want = _py_tag()
+    for cand in candidates if candidates is not None else python_candidates():
+        try:
+            r = runner([*cand, "-c", "import sys, pip; print('%d.%d' % sys.version_info[:2])"])
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if r.returncode == 0 and r.stdout.strip() == want:
+            return cand
+    return None
+
+
+class PythonFinder:
+    """Кэш поиска: подпроцессы не запускаются на каждый GET /api/modules."""
+
+    def __init__(self, find: Callable[[], Optional[list[str]]] = find_python):
+        self._find = find
+        self._lock = threading.Lock()
+        self._done = False
+        self._value: Optional[list[str]] = None
+
+    def get(self, refresh: bool = False) -> Optional[list[str]]:
+        with self._lock:
+            if refresh or not self._done:
+                self._value, self._done = self._find(), True
+            return self._value
+
+
+def install_instructions(spec: ModuleSpec, data_dir: Path, auto: bool = False) -> dict:
     target = modules_dir(data_dir)
     frozen = bool(getattr(sys, "frozen", False))
-    steps_pip = spec.pip_steps or [(spec.pip, spec.pip_extra_args)]
+    steps_pip = _pip_steps(spec)
 
     def one(pkgs_l: list[str], extra_l: list[str], win: bool) -> str:
         # спецификаторы версий в кавычках: в cmd.exe символы < и > — перенаправление
@@ -134,10 +199,10 @@ def install_instructions(spec: ModuleSpec, data_dir: Path) -> dict:
                   "и перезапустите ядро." if many else
                   "Выполните команду в окружении, где запускается ядро, и перезапустите ядро.")]
     return {"command": "\n".join(commands), "commands": commands, "steps": steps, "target_dir": str(target),
-            "python_version": _py_tag(), "auto_install": False}
+            "python_version": _py_tag(), "auto_install": auto}
 
 
-def module_status(spec: ModuleSpec, data_dir: Path) -> dict:
+def module_status(spec: ModuleSpec, data_dir: Path, auto: bool = False) -> dict:
     ok, missing = _installed(spec)
     out = {
         "id": spec.id, "name": spec.name, "purpose": spec.purpose, "installed": ok,
@@ -145,12 +210,12 @@ def module_status(spec: ModuleSpec, data_dir: Path) -> dict:
         "docs_url": spec.docs_url, "notes": spec.notes,
     }
     if not ok:
-        out["install"] = install_instructions(spec, data_dir)
+        out["install"] = install_instructions(spec, data_dir, auto)
     return out
 
 
-def status_all(data_dir: Path) -> dict:
-    mods = [module_status(s, data_dir) for s in registered()]
+def status_all(data_dir: Path, auto: bool = False) -> dict:
+    mods = [module_status(s, data_dir, auto) for s in registered()]
     return {
         "modules_dir": str(modules_dir(data_dir)),
         "frozen": bool(getattr(sys, "frozen", False)),
@@ -160,22 +225,158 @@ def status_all(data_dir: Path) -> dict:
     }
 
 
-def make_router(data_dir: Path) -> APIRouter:
+# ---------- установка из приложения ----------
+
+class Installer:
+    """Одна установка за раз: pip install --target <папка модулей> по шагам модуля."""
+
+    def __init__(self, data_dir: Path, finder: PythonFinder,
+                 popen: Callable[..., subprocess.Popen] = subprocess.Popen):
+        self.data_dir = Path(data_dir)
+        self.finder = finder
+        self._popen = popen
+        self._lock = threading.Lock()
+        self._proc: Optional[subprocess.Popen] = None
+        self._cancel = False
+        self._log: deque[str] = deque(maxlen=40)
+        self._state: dict = {"status": "idle", "module": None, "step": 0, "steps": 0,
+                             "message": "", "error": None, "needs_restart": False}
+
+    def state(self) -> dict:
+        with self._lock:
+            return {**self._state, "log": list(self._log)}
+
+    def _set(self, **kw) -> None:
+        with self._lock:
+            self._state.update(kw)
+
+    def commands(self, spec: ModuleSpec, python: list[str]) -> list[list[str]]:
+        target = str(modules_dir(self.data_dir))
+        return [[*python, "-m", "pip", "install", "--target", target, "--upgrade",
+                 "--disable-pip-version-check", "--no-input", "--progress-bar", "off", *pkgs, *extra]
+                for pkgs, extra in _pip_steps(spec)]
+
+    def start(self, spec: ModuleSpec, wait: bool = False) -> dict:
+        python = self.finder.get(refresh=True)
+        if not python:
+            raise RuntimeError(f"Не найден Python {_py_tag()} с pip: установите его с python.org "
+                               "(галочка «Add python.exe to PATH») или поставьте модуль командой вручную")
+        with self._lock:
+            if self._state["status"] == "running":
+                raise RuntimeError("Уже идёт установка другого модуля")
+            cmds = self.commands(spec, python)
+            self._cancel = False
+            self._log.clear()
+            self._state = {"status": "running", "module": spec.id, "step": 0, "steps": len(cmds),
+                           "message": "Запускаю pip…", "error": None, "needs_restart": False}
+        t = threading.Thread(target=self._run, args=(spec, cmds), daemon=True)
+        t.start()
+        if wait:
+            t.join()
+        return self.state()
+
+    @staticmethod
+    def _phase(line: str) -> Optional[str]:
+        low = line.strip().lower()
+        if low.startswith(("collecting ", "downloading ")):
+            return "Скачиваю: " + line.strip().split(" ", 1)[1][:80]
+        if low.startswith("installing collected packages"):
+            return "Устанавливаю пакеты…"
+        if low.startswith("successfully installed"):
+            return "Готово"
+        return None
+
+    def _run(self, spec: ModuleSpec, cmds: list[list[str]]) -> None:
+        try:
+            Path(modules_dir(self.data_dir)).mkdir(parents=True, exist_ok=True)
+            for i, cmd in enumerate(cmds, 1):
+                self._set(step=i)
+                proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   encoding="utf-8", errors="replace", **_no_window())
+                with self._lock:
+                    self._proc = proc
+                for line in proc.stdout or []:
+                    line = line.rstrip()
+                    if not line:
+                        continue
+                    with self._lock:
+                        self._log.append(line)
+                    msg = self._phase(line)
+                    if msg:
+                        self._set(message=msg)
+                code = proc.wait()
+                if self._cancel:
+                    self._set(status="cancelled", message="Установка отменена")
+                    return
+                if code != 0:
+                    tail = [x for x in self.state()["log"] if "error" in x.lower()][-3:]
+                    self._set(status="error", error="pip завершился с ошибкой" + (": " + " ".join(tail) if tail else ""))
+                    return
+            importlib.invalidate_caches()
+            ok, _ = _installed(spec)
+            # модуль с DLL (PyTorch) надёжнее подхватывается после перезапуска ядра
+            self._set(status="done", message="Модуль установлен", needs_restart=not ok or "torch" in spec.imports)
+        except Exception as e:  # noqa: BLE001 — причину показываем пользователю
+            self._set(status="error", error=str(e) or type(e).__name__)
+        finally:
+            with self._lock:
+                self._proc = None
+
+    def cancel(self) -> dict:
+        with self._lock:
+            self._cancel = True
+            proc = self._proc
+        if proc is not None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        return self.state()
+
+
+def make_router(data_dir: Path, installer: Optional[Installer] = None) -> APIRouter:
     router = APIRouter()
+    inst = installer or Installer(data_dir, PythonFinder())
 
-    @router.get("/api/modules")
-    def list_modules():
-        importlib.invalidate_caches()
-        return status_all(data_dir)
+    def auto() -> bool:
+        return inst.finder.get() is not None
 
-    @router.get("/api/modules/{mid}")
-    def get_module(mid: str):
+    def must(mid: str) -> ModuleSpec:
         with _LOCK:
             spec = _REGISTRY.get(mid)
         if not spec:
             raise HTTPException(404, "Неизвестный модуль")
+        return spec
+
+    @router.get("/api/modules")
+    def list_modules(refresh: bool = False):
         importlib.invalidate_caches()
-        return module_status(spec, data_dir)
+        if refresh:
+            inst.finder.get(refresh=True)
+        return {**status_all(data_dir, auto()), "install": inst.state()}
+
+    # объявлено до /api/modules/{mid}, иначе «install» примется за id модуля
+    @router.get("/api/modules/install")
+    def install_state():
+        return inst.state()
+
+    @router.post("/api/modules/install/cancel")
+    def install_cancel():
+        return inst.cancel()
+
+    @router.get("/api/modules/{mid}")
+    def get_module(mid: str):
+        spec = must(mid)
+        importlib.invalidate_caches()
+        return module_status(spec, data_dir, auto())
+
+    @router.post("/api/modules/{mid}/install")
+    def install(mid: str):
+        spec = must(mid)
+        try:
+            return inst.start(spec)
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from None
 
     return router
 
