@@ -21,6 +21,7 @@ export function HookPanel({
   id,
   text,
   voiceover,
+  lang = "ru",
   punch,
   onPunch,
   beforeSuggest,
@@ -29,6 +30,8 @@ export function HookPanel({
   id: string;
   text: string;
   voiceover: string;
+  /** Язык ролика: правила проверки (пустые начала, сильные слова) зависят от языка. */
+  lang?: string;
   punch: boolean;
   onPunch: (v: boolean) => void;
   beforeSuggest: () => Promise<void>;
@@ -43,12 +46,12 @@ export function HookPanel({
     if (!text.trim()) return;
     const h = window.setTimeout(() => {
       editorApi
-        .hookCheck(text, voiceover)
+        .hookCheck(text, voiceover, lang)
         .then(setCheck)
         .catch(() => undefined);
     }, 400);
     return () => window.clearTimeout(h);
-  }, [text, voiceover]);
+  }, [text, voiceover, lang]);
 
   async function suggest() {
     setBusy(true);

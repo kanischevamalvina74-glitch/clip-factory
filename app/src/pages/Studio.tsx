@@ -583,6 +583,7 @@ export default function StudioPage({
                 id={id}
                 text={doc.script.scenes[0]?.text ?? ""}
                 voiceover={doc.script.scenes[0]?.voiceover ?? ""}
+                lang={edit.lang ?? "ru"}
                 punch={!!edit.effects.hook_punch}
                 onPunch={(v) => setEdit({ effects: { ...edit.effects, hook_punch: v } })}
                 beforeSuggest={flush}
