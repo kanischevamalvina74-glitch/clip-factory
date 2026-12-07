@@ -1,7 +1,19 @@
 // Разделы настроек для приложения на Windows: «Обновления», «Папка данных» и «Модули».
 // Отдельный файл, чтобы не мешать редизайну страницы настроек.
 import { useEffect, useState } from "react";
-import { desktop, fetchModules, isDesktop, type DesktopInfo, type ModulesStatus, type UpdateCheck } from "../desktop";
+import {
+  cancelModuleInstall,
+  desktop,
+  fetchModules,
+  installModule,
+  isDesktop,
+  moduleInstallState,
+  type DesktopInfo,
+  type ModuleInfo,
+  type ModuleInstallState,
+  type ModulesStatus,
+  type UpdateCheck,
+} from "../desktop";
 import { Field } from "../ui";
 import { LiveModulesSection } from "../live";
 
@@ -82,6 +94,45 @@ export function UpdatesSection() {
   );
 }
 
+function InstallState({
+  m,
+  inst,
+  onRestart,
+}: {
+  m: ModuleInfo;
+  inst: ModuleInstallState | null;
+  onRestart?: () => void;
+}) {
+  if (!inst || inst.module !== m.id || inst.status === "idle") return null;
+  const last = inst.log[inst.log.length - 1];
+  if (inst.status === "running")
+    return (
+      <div className="small muted">
+        {inst.steps > 1 && `Шаг ${inst.step} из ${inst.steps}. `}
+        {inst.message}
+        {last && last !== inst.message && <div className="faint" style={{ wordBreak: "break-all" }}>{last}</div>}
+      </div>
+    );
+  if (inst.status === "error") return <div className="form-error">{inst.error}</div>;
+  if (inst.status === "cancelled") return <div className="small muted">Установка отменена.</div>;
+  return (
+    <div className="ok-msg">
+      {inst.message}.
+      {inst.needs_restart && (
+        <>
+          {" "}
+          Перезапустите ядро, чтобы модуль подхватился.{" "}
+          {onRestart && (
+            <button className="btn small ghost" onClick={onRestart}>
+              Перезапустить ядро
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DataFolderSection() {
   const [info, setInfo] = useState<DesktopInfo | null>(null);
   const [path, setPath] = useState("");
@@ -153,11 +204,46 @@ export function ModulesSection() {
   const [st, setSt] = useState<ModulesStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [inst, setInst] = useState<ModuleInstallState | null>(null);
+  const running = inst?.status === "running";
 
-  const load = () =>
-    fetchModules()
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      void moduleInstallState()
+        .then((s) => {
+          setInst(s);
+          if (s.status !== "running") void load();
+        })
+        .catch(() => undefined);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  async function install(id: string) {
+    setErr(null);
+    try {
+      setInst(await installModule(id));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  async function restartCore() {
+    try {
+      await desktop.restartCore();
+      setInst(null);
+      await load();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  const load = (refresh = false) =>
+    fetchModules(refresh)
       .then((s) => {
         setSt(s);
+        if (s.install && s.install.status !== "idle") setInst((cur) => cur ?? s.install!);
         setErr(null);
       })
       .catch((e: Error) => setErr(e.message));
@@ -201,7 +287,24 @@ export function ModulesSection() {
                 {n}
               </div>
             ))}
-            {!m.installed && m.install && (
+            <InstallState m={m} inst={inst} onRestart={isDesktop() ? () => void restartCore() : undefined} />
+            {!m.installed && m.install?.auto_install && (
+              <div className="row gap">
+                <button
+                  className="btn small primary"
+                  disabled={running}
+                  onClick={() => void install(m.id)}
+                >
+                  Установить{m.size_hint ? ` (${m.size_hint})` : ""}
+                </button>
+                {running && inst?.module === m.id && (
+                  <button className="btn small ghost" onClick={() => void cancelModuleInstall().then(setInst)}>
+                    Отменить
+                  </button>
+                )}
+              </div>
+            )}
+            {!m.installed && m.install && !m.install.auto_install && (
               <>
                 <ol className="small muted" style={{ margin: "4px 0 0 18px", padding: 0 }}>
                   {m.install.steps.map((s) => (
@@ -234,7 +337,7 @@ export function ModulesSection() {
         </div>
       ))}
       <div className="row gap" style={{ marginTop: 8 }}>
-        <button className="btn ghost small" onClick={() => void load()}>
+        <button className="btn ghost small" onClick={() => void load(true)}>
           Проверить снова
         </button>
         {isDesktop() && (

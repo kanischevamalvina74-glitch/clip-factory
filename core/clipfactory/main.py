@@ -150,7 +150,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
                live_pipeline: Optional[LivePipeline] = None, webmusic=None,
-               preview_scale: float = 0.34, ollama_pull=None) -> FastAPI:
+               preview_scale: float = 0.34, ollama_pull=None, module_installer=None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
@@ -216,7 +216,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.myvoice = myvoice
     app.state.keystore = keystore
     app.state.live = live
-    app.include_router(modules_router(data))
+    app.include_router(modules_router(data, module_installer))
     app.include_router(live_router(settings, keystore, live_models, gpu, live, cloud_http))
 
     def has_voice(p: dict) -> bool:
