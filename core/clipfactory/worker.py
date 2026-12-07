@@ -4,7 +4,7 @@
 а рендер ведут один или несколько таких процессов с общей папкой данных. Задачи разбираются атомарно, держатся
 арендой с пульсом; задачи упавшего воркера возвращаются в очередь (после 3 обрывов подряд — ошибка).
 
-Остановка: Ctrl+C или SIGTERM — воркер перестаёт брать задачи и дорендеривает текущие; повторный сигнал —
+Остановка: Ctrl+C, SIGTERM (на Windows — Ctrl+Break) — воркер перестаёт брать задачи и дорендеривает текущие; повторный сигнал —
 выход сразу (текущие задачи вернутся в очередь, когда истечёт аренда).
 """
 from __future__ import annotations
@@ -69,6 +69,8 @@ def main(argv: Optional[list[str]] = None, stop: Optional[threading.Event] = Non
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGINT, on_signal)
         signal.signal(signal.SIGTERM, on_signal)
+        if hasattr(signal, "SIGBREAK"):  # Windows: Ctrl+Break — мягкая остановка (SIGTERM там убивает сразу)
+            signal.signal(signal.SIGBREAK, on_signal)
     log.info("воркер %s: потоков %d, задачи %s", wid, threads, ",".join(a.kinds or KINDS))
     ts = app.state.work(wid, stop, threads=threads, kinds=a.kinds)
     for t in ts:

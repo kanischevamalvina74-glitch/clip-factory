@@ -161,8 +161,12 @@ def test_worker_process_sigterm(tmp_path):
     pid = sd.create_project(title="x")["id"]
     jid = sd.enqueue(pid)["id"]
     env = {**os.environ, "PYTHONPATH": str(CORE)}
+    win = sys.platform == "win32"
+    # на Windows SIGTERM — это TerminateProcess (код 1 без очистки); мягкая остановка там — Ctrl+Break
+    # процессу в своей группе
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if win else 0
     proc = subprocess.Popen([sys.executable, "-m", "clipfactory", "worker", "--data", str(tmp_path)], env=env,
-                            cwd=CORE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                            cwd=CORE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=flags)
     try:
         for _ in range(600):
             if sd.get_job(jid)["status"] == "error":
@@ -170,7 +174,7 @@ def test_worker_process_sigterm(tmp_path):
             time.sleep(0.05)
         assert sd.get_job(jid)["error"] == "Нет сценария"
         assert len(sd.workers()) == 1
-        proc.send_signal(signal.SIGTERM)
+        proc.send_signal(signal.CTRL_BREAK_EVENT if win else signal.SIGTERM)
         assert proc.wait(20) == 0
         assert sd.workers() == []
     finally:
