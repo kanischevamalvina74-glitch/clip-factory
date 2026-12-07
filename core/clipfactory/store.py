@@ -9,6 +9,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+from . import blobs as blobs_mod
+from .blobs import Blobs
 from .db import Db, connect
 
 SCHEMA = """
@@ -62,6 +64,7 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self.blobs = Blobs.from_env()  # S3 для готовых роликов (веб-версия); без настройки — диск
         self._db: Db = connect(self.path, url if url is not None else os.environ.get("CLIPFACTORY_DATABASE_URL"))
         self.transient = self._db.transient
         with self._lock:
@@ -177,8 +180,12 @@ class Store:
             row["status"], row["progress"] = "done", 1.0
         else:
             row["status"], row["progress"] = row["state"], 0.0
-        row["has_video"] = bool(row.get("video_path")) and Path(row["video_path"]).is_file()
-        row["video_mtime"] = Path(row["video_path"]).stat().st_mtime if row["has_video"] else None
+        vp = row.get("video_path")
+        if blobs_mod.is_ref(vp):  # в S3 ссылка пишется только после удачной загрузки
+            row["has_video"], row["video_mtime"] = True, row.get("updated")
+        else:
+            row["has_video"] = bool(vp) and Path(vp).is_file()
+            row["video_mtime"] = Path(vp).stat().st_mtime if row["has_video"] else None
         prev = self.preview_path(row["id"])
         row["preview_mtime"] = prev.stat().st_mtime if prev.is_file() else None
         if row.get("error") and ("validation error" in row["error"] or "Модель дважды" in row["error"]):  # старые записи с дампом pydantic
@@ -194,6 +201,19 @@ class Store:
     def video_path(self, pid: str) -> Optional[str]:
         rows = self._q("SELECT video_path FROM projects WHERE id=?", (pid,))
         return rows[0]["video_path"] if rows else None
+
+    def has_video(self, pid: str) -> bool:
+        vp = self.video_path(pid)
+        return blobs_mod.is_ref(vp) or bool(vp and Path(vp).is_file())
+
+    def video_file(self, pid: str) -> Optional[Path]:
+        """Готовый MP4 файлом на диске: из S3 подтягивается в кэш (renders/s3/). None — ролика нет."""
+        vp = self.video_path(pid)
+        if not vp:
+            return None
+        if blobs_mod.is_ref(vp):
+            return self.blobs.fetch(vp, self.path.parent / "renders" / "s3" / Path(blobs_mod.split_ref(vp)[1]).name)
+        return Path(vp) if Path(vp).is_file() else None
 
     # --- jobs ---
     def enqueue(self, pid: str, kind: str = "full") -> dict:

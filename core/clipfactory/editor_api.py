@@ -462,9 +462,8 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
             raise HTTPException(404, "Серия не найдена")
         items = []
         for i, p in enumerate(store.list_projects(sid), 1):
-            path = store.video_path(p["id"])
-            items.append({"n": i, "id": p["id"], "title": p.get("title") or "", "ready": bool(
-                path and Path(path).is_file()), "has_script": bool(p.get("script"))})
+            items.append({"n": i, "id": p["id"], "title": p.get("title") or "", "ready": store.has_video(p["id"]),
+                          "has_script": bool(p.get("script"))})
         return {"series": s.get("theme") or s.get("title") or "", "items": items,
                 "ready": sum(x["ready"] for x in items), "total": len(items)}
 
@@ -482,7 +481,7 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
             for x in ready:
                 p = must(x["id"])
                 name = f"{x['n']:02d} {safe_name(x['title']) or 'ролик'}"
-                z.write(store.video_path(x["id"]), f"{name}.mp4", compress_type=zipfile.ZIP_STORED)
+                z.write(store.video_file(x["id"]), f"{name}.mp4", compress_type=zipfile.ZIP_STORED)
                 try:
                     z.writestr(f"{name}.jpg", cover_jpeg(p), compress_type=zipfile.ZIP_STORED)
                 except Exception as e:  # noqa: BLE001 — архив важнее обложки

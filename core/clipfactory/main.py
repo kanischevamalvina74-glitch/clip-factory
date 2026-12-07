@@ -7,13 +7,14 @@ import os
 import shutil
 import socket
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
@@ -24,6 +25,7 @@ from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
 from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
 from .hook import apply_hook, check_hook, check_script, suggest_hooks
+from .blobs import is_ref as is_blob_ref
 from .store import LEASE_S, Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
@@ -378,6 +380,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 out.unlink(missing_ok=True)
                 return
             fields: dict = {} if preview else {"video_path": str(out)}
+            if not preview and store.blobs.enabled:  # веб-версия: готовый ролик — в S3, его видят все серверы
+                old = store.video_path(pid)
+                fields["video_path"] = store.blobs.put(out, f"videos/{pid}-{uuid.uuid4().hex[:10]}.mp4")
+                if is_blob_ref(old):  # прошлая версия ролика в бакете больше не нужна
+                    store.blobs.delete(old)
             if composer is not None and "composer" in extra:  # реальные длины сцен — для таймлайна
                 cur_edit = ProjectEdit.model_validate(cur.get("edit") or {})
                 fields["edit"] = cur_edit.model_copy(
@@ -499,7 +506,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         (data / "renders" / f"{pid}.mp4").unlink(missing_ok=True)
         store.preview_path(pid).unlink(missing_ok=True)
         vp = store.video_path(pid)
-        if vp:
+        if is_blob_ref(vp):
+            store.blobs.delete(vp)
+            for f in (data / "renders" / "s3").glob(f"{pid}-*"):
+                f.unlink(missing_ok=True)
+        elif vp:
             try:
                 path = Path(vp).resolve()
                 if path.is_relative_to((data / "renders").resolve()):
@@ -623,8 +634,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(404, "Серия не найдена")
         queued, skipped = [], []
         for p in store.list_projects(sid):
-            path = store.video_path(p["id"])
-            ready = bool(path and Path(path).is_file())
+            ready = store.has_video(p["id"])
             if not p.get("script") or (only_missing and ready):
                 skipped.append(p["id"])
                 continue
@@ -813,6 +823,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         # старый ролик больше не соответствует сценарию — удаляем видео и историю рендеров
         store.clear_jobs(pid)
         (data / "renders" / f"{pid}.mp4").unlink(missing_ok=True)
+        if is_blob_ref(old := store.video_path(pid)):
+            store.blobs.delete(old)
         store.update_project(pid, state="generating", error=None, video_path=None)
         gen_pool.submit(generate_into, pid, p["theme"], int(length_s), variant, total, False, hint)
         return store.get_project(pid)
@@ -987,6 +999,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 raise HTTPException(404, "Предпросмотр ещё не готов")
             return FileResponse(prev, media_type="video/mp4", headers={"Cache-Control": "no-store"})
         path = store.video_path(pid)
+        if is_blob_ref(path):  # веб-версия: файл в S3 — отдаём временную ссылку, а не гоним через сервер
+            return RedirectResponse(store.blobs.url(path, f"clip-{pid}.mp4"), status_code=307)
         if not path or not Path(path).is_file():
             raise HTTPException(404, "Видео ещё не отрендерено")
         return FileResponse(path, media_type="video/mp4", filename=f"clip-{pid}.mp4")
