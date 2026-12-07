@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { voiceLang } from "../lib/langs";
 import { modelBadge, modelName } from "../lib/modelLabel";
 import type { Job, Project, Series, Settings } from "../types";
 import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
@@ -42,7 +43,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
   const { info: voicesInfo } = useVoices(false);
   const voiceOptions: { id: string; label: string }[] = [
     { id: "", label: "Голос: по умолчанию" },
-    ...(voicesInfo?.catalog ?? []).filter((v) => v.installed).map((v) => ({ id: v.id, label: `Голос: ${v.name}` })),
+    ...(voicesInfo?.catalog ?? []).filter((v) => v.installed && voiceLang(v) === "ru").map((v) => ({ id: v.id, label: `Голос: ${v.name}` })),
     { id: "none", label: "Без голоса" },
   ];
   const voiceLabel = voiceOptions.find((o) => o.id === voice)?.label ?? "Голос: по умолчанию";

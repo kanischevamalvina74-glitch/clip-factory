@@ -504,7 +504,7 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         if body.action not in director.ACTIONS and body.action != "custom":
             raise HTTPException(400, "Неизвестное действие режиссёра")
         try:
-            new, reply = director.run(llm(), script, body.action, edit.format, body.extra)
+            new, reply = director.run(llm(), script, body.action, edit.format, body.extra, edit.lang)
         except (LLMError, ValueError) as e:
             raise HTTPException(502, human_error(e)) from None
         g = templates_lib.get(edit.template_id) if edit.template_id else None
@@ -525,7 +525,8 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         reply = f"Шаблон «{g['name']}» применён"
         if rewrite:
             try:
-                script, reply2 = director.run(llm(), script, "custom", g["format"], templates_lib.rewrite_instruction(g))
+                script, reply2 = director.run(llm(), script, "custom", g["format"], templates_lib.rewrite_instruction(g),
+                                              edit_of(p).lang)
                 reply += " · " + reply2
             except (LLMError, ValueError) as e:
                 raise HTTPException(502, human_error(e)) from None

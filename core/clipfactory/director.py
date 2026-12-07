@@ -54,9 +54,10 @@ def instruction(action: str, fmt: Optional[str], extra: str = "") -> str:
     return base
 
 
-def run(llm: LLMClient, script: Script, action: str, fmt: Optional[str] = None, extra: str = "") -> tuple[Script, str]:
+def run(llm: LLMClient, script: Script, action: str, fmt: Optional[str] = None, extra: str = "",
+        lang: str = "ru") -> tuple[Script, str]:
     before = script.total_s
-    new = revise_script(llm, script, instruction(action, fmt, extra))
+    new = revise_script(llm, script, instruction(action, fmt, extra), lang)
     if action == "minus10":
         new = fit_durations(new, max(8.0, before - 10))
     roles = scene_roles(new)

@@ -16,6 +16,7 @@ import {
   type Timeline,
   type WebTrack,
 } from "../../editorApi";
+import { voiceLang } from "../../lib/langs";
 import { I, Toggle, Seg, FORMAT_PV } from "./shared";
 
 // ======================================================================
@@ -630,7 +631,7 @@ export function CharacterPanel({
         <select className="st-input" value={edit.voice2_id ?? ""} onChange={(e) => onEdit({ voice2_id: e.target.value || null })}>
           <option value="">Тот же голос</option>
           {voices?.catalog
-            .filter((v) => v.installed)
+            .filter((v) => v.installed && voiceLang(v) === (edit.lang || "ru"))
             .map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}

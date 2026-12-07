@@ -110,7 +110,7 @@ export function MoreMenu({
   );
 }
 
-function Modal({
+export function Modal({
   title,
   onClose,
   children,

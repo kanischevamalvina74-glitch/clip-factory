@@ -493,11 +493,22 @@ def generate_script(llm: LLMClient, theme: str, length_s: int = 30, variant: int
     return fit_durations(_ask(llm, messages, theme, n), length_s)
 
 
-def revise_script(llm: LLMClient, script: Script, instruction: str) -> Script:
+def lang_rule(lang: str) -> str:
+    """Для переведённых роликов: правки остаются на языке ролика."""
+    if not lang or lang == "ru":
+        return ""
+    from .translate import LANGS  # translate импортирует script — поэтому здесь
+    name = LANGS[lang][1] if lang in LANGS else lang
+    return (f"\nВажно: тексты сценария на языке {name}. Все новые и изменённые тексты (text, subtext, items, "
+            f"voiceover, title) пиши на этом же языке, не переводи на русский.")
+
+
+def revise_script(llm: LLMClient, script: Script, instruction: str, lang: str = "ru") -> Script:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": "Текущий сценарий:\n" + script.model_dump_json(exclude_none=True)
-         + f"\n\nИзмени его по просьбе: {clean_text(instruction, 1000)}\nВерни весь сценарий целиком в JSON."},
+         + f"\n\nИзмени его по просьбе: {clean_text(instruction, 1000)}\nВерни весь сценарий целиком в JSON."
+         + lang_rule(lang)},
     ]
     return _ask(llm, messages, script.title, len(script.scenes), fallback=False)
 

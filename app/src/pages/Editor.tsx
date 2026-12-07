@@ -3,6 +3,7 @@ import { api } from "../api";
 import { modelBadge } from "../lib/modelLabel";
 import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
+import { TranslateDialog } from "./TranslateDialog";
 import { ConfirmDialog, Field, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { MusicPicker, musicLabel, useMusic, VoicePicker } from "../audio";
 import { Icon } from "../icons";
@@ -40,7 +41,7 @@ export default function EditorPage({
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
-  const [dialog, setDialog] = useState<"regen" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"regen" | "delete" | "translate" | null>(null);
   const dirty = useRef(false);
   const { tracks } = useMusic();
   const setSel = (i: number) => {
@@ -170,6 +171,9 @@ export default function EditorPage({
       {dialog === "regen" && (
         <RegenerateDialog title={project.title} onRun={regenerate} onClose={() => setDialog(null)} />
       )}
+      {dialog === "translate" && project && (
+        <TranslateDialog id={project.id} title={project.title} onDone={onBack} onClose={() => setDialog(null)} />
+      )}
       {dialog === "delete" && (
         <ConfirmDialog
           title="Удалить видео?"
@@ -196,6 +200,12 @@ export default function EditorPage({
           icon: "regenerate",
           disabled: generating || project?.status === "rendering",
           onSelect: () => setDialog("regen"),
+        },
+        {
+          label: "Перевести на другой язык",
+          icon: "duplicate",
+          disabled: generating || !script,
+          onSelect: () => setDialog("translate"),
         },
         { label: "Удалить видео", icon: "trash", danger: true, sep: true, onSelect: () => setDialog("delete") },
       ]}
