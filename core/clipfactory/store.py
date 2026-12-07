@@ -35,15 +35,35 @@ def _id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+MAX_ATTEMPTS = 3      # сколько раз задача может «потеряться» (упал воркер), прежде чем станет ошибкой
+LEASE_S = 60.0        # аренда задачи воркером; продлевается пульсом, истёкшая — задача возвращается в очередь
+WORKER_SEEN_S = 30.0  # воркер считается живым, если отмечался за это время
+
+WORKERS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS workers (
+  id TEXT PRIMARY KEY, host TEXT, pid INTEGER, threads INTEGER, started REAL NOT NULL, seen REAL NOT NULL,
+  jobs_done INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
 class Store:
-    def __init__(self, path: Path):
+    """SQLite-хранилище. Одну базу могут открывать несколько процессов: сервер API и отдельные воркеры
+    рендера (`python -m clipfactory worker`). Задачи разбираются атомарно (claim), держатся арендой с пульсом.
+
+    recover=True (процесс API): «Генерация прервана перезапуском» для незавершённых генераций — их ведёт
+    только процесс API. Воркеры открывают базу с recover=False."""
+
+    def __init__(self, path: Path, recover: bool = True):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(str(self.path), check_same_thread=False)
+        self._db = sqlite3.connect(str(self.path), check_same_thread=False, timeout=15)
         self._db.row_factory = sqlite3.Row
         with self._lock:
-            self._db.executescript(SCHEMA)
+            self._db.execute("PRAGMA journal_mode=WAL")   # чтение не ждёт записи другого процесса
+            self._db.execute("PRAGMA busy_timeout=15000")
+            self._db.executescript(SCHEMA + WORKERS_SCHEMA)
             cols = {r[1] for r in self._db.execute("PRAGMA table_info(projects)").fetchall()}
             if "audio" not in cols:  # миграция: настройки голоса и музыки проекта (JSON)
                 self._db.execute("ALTER TABLE projects ADD COLUMN audio TEXT")
@@ -57,16 +77,16 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN edit TEXT")
             jcols = {r[1] for r in self._db.execute("PRAGMA table_info(jobs)").fetchall()}
             for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0"),
-                             ("kind", "TEXT DEFAULT 'full'")):
+                             ("kind", "TEXT DEFAULT 'full'"), ("worker", "TEXT"), ("lease_until", "REAL"),
+                             ("attempts", "INTEGER DEFAULT 0")):
                 if col not in jcols:  # миграция: этап, оценка времени, пояснение и отмена рендера
                     self._db.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
-            # после перезапуска незавершённые рендеры возвращаются в очередь
-            self._db.execute("UPDATE jobs SET status='cancelled' WHERE status='rendering' AND cancel=1")
-            self._db.execute("UPDATE jobs SET status='queued', progress=0, stage=NULL, eta_s=NULL "
-                             "WHERE status='rendering'")
-            self._db.execute("UPDATE projects SET state='error', error='Генерация прервана перезапуском' "
-                             "WHERE state='generating'")
+            if recover:
+                self._db.execute("UPDATE projects SET state='error', error='Генерация прервана перезапуском' "
+                                 "WHERE state='generating'")
             self._db.commit()
+        # рендеры, брошенные упавшим процессом, возвращаются в очередь (живые воркеры держат аренду)
+        self.reap()
 
     def _q(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
@@ -202,6 +222,79 @@ class Store:
     def next_queued(self) -> Optional[dict]:
         rows = self._q("SELECT * FROM jobs WHERE status='queued' ORDER BY created LIMIT 1")
         return rows[0] if rows else None
+
+    def claim(self, worker: str, lease_s: float = LEASE_S, kinds: Optional[list[str]] = None) -> Optional[dict]:
+        """Атомарно берёт следующую задачу: сначала предпросмотры (их ждёт плеер), затем по времени постановки.
+        Два воркера никогда не получат одну задачу: UPDATE … WHERE status='queued' срабатывает один раз."""
+        now = time.time()
+        where, args = "status='queued'", []
+        if kinds:
+            where += f" AND COALESCE(kind,'full') IN ({','.join('?' * len(kinds))})"
+            args = list(kinds)
+        sql = (f"UPDATE jobs SET status='rendering', worker=?, lease_until=?, attempts=COALESCE(attempts,0)+1, "
+               f"progress=0, stage=NULL, eta_s=NULL, updated=? WHERE id=(SELECT id FROM jobs WHERE {where} "
+               f"ORDER BY CASE COALESCE(kind,'full') WHEN 'preview' THEN 0 ELSE 1 END, created LIMIT 1) "
+               f"AND status='queued' RETURNING *")
+        with self._lock:
+            row = self._db.execute(sql, (worker, now + lease_s, now, *args)).fetchone()
+            self._db.commit()
+        return dict(row) if row else None
+
+    def heartbeat(self, jid: str, worker: str, lease_s: float = LEASE_S) -> bool:
+        """Продлевает аренду. False — задача уже не наша (вернули в очередь или удалили): рендер надо бросить."""
+        with self._lock:
+            cur = self._db.execute("UPDATE jobs SET lease_until=? WHERE id=? AND worker=? AND status='rendering'",
+                                   (time.time() + lease_s, jid, worker))
+            self._db.commit()
+            return cur.rowcount > 0
+
+    def release(self, worker: str) -> int:
+        """Процесс с постоянным id перезапустился: его прежние задачи точно брошены — в очередь сразу,
+        не дожидаясь конца аренды (отменённые — отменены, после MAX_ATTEMPTS — ошибка)."""
+        with self._lock:
+            self._db.execute("UPDATE jobs SET lease_until=NULL WHERE status='rendering' AND worker=?", (worker,))
+            self._db.commit()
+        return self.reap()
+
+    def owns(self, jid: str, worker: str) -> bool:
+        rows = self._q("SELECT 1 FROM jobs WHERE id=? AND worker=? AND status='rendering'", (jid, worker))
+        return bool(rows)
+
+    def reap(self, now: Optional[float] = None) -> int:
+        """Задачи с истёкшей арендой (воркер упал или завис): отменённые — отменены, после MAX_ATTEMPTS — ошибка,
+        остальные — снова в очередь. Аренда NULL — задача старой версии или процесса без аренды."""
+        now = time.time() if now is None else now
+        lost = "status='rendering' AND (lease_until IS NULL OR lease_until < ?)"
+        with self._lock:
+            n = self._db.execute(f"UPDATE jobs SET status='cancelled', updated=? WHERE {lost} AND cancel=1",
+                                 (now, now)).rowcount
+            n += self._db.execute(
+                f"UPDATE jobs SET status='error', stage=NULL, eta_s=NULL, updated=?, error=? WHERE {lost} "
+                f"AND COALESCE(attempts,0) >= ?",
+                (now, f"Рендер прерывался {MAX_ATTEMPTS} раза подряд (падал процесс рендера). "
+                      "Нажмите «Повторить» или проверьте журнал.", now, MAX_ATTEMPTS)).rowcount
+            n += self._db.execute(
+                f"UPDATE jobs SET status='queued', worker=NULL, lease_until=NULL, progress=0, stage=NULL, "
+                f"eta_s=NULL, updated=? WHERE {lost}", (now, now)).rowcount
+            self._db.commit()
+        return n
+
+    # --- workers ---
+    def worker_seen(self, wid: str, host: str, pid: int, threads: int, done: int = 0) -> None:
+        now = time.time()
+        self._x("INSERT INTO workers (id, host, pid, threads, started, seen, jobs_done) VALUES (?,?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET seen=excluded.seen, jobs_done=workers.jobs_done+?",
+                (wid, host, pid, threads, now, now, done, done))
+
+    def worker_gone(self, wid: str) -> None:
+        self._x("DELETE FROM workers WHERE id=?", (wid,))
+
+    def workers(self) -> list[dict]:
+        now = time.time()
+        self._x("DELETE FROM workers WHERE seen < ?", (now - 24 * 3600,))
+        rows = self._q("SELECT * FROM workers ORDER BY started")
+        busy = {r["worker"]: r["id"] for r in self._q("SELECT id, worker FROM jobs WHERE status='rendering'")}
+        return [{**r, "alive": now - r["seen"] <= WORKER_SEEN_S, "job": busy.get(r["id"])} for r in rows]
 
     def set_job(self, jid: str, **fields: Any) -> None:
         cols = ", ".join(f"{k}=?" for k in fields)
