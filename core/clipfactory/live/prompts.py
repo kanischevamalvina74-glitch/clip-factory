@@ -77,18 +77,41 @@ def character_tokens(ch) -> str:
     if skin:
         parts.append(f"{color_name(skin, COLOR_NAMES)} skin")
     if hair_v and hair_v != "none":
-        hv = {"buzz": "buzz cut", "bob": "bob haircut", "ponytail": "ponytail"}.get(str(hair_v), f"{hair_v} hair")
+        hv = {"buzz": "buzz cut", "bob": "bob haircut", "ponytail": "ponytail", "pixie": "pixie cut",
+              "undercut": "undercut hairstyle", "sidepart": "side-parted hair", "spiky": "spiky hair",
+              "mohawk": "mohawk", "wavy": "long wavy hair", "afro": "afro hair", "pigtails": "two pigtails",
+              "braids": "two braids", "bun": "hair bun", "twinbuns": "two hair buns"}.get(str(hair_v), f"{hair_v} hair")
         parts.append(f"{color_name(hair_c, HAIR)} {hv}" if hair_c else hv)
     elif hair_v == "none":
         parts.append("bald")
     if clothes:
-        parts.append(f"{color_name(top)} {str(clothes).replace('tshirt', 't-shirt')}" if top else str(clothes))
+        cw = {"tshirt": "t-shirt", "tank": "tank top", "crop": "crop top", "polo": "polo shirt",
+              "longsleeve": "long-sleeve shirt", "turtleneck": "turtleneck", "formal": "shirt and tie",
+              "jersey": "sports jersey", "sundress": "sundress"}.get(str(clothes), str(clothes))
+        parts.append(f"{color_name(top)} {cw}" if top else cw)
     names = {"glasses_round": "round glasses", "glasses_square": "rectangular glasses", "earrings": "earrings",
              "beanie": "beanie", "cap": "baseball cap", "headphones": "headphones"}
     for a in acc:
         aid = a.get("id") if isinstance(a, dict) else a
         if aid in names:
             parts.append(names[aid])
+    # части v2 без слоя v1: борода, новые очки и головные уборы
+    pv = d.get("parts") if isinstance(d.get("parts"), dict) else {}
+
+    def on(pid: str) -> str:
+        pt = pv.get(pid) or {}
+        return str(pt.get("shape") or "") if pt.get("on") else ""
+    beard = {"stubble": "stubble", "mustache": "mustache", "handlebar": "handlebar mustache", "goatee": "goatee",
+             "short": "short beard", "full": "full beard", "chinstrap": "chinstrap beard"}
+    glasses = {"nerd": "thick-rimmed glasses", "aviator": "aviator sunglasses", "cateye": "cat-eye glasses",
+               "sun": "sunglasses", "rimless": "rimless glasses", "heart": "heart-shaped glasses", "monocle": "monocle"}
+    hats = {"capback": "backwards cap", "fedora": "fedora hat", "bucket": "bucket hat", "beret": "beret",
+            "cowboy": "cowboy hat", "tophat": "top hat", "wizard": "wizard hat", "headband": "headband",
+            "bandana": "head bandana", "flower": "flower in hair", "crown": "crown", "bow": "hair bow"}
+    for pid, words in (("beard", beard), ("glasses", glasses), ("hat", hats)):
+        w = words.get(on(pid))
+        if w:
+            parts.append(w)
     return ", ".join(parts)
 
 

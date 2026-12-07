@@ -11,7 +11,7 @@ import {
   type Portraits,
 } from "../charTypes";
 import type { CharStyle } from "../types";
-import { I, useDebounced, clone, pick, HISTORY } from "./character/shared";
+import { I, useDebounced, clone, pick, HISTORY, Toggle } from "./character/shared";
 import { CharList, PartTree } from "./character/sidebar";
 import { Stage, Strips } from "./character/Stage";
 import { PartPanel } from "./character/PartPanel";
@@ -384,6 +384,9 @@ export default function CharacterPage() {
             </button>
           ))}
         </div>
+        <span title="Мягкие тени, блики на волосах и глазах, тень на земле. Выключите — будет прежний плоский рисунок">
+          <Toggle label="Объём" on={ch.volume !== false} onChange={(v) => setCh({ ...ch, volume: v })} />
+        </span>
       </div>
       {err && (
         <div className="cc-err" onClick={() => setErr(null)}>
@@ -430,6 +433,7 @@ export default function CharacterPage() {
             part={ch.parts[sel]}
             ch={ch}
             speciesName={species?.name ?? ""}
+            palettes={cat.palettes}
             onChange={(p) => setPart(sel, p)}
             onReset={() => resetPart(sel)}
           />

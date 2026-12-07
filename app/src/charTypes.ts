@@ -92,6 +92,8 @@ export interface CharacterV2 extends Character {
   blink: boolean;
   lipsync: boolean;
   seed: number;
+  /** «Объём»: мягкие тени, блики, тень на земле (по умолчанию включён). */
+  volume?: boolean;
 }
 
 export interface SliderDef {
@@ -120,7 +122,7 @@ export interface PartDef {
   icon: string;
   shapes: Record<string, string>;
   sliders: SliderDef[];
-  colors: { key: "color" | "color2"; label: string }[];
+  colors: { key: "color" | "color2"; label: string; palette?: string }[];
   patterns: Record<string, string>;
   anim: AnimDef[];
   badge: string | null | boolean;
@@ -146,6 +148,8 @@ export interface CatalogV2 {
   badges: Record<string, string>;
   emotions: { id: string; name: string }[];
   poses: { id: string; name: string }[];
+  /** Быстрые цвета: тон кожи, волосы, глаза (часть ссылается на палитру по имени). */
+  palettes?: Record<string, string[]>;
 }
 
 export type Box = [number, number, number, number];

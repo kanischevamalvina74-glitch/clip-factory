@@ -7,7 +7,7 @@ from typing import Optional
 
 from PIL import Image
 
-from .geom import Shape, flatten, layer_boxes, layer_order, rasterize, to_svg
+from .geom import Shape, bbox, ellipse, flatten, layer_boxes, layer_order, rasterize, to_svg
 from .model import CANVAS_H, CANVAS_W, Character, Pose
 from .parts import style_for
 
@@ -16,7 +16,7 @@ HUMAN_LAYER = {"face": "head", "skin": "head", "eyes": "eyes", "brows": "brows",
                "hair": "hair", "hair_fringe": "hair", "hair_back": "hair", "ponytail": "hair", "body": "body",
                "top": "clothes", "bottom": "bottom", "shoes": "shoes", "jacket": "jacket", "scarf": "scarf",
                "backpack": "backpack", "glasses": "accessories", "earrings": "accessories",
-               "headphones": "accessories", "hat": "accessories"}
+               "headphones": "accessories", "hat": "accessories", "beard": "beard", "neck": "neck", "bag": "bag"}
 
 
 def builder_for(ch: Character):
@@ -28,7 +28,25 @@ def builder_for(ch: Character):
 
 
 def shapes_for(ch: Character, pose: Optional[Pose] = None) -> list[Shape]:
-    return flatten(builder_for(ch).build(pose or Pose()))
+    pose = pose or Pose()
+    shapes = flatten(builder_for(ch).build(pose))
+    if ch.volume:
+        shapes = ground_shadow(shapes, pose) + shapes
+    return shapes
+
+
+def ground_shadow(shapes: list[Shape], pose: Pose) -> list[Shape]:
+    """«Объём»: мягкая тень на земле под персонажем; в прыжке — меньше и бледнее, но на земле."""
+    polys = [p for s in shapes for p in s.polys if len(p) > 1]
+    if not polys:
+        return []
+    x0, y0, x1, y1 = bbox(polys)
+    ground = y1 + pose.lift
+    k = max(0.45, 1.0 - pose.lift / 150.0)
+    w = min(x1 - x0, 300.0) * 0.42 * k
+    cx = CANVAS_W / 2
+    return [Shape([ellipse(cx, ground - 6, w * 1.25, 15 * k, 40)], "#000000", None, 0, 0.08 * k, True, "shadow"),
+            Shape([ellipse(cx, ground - 6, w, 11 * k, 40)], "#000000", None, 0, 0.12 * k, True, "shadow")]
 
 
 def part_layer(ch: Character, pid: str) -> str:

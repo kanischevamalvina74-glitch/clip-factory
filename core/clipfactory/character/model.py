@@ -29,27 +29,44 @@ LAYERS = ["head", "eyes", "mouth", "hair", "body", "clothes", "accessories"]
 CATALOG: dict = {
     "head": {"name": "Голова", "color_label": "Кожа", "scale_label": "Размер", "dx_label": "X", "dy_label": "Y",
              "variants": {"oval": "Овал", "round": "Круглое", "square": "Квадратное", "heart": "Сердечко",
-                          "long": "Вытянутое"}},
+                          "long": "Вытянутое", "diamond": "Ромб", "triangle": "Широкие скулы",
+                          "chubby": "Пухлые щёки"}},
     "eyes": {"name": "Глаза", "color_label": "Радужка", "scale_label": "Размер", "dx_label": "Расстояние",
-             "dy_label": "Высота", "variants": {"round": "Круглые", "almond": "Миндалевидные", "sleepy": "Прищур"}},
+             "dy_label": "Высота", "variants": {"round": "Круглые", "almond": "Миндалевидные", "sleepy": "Прищур", "big": "Большие",
+                          "narrow": "Узкие", "cat": "Кошачьи", "droopy": "Опущенные уголки",
+                          "lashes": "С ресницами", "dot": "Точки"}},
     "mouth": {"name": "Рот", "color_label": "Губы", "scale_label": "Ширина", "dx_label": "X", "dy_label": "Высота",
-              "variants": {"smile": "Улыбка", "neutral": "Спокойный", "grin": "Широкая улыбка"}},
+              "variants": {"smile": "Улыбка", "neutral": "Спокойный", "grin": "Широкая улыбка", "smirk": "Ухмылка",
+                           "open": "Открытая улыбка", "teeth": "Зубастая", "tongue": "С языком", "pout": "Бантиком",
+                           "flat": "Ровная линия", "frown": "Недовольный"}},
     "hair": {"name": "Волосы", "color_label": "Цвет", "scale_label": "Объём", "dx_label": "X", "dy_label": "Y",
              "variants": {"none": "Без волос", "buzz": "Ёжик", "short": "Короткие", "bob": "Каре",
-                          "long": "Длинные", "ponytail": "Хвост", "curly": "Кудрявые"}},
+                          "long": "Длинные", "ponytail": "Хвост", "curly": "Кудрявые", "pixie": "Пикси",
+                          "undercut": "Андеркат", "sidepart": "С косым пробором", "spiky": "Торчком",
+                          "mohawk": "Ирокез", "wavy": "Волнистые", "afro": "Афро", "pigtails": "Два хвостика",
+                          "braids": "Косички", "bun": "Пучок", "twinbuns": "Два пучка"}},
     "body": {"name": "Тело", "color_label": "Обувь", "scale_label": "Ширина", "dx_label": "X", "dy_label": "Y",
              "variants": {"slim": "Стройное", "regular": "Обычное", "broad": "Крепкое"}},
     "clothes": {"name": "Одежда", "color_label": "Верх", "color2_label": "Низ", "scale_label": None,
                 "dx_label": None, "dy_label": None,
                 "variants": {"tshirt": "Футболка", "hoodie": "Худи", "shirt": "Рубашка", "sweater": "Свитер",
-                             "dress": "Платье"}},
+                             "dress": "Платье", "tank": "Майка", "crop": "Топ", "polo": "Поло",
+                             "longsleeve": "Лонгслив", "turtleneck": "Водолазка", "formal": "Рубашка с галстуком",
+                             "blouse": "Блузка", "jersey": "Спортивная майка", "overalls": "Комбинезон",
+                             "sundress": "Сарафан"}},
     "accessories": {"name": "Аксессуары", "color_label": "Цвет",
                     "items": {"glasses_round": "Круглые очки", "glasses_square": "Прямоугольные очки",
                               "earrings": "Серьги", "beanie": "Шапка", "cap": "Кепка", "headphones": "Наушники"}},
 }
 
-SKIN_TONES = ["#f6d7c3", "#efc3a4", "#e0a986", "#c98a64", "#a86c4a", "#7d4c33", "#5a3524"]
-HAIR_COLORS = ["#1f1a1c", "#3b2a22", "#6b4630", "#a8744a", "#d9b37a", "#b8432f", "#9aa0a8", "#5d6bd9"]
+# первые 7 тонов кожи и 8 цветов волос — прежние (на них ссылаются старые персонажи и подбор по фото)
+SKIN_TONES = ["#f6d7c3", "#efc3a4", "#e0a986", "#c98a64", "#a86c4a", "#7d4c33", "#5a3524",
+              "#fbe6d9", "#f3cfb3", "#e8b98f", "#d9a07a", "#c68e5e", "#b07a52", "#8f5b3c", "#6b4029", "#4a2c1d"]
+HAIR_COLORS = ["#1f1a1c", "#3b2a22", "#6b4630", "#a8744a", "#d9b37a", "#b8432f", "#9aa0a8", "#5d6bd9",
+               "#0f0d0e", "#4e3426", "#8a5a36", "#c49060", "#ecd9a8", "#f3ecd8", "#d26b2e", "#8c2f2a",
+               "#e6e6e6", "#f2a7c3", "#9b6ad6", "#3fb59a"]
+EYE_COLORS = ["#4a3426", "#2a1e18", "#7a4a22", "#a0682b", "#3d6fa8", "#6fa6d6", "#4f8a3c", "#7fb069",
+              "#5a5f6a", "#8e9aa6", "#6b8e7f", "#9c6b3f", "#3a2a4a", "#b08d57"]
 
 
 def _hex(v: str) -> str:
@@ -164,6 +181,8 @@ class Character(BaseModel):
     blink: bool = True
     lipsync: bool = True
     seed: int = Field(0, ge=0, le=2_147_483_647)
+    # «Объём»: мягкие градиентные тени, блики на волосах и глазах, тень на земле. Выключить — прежний плоский рисунок
+    volume: bool = True
     legacy_in: bool = Field(False, exclude=True)  # во входных данных были слои v1 (старый клиент)
     created: Optional[float] = None
     updated: Optional[float] = None
@@ -290,6 +309,8 @@ def parts_from_legacy(ch: "Character", keep: Optional[dict] = None) -> dict:
     have = {a.id: a for a in ch.accessories}
     for pid, m in ACC_LEGACY.items():
         hit = next(((shape, have[aid]) for shape, aid in m.items() if aid in have), None)
+        if hit is None and keep and pid in keep and parts[pid].on and parts[pid].shape not in m:
+            continue  # форма есть только в v2 (у слоёв v1 такой нет) — не выключаем
         parts[pid].on = hit is not None
         if hit:
             parts[pid].shape, parts[pid].color = hit[0], hit[1].color
@@ -401,6 +422,6 @@ def default_character(kind: str = "human", species: Optional[str] = None, **kw) 
 
 def catalog_info() -> dict:
     return {"styles": STYLES, "layers": LAYERS, "catalog": CATALOG, "skin_tones": SKIN_TONES,
-            "hair_colors": HAIR_COLORS, "canvas": {"w": CANVAS_W, "h": CANVAS_H},
+            "hair_colors": HAIR_COLORS, "eye_colors": EYE_COLORS, "canvas": {"w": CANVAS_W, "h": CANVAS_H},
             "default": Character().model_dump(), "v2": K.catalog_v2(),
             "defaults": {sid: default_character(sp["kind"], sid).model_dump() for sid, sp in K.SPECIES.items()}}

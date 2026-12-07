@@ -15,6 +15,8 @@ from .geom import (P, Group, Poly, Shape, arc, bbox, capsule, clip_convex, dots_
                    mat_mul, mix, rotate, rrect, scale, shade, tag, translate)
 from .model import Arm, Character, Part, Pose
 from .paint import insert_after_fill, overlay
+from .wardrobe import (BACK_OF, DRESSES, FRINGE_OF, LEGACY_GLASSES, LONG_SLEEVES, MOUTH_V3, NO_FOREHEAD_SHADOW,
+                       SLEEVELESS, WardrobeMixin)
 
 CX = 256.0
 PAPER = "#f3efe7"
@@ -49,7 +51,7 @@ def shadow_clip(poly: Poly, frac: float, dirx: float = 1.0, diry: float = 0.35) 
 
 
 # =====================================================================================
-class Style:
+class Style(WardrobeMixin):
     id = "base"
     # пропорции головы (rx, ry, центр по y), глаз и рта
     head_rx, head_ry, head_cy = 90.0, 104.0, 206.0
@@ -66,6 +68,7 @@ class Style:
         self.brow_c = shade(ch.hair.color, -0.35) if ch.hair.variant != "none" else shade(self.skin, -0.55)
         self.emotion = ch.emotion
         self._human_parts()
+        self._install_volume()
 
     def _human_parts(self) -> None:
         """v2: чёлка, волосы сзади и хвост отдельно; брови, нос, пропорции, слои одежды."""
@@ -75,13 +78,14 @@ class Style:
         in_sync = hp is not None and hp.shape == v  # слои v1 правили напрямую — части не главнее
         fr = ch.parts.get("hair_fringe")
         bk = ch.parts.get("hair_back")
-        auto_back = v if v in ("bob", "long", "curly") else "none"
-        self.fringe_v = fr.shape if (in_sync and fr and fr.shape != "auto") else v
-        if self.fringe_v == "curly" and v != "curly":
+        auto_back = BACK_OF.get(v, "none")
+        self.fringe_v = fr.shape if (in_sync and fr and fr.shape != "auto") else FRINGE_OF.get(v, v)
+        if self.fringe_v == "curly" and v not in ("curly", "afro"):
             self.fringe_v = "short"
         self.back_v = bk.shape if (in_sync and bk and bk.shape != "auto") else auto_back
         pt = ch.parts.get("ponytail")
-        self.pony: Optional[str] = (pt.shape if (in_sync and pt and pt.on) else ("high" if v == "ponytail" else None))
+        auto_pony = "high" if v == "ponytail" else ("bun" if v == "bun" else None)
+        self.pony: Optional[str] = (pt.shape if (in_sync and pt and pt.on) else auto_pony)
         self.pony_len = (pt.val("length", 100) / 100) if (in_sync and pt and pt.on) else 1.0
         self.hair_part = hp if in_sync else None
         br = ch.parts.get("brows")
@@ -142,11 +146,15 @@ class Style:
         rx, ry = self.head_rx, self.head_ry
         cw, jw, chin, jy = {"oval": (1.0, 0.76, 0.55, 0.62), "round": (1.04, 0.92, 0.85, 0.58),
                             "square": (1.0, 0.95, 0.92, 0.70), "heart": (1.03, 0.60, 0.28, 0.58),
-                            "long": (0.94, 0.80, 0.55, 0.70)}[v]
+                            "long": (0.94, 0.80, 0.55, 0.70), "diamond": (0.92, 0.72, 0.38, 0.60),
+                            "triangle": (1.08, 0.70, 0.45, 0.55), "chubby": (1.08, 1.0, 0.9, 0.6)}.get(
+            v, (1.0, 0.76, 0.55, 0.62))
         if v == "long":
             ry *= 1.1
-        if v == "round":
+        if v in ("round", "chubby"):
             ry *= 0.95
+        if v == "diamond":
+            ry *= 1.04
         chin *= self.chin_k
         p = P().M(0, -ry)
         p.C(rx * 0.62 * cw, -ry, rx * cw, -ry * 0.62, rx * cw, -ry * 0.05)
@@ -172,7 +180,8 @@ class Style:
     def blush(self) -> list[Shape]:
         return []
 
-    def eye(self, ex: float, ey: float, side: int, o: float) -> list[Shape]:
+    def eye_base(self, ex: float, ey: float, side: int, o: float) -> list[Shape]:
+        """Глаз базовой формы (round / almond / sleepy); остальные формы — WardrobeMixin.eye."""
         raise NotImplementedError
 
     def brow(self, ex: float, ey: float, side: int) -> list[Shape]:
@@ -198,6 +207,8 @@ class Style:
         interior = mix(lips, "#2a0d14", 0.72)
         out: list[Shape] = []
         variant = m.variant
+        if v == 0 and variant in MOUTH_V3:
+            return self.mouth_v3(variant, w, lips)
         if v == 0 and variant != "grin":
             if variant == "smile":
                 p = P().M(-w / 2, -2).Q(0, w * 0.34, w / 2, -2).done()[0]
@@ -227,7 +238,7 @@ class Style:
     # ---------- волосы ----------
     def hair_pad(self) -> float:
         v = self.fringe_v
-        return (3.0 if v == "buzz" else 11.0) * self.ch.hair.scale
+        return {"buzz": 3.0, "undercut": 4.0, "mohawk": 2.0}.get(v, 11.0) * self.ch.hair.scale
 
     def dome(self, pad: float, a0: float = 166, a1: float = 374) -> Poly:
         rx, ry = self.head_rx, self.head_ry
@@ -235,6 +246,9 @@ class Style:
 
     def fringe_edge(self, variant: str) -> Poly:
         """Нижний край чёлки справа налево (координаты головы)."""
+        v3 = self.fringe_edge_v3(variant)
+        if v3 is not None:
+            return v3
         rx, ry = self.head_rx, self.head_ry
         p = P()
         if variant == "buzz":
@@ -299,6 +313,12 @@ class Style:
             return []
         if v == "curly":
             return self.curls_front()
+        v3 = self.hair_front_v3(v)
+        if v3 is not None:
+            return v3
+        return self.front_dome(v)
+
+    def front_dome(self, v: str) -> list[Poly]:
         pad = self.hair_pad()
         edge = self.stylize_edge(self.fringe_edge(v), v)
         a0, a1 = (172, 368) if v == "buzz" else (166, 374)
@@ -322,7 +342,7 @@ class Style:
         return out
 
     def hair_back_polys(self) -> list[Poly]:
-        out = self._hair_back(self.back_v)
+        out = self._hair_back(self.back_v) + self.hair_side_polys()
         if self.pony:
             out += self.ponytail_polys()
         return out
@@ -343,6 +363,9 @@ class Style:
         return [p.poly()]
 
     def _hair_back(self, v: str) -> list[Poly]:
+        v3 = self.hair_back_v3(v)
+        if v3 is not None:
+            return v3
         rx, ry = self.head_rx, self.head_ry
         pad = self.hair_pad()
         k = self.ch.hair.scale
@@ -495,11 +518,12 @@ class Style:
     def arm_group(self, d: dict, side: int, arm: Arm) -> Group:
         """side=-1 — рука слева на картинке, +1 — справа."""
         clothes = self.ch.clothes
-        long_sleeve = clothes.variant in ("hoodie", "shirt", "sweater")
+        long_sleeve = clothes.variant in LONG_SLEEVES
+        sleeveless = clothes.variant in SLEEVELESS
         top = clothes.color
         jk = getattr(self, "jacket", None)
-        if jk and jk.shape == "open":
-            long_sleeve, top = True, jk.color or "#3b4252"
+        if jk and jk.shape != "vest":
+            long_sleeve, sleeveless, top = True, False, jk.color or "#3b4252"
         px, py = CX + side * (d["sw"] - 18), d["sy"] + 26
         L1, L2 = d["L1"], d["L2"]
         th_up = -side * arm.upper  # наружу: для левой руки — против часовой
@@ -523,8 +547,9 @@ class Style:
             parts.append((m_up, [upper], self.skin, "body"))
             parts.append((m_fore, [fore], self.skin, "body"))
             parts.append((m_hand, hand, self.skin, "body"))
-            sleeve = P().M(-25, -16).C(-18, -34, 18, -34, 25, -16).L(30, 62).Q(0, 72, -30, 62).Z().poly()
-            parts.append((m_up, [sleeve], top, "clothes"))
+            if not sleeveless:
+                sleeve = P().M(-25, -16).C(-18, -34, 18, -34, 25, -16).L(30, 62).Q(0, 72, -30, 62).Z().poly()
+                parts.append((m_up, [sleeve], top, "clothes"))
         unders, overs = [], []
         for m, polys, col, lay in parts:
             u, o = self.surface(polys, col, lay, 0.22)
@@ -582,7 +607,7 @@ class Style:
         if v == "dress":
             belt = rrect(CX - d["ww"] - 2, d["waist"] - 12, CX + d["ww"] + 2, d["waist"] + 6, 6)
             out += self.both([belt], c.color2 or shade(top, -0.3), "clothes", shadow=False)
-        return out
+        return out + self.top_details_v3(d, v)
 
     def skirt_poly(self, d: dict) -> Poly:
         ww, w = d["ww"], d["waist"]
@@ -634,7 +659,10 @@ class Style:
         bp = self.brows_p
         v = bp.shape if bp else "style"
         w = 28 * self.ch.eyes.scale
-        if v == "style":
+        v3 = self.brow_v3(v, ex, ey, side, w)
+        if v3 is not None:
+            out = v3
+        elif v == "style":
             out = self.brow(ex, ey, side)
         elif v == "straight":
             out = self.line([(ex - side * w * 0.5, ey), (ex + side * w * 0.5, ey - 1)], self.brow_c, 6, "eyes")
@@ -670,7 +698,10 @@ class Style:
         if v == "none":
             return []
         ry = self.head_ry
-        if v == "style":
+        v3 = self.nose_v3(v)
+        if v3 is not None:
+            out = v3
+        elif v == "style":
             out = self.nose()
         else:
             c = shade(self.skin, -0.3)
@@ -694,6 +725,8 @@ class Style:
             return []
         out = self.blush()
         k = (sp.val("blush", 40) / 40) if sp else 1.0
+        if pat == "rosy":
+            k *= 1.9
         for sh in out:
             sh.alpha = max(0.0, min(0.9, sh.alpha * k))
         if pat == "freckles":
@@ -704,6 +737,10 @@ class Style:
                                (0.57, 0.4)):
                     dots.append(ellipse(s * rx * fx, ry * fy, 2.1, 2.1, 8))
             out.append(Shape(dots, shade(self.skin, -0.32), None, 0, 0.75, True, "head"))
+        if pat == "mole":
+            rx, ry = self.head_rx, self.head_ry
+            out.append(Shape([ellipse(rx * 0.32, ry * 0.5, 2.6, 2.6, 10)], shade(self.skin, -0.55), None, 0, 1, True,
+                             "head"))
         return out
 
     # ---------- v2: одежда слоями ----------
@@ -714,8 +751,11 @@ class Style:
         bottom = ch.clothes.color2 or "#3a3d44"
         skin_legs = [capsule(CX - 30, d["waist"] + 60, CX - 30, d["ankle"], 20, 14),
                      capsule(CX + 30, d["waist"] + 60, CX + 30, d["ankle"], 20, 14)]
-        if top_v == "dress":
+        if top_v in DRESSES:
             return self.surface(skin_legs, self.skin, "body", 0.2)
+        v3 = self.lower_v3(d, bottom)
+        if v3 is not None:
+            return v3
         if self.bottom_v == "pants":
             return self.painted(self.legs_polys(d), bottom, "clothes", None, 0.28)
         u0, o0 = self.surface(skin_legs, self.skin, "body", 0.2)
@@ -732,6 +772,9 @@ class Style:
         return u0, o0 + u1 + o1
 
     def shoes_v2(self, d: dict) -> list[Poly]:
+        v3 = self.shoes_v3(d)
+        if v3 is not None:
+            return v3
         polys = self.shoes_polys(d)
         if self.shoes_v != "boots":
             return polys
@@ -747,6 +790,8 @@ class Style:
         jk = self.jacket
         if not jk:
             return []
+        if jk.shape not in ("open", "vest"):
+            return self.jacket_v3(d, torso, jk)
         n = d["neck"]
         col = jk.color or "#3b4252"
         out: list[Shape] = []
@@ -763,6 +808,9 @@ class Style:
     def scarf_shapes(self, d: dict, part: Optional[Part]) -> list[Shape]:
         if not part or not part.on:
             return []
+        v3 = self.scarf_v3(d, part)
+        if v3 is not None:
+            return v3
         col = part.color or "#d9a42e"
         sy, n = d["sy"], d["neck"] + 14
         out: list[Shape] = []
@@ -791,8 +839,15 @@ class Style:
         col = part.color or "#2f8f86"
         k = 0.8 if part.shape == "mini" else 1.0
         sw = d["sw"]
+        if part.shape == "sport":  # выше и уже, верх виден над плечами
+            body = rrect(CX - sw - 8, d["sy"] - 26, CX + sw + 8, d["sy"] + 250, 34)
+            return self.both([body], col, "clothes", 0.35)
         body = rrect(CX - sw - 22 * k, d["sy"] + 30, CX + sw + 22 * k, d["sy"] + 30 + 250 * k, 40)
-        return self.both([body], col, "clothes", 0.35)
+        out = self.both([body], col, "clothes", 0.35)
+        if part.shape == "hiking":  # скатка сверху
+            out += self.both([rrect(CX - sw - 34, d["sy"] - 40, CX + sw + 34, d["sy"] + 6, 22)], shade(col, -0.25),
+                             "clothes", 0.3)
+        return out
 
     def backpack_front(self, d: dict, part: Optional[Part]) -> list[Shape]:
         if not part or not part.on:
@@ -805,7 +860,10 @@ class Style:
         return out
 
     def hat_extra(self, shape: str, color: str) -> list[Shape]:
-        """Головные уборы без аналога в v1 (корона, бант)."""
+        """Головные уборы без аналога в v1 (корона, бант и каталог WardrobeMixin.hat_v3)."""
+        v3 = self.hat_v3(shape, color)
+        if v3 is not None:
+            return v3
         rx, ry = self.head_rx, self.head_ry
         pad = self.hair_pad()
         if shape == "crown":
@@ -859,10 +917,11 @@ class Style:
             nodes.append(Group(tag(self.backpack_back(d, bag), "backpack"), m_upper))
         v = ch.clothes.variant
         u1, o1 = self.lower_body(d_legs)
-        if v != "dress":
+        if v not in DRESSES:
             tag([s for s in u1 + o1 if s.layer == "clothes"], "bottom")
+        uf, of = self.surface(self.feet_skin(d), self.skin, "shoes", 0.2)
         u2, o2 = self.surface(self.shoes_v2(d), ch.body.color, "shoes", 0.3)
-        body_nodes: list = u1 + u2 + o1 + o2
+        body_nodes: list = u1 + uf + u2 + o1 + of + o2 + self.shoes_extras(d)
         v = ch.clothes.variant
         un, on = self.surface(self.neck_polys(d), self.skin, "body", 0.15, shadow=False)
         upper_nodes = un + on
@@ -874,7 +933,7 @@ class Style:
         tp = self.top_p
         ut, ot = self.painted([torso], ch.clothes.color, "clothes", tp, 0.26)
         upper_nodes += ut + ot
-        if v == "dress":
+        if v in DRESSES:
             sk = self.skirt_poly(d)
             us, os_ = self.painted([sk], ch.clothes.color, "clothes", tp, 0.3)
             upper_nodes += us + os_ + self.skirt_extras(sk)
@@ -882,10 +941,15 @@ class Style:
         upper_nodes += tag(self.jacket_shapes(d, torso), "jacket")
         upper_nodes += tag(self.backpack_front(d, bag), "backpack")
         upper_nodes += tag(self.scarf_shapes(d, ch.parts.get("scarf")), "scarf")
+        upper_nodes += self.neck_v3(d) + self.bag_v3(d)
         nodes.append(Group(body_nodes, m_body))
         nodes.append(Group(upper_nodes, m_upper))
         # 3. руки
         nodes.append(Group([self.arm_group(d, -1, pose.arm_l), self.arm_group(d, 1, pose.arm_r)], m_upper))
+        locks = self.hair_locks_front()
+        if locks:
+            ul, ol = self.painted(locks, self.hair_c, "hair", None, 0.2)
+            nodes.append(Group(ul + ol, m_hair))
         # 4. голова
         head: list = []
         ue, oe = self.surface(self.ears(), self.skin, "head", 0.3)
@@ -894,9 +958,13 @@ class Style:
         head += self.forehead_shadow()
         head += self.nose_shapes()
         head += self.skin_extras()
+        beard = self.beard_shapes()
         m = ch.mouth
         mouth_y = self.head_ry * self.mouth_y
+        stubble = [b for b in beard if b.alpha < 0.999]
+        head += stubble + [b for b in beard if b.alpha >= 0.999 and not self._is_mustache(b, mouth_y)]
         head.append(Group(self.mouth_emo(pose.mouth, emo), translate(m.dx, mouth_y + m.dy * 0.6)))
+        head += [b for b in beard if b.alpha >= 0.999 and self._is_mustache(b, mouth_y)]
         eyes = self.eye_positions()
         e = ch.eyes
         o = max(0.0, min(1.0, pose.eye_open))
@@ -917,16 +985,25 @@ class Style:
         if front:
             u, o2_ = self.painted(front, self.hair_c, "hair", hp if hp and hp.grad else None, 0.18,
                                   c2=hp.color2 if hp else None)
-            hair_nodes += u + o2_ + self.hair_extras(front)
-        hair_nodes += self.ponytail_tie()
+            hair_nodes += u + o2_ + self.hair_extras(front) + self.hair_shine(front)
+        hair_nodes += self.ponytail_tie() + self.hair_ties_v3()
         if hair_nodes:
             nodes.append(Group(hair_nodes, m_hair))
         acc: list = []
         order = {"earrings": 0, "glasses_round": 1, "glasses_square": 1, "headphones": 2, "beanie": 3, "cap": 3}
         for a in sorted(ch.accessories, key=lambda a: order.get(a.id, 9)):
             acc += self.accessory(a.id, a.color, eyes)
+        gl = ch.parts.get("glasses")
+        if gl and gl.on and gl.shape not in LEGACY_GLASSES:
+            acc += self.glasses_any(gl.shape, gl.color or "#2a2b2f", eyes)
+        er = ch.parts.get("earrings")
+        if er and er.on and er.shape != "stud":
+            acc += self.earrings_v3(er.shape, er.color or "#d9b45a")
+        hph = ch.parts.get("headphones")
+        if hph and hph.on and hph.shape != "over":
+            acc += self.headphones_any(hph.shape, hph.color or "#2a2b2f", eyes)
         hat = ch.parts.get("hat")
-        if hat and hat.on and hat.shape in ("crown", "bow"):
+        if hat and hat.on and hat.shape not in ("beanie", "cap"):
             acc += tag(self.hat_extra(hat.shape, hat.color), "accessories")
         if acc:
             nodes.append(Group(acc, m_head))
@@ -935,9 +1012,16 @@ class Style:
     def back_extras(self, polys: list[Poly]) -> list[Shape]:
         return []
 
+    def _is_mustache(self, sh: Shape, mouth_y: float) -> bool:
+        """Усы рисуются поверх рта (рот под ними двигается при речи), борода — под ним."""
+        if not sh.polys or not sh.polys[0]:
+            return False
+        ys = [y for p in sh.polys for _, y in p]
+        return max(ys) < mouth_y + 4 and min(ys) > mouth_y - 24
+
     def forehead_shadow(self) -> list[Shape]:
         v = self.fringe_v
-        if v in ("none", "buzz", "curly"):
+        if v in NO_FOREHEAD_SHADOW:
             return []
         edge = self.stylize_edge(self.fringe_edge(v), v)
         band = [(x, y + 9 + self.ch.hair.dy) for x, y in edge] + [(x, y + self.ch.hair.dy) for x, y in edge[::-1]]
@@ -963,7 +1047,7 @@ class FlatStyle(Style):
                 over.append(Shape(sh, shade(color, -0.14), None, 0, 1, True, layer))
         return [], over
 
-    def eye(self, ex, ey, side, o):
+    def eye_base(self, ex, ey, side, o):
         e = self.ch.eyes
         k = e.scale
         dark = mix("#25232b", e.color, 0.35)
@@ -982,6 +1066,9 @@ class FlatStyle(Style):
             out += self.line([(ex - 14 * k, ey - 3), (ex + 14 * k, ey - 3)], dark, 3.5, "eyes")
         if o > 0.5:
             out.append(Shape([ellipse(ex - 3.5 * k, ey - 4 * k, 3 * k, 3 * k, 12)], "#ffffff", None, 0, 1, True, "eyes"))
+            if getattr(self, "volume", False):
+                out.append(Shape([ellipse(ex + 3 * k, ey + 4 * k, 1.5 * k, 1.5 * k, 8)], "#ffffff", None, 0, 0.8, True,
+                                 "eyes"))
         return out
 
     def brow(self, ex, ey, side):
@@ -1030,7 +1117,13 @@ class AnimeStyle(Style):
     def eye_scale_k(self):
         return 1.15
 
-    def eye(self, ex, ey, side, o):
+    def eye_r(self):
+        return 26.0
+
+    def hair_shine(self, front):
+        return []  # у аниме свой блик (hair_extras)
+
+    def eye_base(self, ex, ey, side, o):
         e = self.ch.eyes
         k = e.scale
         w, h = {"round": (50, 58), "almond": (54, 46), "sleepy": (52, 40)}[e.variant]
@@ -1119,7 +1212,7 @@ class AnimeStyle(Style):
         return out
 
     def hair_extras(self, front):
-        if self.ch.hair.variant in ("buzz", "curly"):
+        if self.fringe_v in ("none", "buzz", "curly", "mohawk"):
             return []
         rx, ry = self.head_rx, self.head_ry
         pad = self.hair_pad()
@@ -1143,6 +1236,12 @@ class ComicStyle(Style):
     outline_w = 5.5
     mouth_lw = 5.0
 
+    def eye_r(self):
+        return 18.0
+
+    def hair_shine(self, front):
+        return []  # у комикса свои блики (hair_extras)
+
     def surface(self, polys, color, layer, depth=0.25, shadow=True):
         under = [Shape([p], INK, INK, self.outline_w * 2, 1, True, layer) for p in polys]
         over = [Shape([p], color, None, 0, 1, True, layer) for p in polys]
@@ -1159,7 +1258,7 @@ class ComicStyle(Style):
                     over.append(Shape([], shade(color, -0.5), None, 0, 1, True, layer, dots))
         return under, over
 
-    def eye(self, ex, ey, side, o):
+    def eye_base(self, ex, ey, side, o):
         e = self.ch.eyes
         k = e.scale
         w, h = {"round": (36, 30), "almond": (40, 24), "sleepy": (38, 20)}[e.variant]
@@ -1208,6 +1307,8 @@ class ComicStyle(Style):
     def mouth(self, v):
         m = self.ch.mouth
         w = self.mouth_w * m.scale
+        if v == 0 and m.variant in MOUTH_V3:
+            return self.mouth_v3(m.variant, w, m.color)
         if v == 0 and m.variant != "grin":
             if m.variant == "smile":
                 p = P().M(-w / 2, -4).Q(0, w * 0.36, w / 2, -4).done()[0]
@@ -1230,7 +1331,7 @@ class ComicStyle(Style):
         return self.spiky(edge, n, self.head_ry * 0.08, 1.4, 0.05, 0.95)
 
     def hair_extras(self, front):
-        if self.ch.hair.variant == "curly":
+        if self.fringe_v in ("none", "curly", "mohawk"):
             return []
         rx, ry = self.head_rx, self.head_ry
         pad = self.hair_pad()
@@ -1261,6 +1362,9 @@ class SketchStyle(Style):
     eye_y, eye_gap = 0.08, 36.0
     mouth_y, mouth_w = 0.54, 34.0
     outline_w = 2.0
+
+    def eye_r(self):
+        return 17.0
 
     def pale(self, color):
         return mix(color, PAPER, 0.42)
@@ -1294,7 +1398,7 @@ class SketchStyle(Style):
     def line(self, poly, color, width, layer, closed=False, alpha=1.0):
         return self.pencil(poly, layer, closed, max(1.6, width * 0.6))
 
-    def eye(self, ex, ey, side, o):
+    def eye_base(self, ex, ey, side, o):
         e = self.ch.eyes
         k = e.scale
         w, h = {"round": (34, 26), "almond": (38, 20), "sleepy": (36, 16)}[e.variant]
@@ -1354,7 +1458,7 @@ class SketchStyle(Style):
 
     def hair_extras(self, front):
         rx, ry = self.head_rx, self.head_ry
-        if self.ch.hair.variant in ("buzz", "curly"):
+        if self.fringe_v in ("none", "buzz", "curly", "mohawk"):
             return []
         out = []
         for i in range(7):
@@ -1366,7 +1470,7 @@ class SketchStyle(Style):
 
     def back_extras(self, polys):
         out = []
-        if self.ch.hair.variant == "long":
+        if self.back_v in ("long", "wavy"):
             rx, ry = self.head_rx, self.head_ry
             for i in range(5):
                 x = (rx + 30) * (-1 if i % 2 else 1) * (0.6 + i * 0.08)
