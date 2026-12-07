@@ -1,4 +1,5 @@
 import type {
+  AsrStatus,
   CharCatalog,
   CharPose,
   CharSvg,
@@ -51,6 +52,7 @@ const json = (body: unknown) => JSON.stringify(body);
 export const api = {
   health: () => req<{ ok: boolean; version: string; provider: string; model: string }>("/api/health"),
   settings: () => req<Settings>("/api/settings"),
+  asr: () => req<AsrStatus>("/api/asr"),
   saveSettings: (patch: Partial<Record<keyof Settings, unknown>>) =>
     req<Settings>("/api/settings", { method: "PUT", body: json(patch) }),
   testSettings: (patch: Partial<Record<keyof Settings, unknown>>) =>

@@ -103,7 +103,8 @@ class Composer:
         return snap_durations(durations, grid, self.edit.beat.strength, minimum)
 
     def bind(self, ctx: Ctx, durations: Sequence[float], voice: Sequence[tuple[float, Path]],
-             spans: Sequence[tuple[int, float, float]], fps: int) -> None:
+             spans: Sequence[tuple[int, float, float]], fps: int,
+             timed: Optional[dict] = None) -> None:
         self.ctx_size = (ctx.w, ctx.h)
         self.durations = list(durations)
         self.starts, st = [], 0.0
@@ -113,7 +114,7 @@ class Composer:
         self.total = st
         self.voice = list(voice)
         self.spans = list(spans)
-        self.words = word_timeline(self.script, self.edit, self.durations, self.spans) if self.edit.captions.enabled \
+        self.words = word_timeline(self.script, self.edit, self.durations, self.spans, timed) if self.edit.captions.enabled \
             else []
         self.grid = self.beat_grid(self.total)
         self.stickers = sorted(self.edit.stickers, key=lambda s: s.start)

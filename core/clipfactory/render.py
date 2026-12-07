@@ -703,13 +703,14 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                  music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
                  progress: Optional[ProgressCb] = None, character=None,
                  recording: Optional[dict] = None, backdrop=None, overlay=None, composer=None,
-                 tts2=None) -> Path:
+                 tts2=None, word_timer=None) -> Path:
     """character — (Character, CharacterUse): анимированный персонаж поверх сцен, рот — под голос.
     recording — своя запись голоса вместо TTS: {"full": wav} на весь ролик или
     {"scenes": {индекс: wav}} по сценам. Сцены растягиваются под запись, как под TTS.
     backdrop/overlay — кадры и титры «Живых сцен» (см. live/compose.py); персонаж тогда не рисуется.
     composer — формат ролика из редактора (formats.Composer): раскладка, субтитры, стикеры, бит;
-    tts2 — второй голос для реплик второго персонажа (формат «Диалог»)."""
+    tts2 — второй голос для реплик второго персонажа (формат «Диалог»);
+    word_timer — asr.WordTimer: точное время слов субтитров по озвучке сцен (иначе оценка по длине слов)."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
@@ -754,8 +755,16 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
         has_audio = bool(voice) or (music is not None and Path(music).is_file())
         video_only = tmpd / "video.mp4" if has_audio else out
         layer = None
+        timed: dict = {}
+        if composer is not None and word_timer is not None and composer.edit.captions.enabled \
+                and not composer.edit.words:
+            from .edit import scene_speech, split_words
+            for i, (wav, dur) in clips.items():
+                got = word_timer.scene(wav, split_words(scene_speech(script.scenes[i])), dur)
+                if got:
+                    timed[i] = got
         if composer is not None:
-            composer.bind(ctx, durations, voice, spans, fps)
+            composer.bind(ctx, durations, voice, spans, fps, timed)
         elif backdrop is None:
             layer = make_character_layer(character, ctx, script, durations, fps, voice)
         if backdrop is not None and hasattr(backdrop, "bind"):

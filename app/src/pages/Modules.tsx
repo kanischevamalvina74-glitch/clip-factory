@@ -14,6 +14,8 @@ import {
   type ModulesStatus,
   type UpdateCheck,
 } from "../desktop";
+import { api } from "../api";
+import type { AsrStatus } from "../types";
 import { Field } from "../ui";
 import { LiveModulesSection } from "../live";
 
@@ -90,6 +92,68 @@ export function UpdatesSection() {
         <div className="muted small">Проекты и настройки сохранятся: обновляется только программа.</div>
       )}
       {error && <div className="form-error">{error}</div>}
+    </>
+  );
+}
+
+export function AsrSection() {
+  const [st, setSt] = useState<AsrStatus | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () =>
+    api
+      .asr()
+      .then(setSt)
+      .catch((e: Error) => setErr(e.message));
+  useEffect(() => {
+    void load();
+  }, []);
+  async function save(patch: Partial<Pick<AsrStatus, "local" | "model">>) {
+    if (!st) return;
+    setErr(null);
+    try {
+      await api.saveSettings({ asr: { local: st.local, model: st.model, ...patch } });
+      await load();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  return (
+    <>
+      <h3>Субтитры по словам</h3>
+      <div className="muted small">
+        Точное время каждого слова: речь распознаётся на компьютере, на экран идут слова сценария. Без интернета и
+        ключей; иначе время рассчитывается по длине слов (или через Groq, если он включён в «Облаке»).
+      </div>
+      {err && <div className="form-error">{err}</div>}
+      {st && (
+        <>
+          <label className="row gap small" style={{ alignItems: "center" }}>
+            <input
+              type="checkbox"
+              checked={st.local}
+              disabled={!st.installed && !st.local}
+              onChange={(e) => void save({ local: e.target.checked })}
+            />
+            Распознавать речь на компьютере (Whisper)
+          </label>
+          {!st.installed && (
+            <div className="faint small">Сначала установите модуль «Whisper на компьютере» в разделе «Модули».</div>
+          )}
+          <Field label="Модель" hint="Скачивается сама при первом ролике. «small» точнее, «base» быстрее и легче.">
+            <select
+              value={st.model}
+              onChange={(e) => void save({ model: e.target.value as AsrStatus["model"] })}
+            >
+              {st.models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id} · {m.size}
+                  {m.downloaded ? " · скачана" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
+      )}
     </>
   );
 }
@@ -363,6 +427,7 @@ export default function DesktopSettings() {
     <>
       <UpdatesSection />
       <DataFolderSection />
+      <AsrSection />
       <ModulesSection />
       <LiveModulesSection />
     </>

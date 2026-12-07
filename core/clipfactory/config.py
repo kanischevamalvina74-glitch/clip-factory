@@ -78,6 +78,12 @@ class CloudSettings(BaseModel):
     nvidia_image_models: list[dict] = Field(default_factory=list)  # результат проверки
 
 
+class AsrSettings(BaseModel):
+    """Точное время слов в субтитрах: Whisper на своём компьютере (модуль «Whisper»)."""
+    local: bool = False
+    model: Literal["base", "small"] = "small"
+
+
 class ProjectLive(BaseModel):
     """Режим «Живые сцены» конкретного ролика."""
     mode: Literal["classic", "live"] = "classic"
@@ -125,6 +131,7 @@ class Settings(BaseModel):
     tts: TTSSettings = TTSSettings()
     myvoice: MyVoiceSettings = MyVoiceSettings()
     cloud: CloudSettings = CloudSettings()
+    asr: AsrSettings = AsrSettings()
     music_web: MusicWebSettings = MusicWebSettings()
     ui: UISettings = UISettings()
 
@@ -177,7 +184,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts", "myvoice", "cloud", "music_web", "ui"):
+        for section in ("llm", "brand", "tts", "myvoice", "cloud", "asr", "music_web", "ui"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)
