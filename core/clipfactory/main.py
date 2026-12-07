@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
+import socket
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,7 +25,7 @@ from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
 from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
 from .hook import apply_hook, check_hook, check_script, suggest_hooks
-from .store import Store
+from .store import LEASE_S, Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
 from .asr import LocalWhisper, WordTimer, make_router as asr_router
@@ -158,6 +161,14 @@ class ChatIn(BaseModel):
     message: str = Field(..., min_length=1, max_length=1000)
 
 
+def render_threads() -> int:
+    """Сколько рендеров идёт одновременно в одном процессе (CLIPFACTORY_RENDER_THREADS, 1–8)."""
+    try:
+        return max(1, min(8, int(os.environ.get("CLIPFACTORY_RENDER_THREADS", "1"))))
+    except ValueError:
+        return 1
+
+
 def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[], LLMClient]] = None,
                start_worker: bool = True, render_scale: float = 1.0, voices: Optional[VoiceManager] = None,
                music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None,
@@ -165,13 +176,16 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
                live_pipeline: Optional[LivePipeline] = None, webmusic=None, stock=None,
                preview_scale: float = 0.34, ollama_pull=None, module_installer=None,
-               local_whisper: Optional[LocalWhisper] = None) -> FastAPI:
+               local_whisper: Optional[LocalWhisper] = None, worker_mode: bool = False,
+               lease_s: float = LEASE_S) -> FastAPI:
+    """worker_mode=True — приложение для отдельного процесса рендера (`python -m clipfactory worker`):
+    не трогает незавершённые генерации процесса API и не запускает свой воркер."""
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
     (data / "uploads").mkdir(parents=True, exist_ok=True)
     settings = SettingsStore(data)
-    store = Store(data / "clipfactory.sqlite3")
+    store = Store(data / "clipfactory.sqlite3", recover=not worker_mode)
     voices = voices or VoiceManager(data)
     music_lib = music_lib or MusicLibrary(data)
     characters = CharacterStore(data)
@@ -268,7 +282,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.composer_for = composer_for
 
     # ---------- worker ----------
-    def run_job(job: dict) -> None:
+    def run_job(job: dict, lost: Callable[[], bool] = lambda: False) -> None:
+        """lost() — аренду задачи потеряли (её вернули в очередь): рендер бросаем и ничего не пишем."""
         jid, pid = job["id"], job["project_id"]
         p = store.get_project(pid)
         if not p or not p.get("script"):
@@ -279,7 +294,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         preview = (job.get("kind") or "full") == "preview"
         out = store.preview_path(pid) if preview else data / "renders" / f"{pid}.mp4"
         last = [0.0]
-        cancelled = lambda: store.cancel_requested(jid)  # noqa: E731
+        cancelled = lambda: lost() or store.cancel_requested(jid)  # noqa: E731
         base, share = [0.0], [1.0]
 
         def cb(f: float) -> None:
@@ -362,11 +377,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 cur_edit = ProjectEdit.model_validate(cur.get("edit") or {})
                 fields["edit"] = cur_edit.model_copy(
                     update={"rendered": rendered_meta(script, p.get("audio") or {}, composer)}).model_dump()
+            if lost():  # задачу уже ведёт другой воркер
+                return
             if fields:
                 store.update_project(pid, **fields)
             store.set_job(jid, status="done", progress=1.0, stage=None, eta_s=None)
         except Cancelled:
-            store.set_job(jid, status="cancelled", stage=None, eta_s=None)
+            if not lost():
+                store.set_job(jid, status="cancelled", stage=None, eta_s=None)
         except Exception as e:  # noqa: BLE001
             log.exception("render failed")
             store.set_job(jid, status="error", error=keystore.redact(str(e))[:500])
@@ -377,18 +395,72 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         except Exception:  # noqa: BLE001 — без LLM описания кадров будут по шаблону
             return None
 
-    def worker() -> None:
-        while True:
-            job = store.next_queued()
-            if job:
-                run_job(job)
-                continue
-            wake.wait(1.0)
-            wake.clear()
+    def run_claimed(job: dict, wid: str) -> None:
+        """Рендер взятой задачи с пульсом аренды в отдельном потоке."""
+        stop, lost = threading.Event(), threading.Event()
 
-    if start_worker:
-        threading.Thread(target=worker, name="cf-render", daemon=True).start()
-    app.state.run_pending = lambda: [run_job(j) for j in iter(store.next_queued, None)]
+        def beat() -> None:
+            while not stop.wait(max(0.05, lease_s / 3)):
+                if not store.heartbeat(job["id"], wid, lease_s):
+                    lost.set()
+                    return
+        t = threading.Thread(target=beat, name="cf-lease", daemon=True)
+        t.start()
+        try:
+            run_job(job, lost.is_set)
+        finally:
+            stop.set()
+
+    def work(wid: str, stop: threading.Event, threads: int = 1, kinds: Optional[list[str]] = None,
+             idle: float = 1.0) -> list[threading.Thread]:
+        """Запускает воркер рендера: threads потоков разбирают общую очередь, отдельный поток отмечает воркер
+        живым и возвращает в очередь задачи упавших воркеров."""
+        host, ppid = socket.gethostname(), os.getpid()
+        store.worker_seen(wid, host, ppid, threads)
+
+        def loop() -> None:
+            while not stop.is_set():
+                try:
+                    job = store.claim(wid, lease_s, kinds)
+                except sqlite3.OperationalError as e:  # база занята другим процессом дольше busy_timeout
+                    log.warning("claim failed: %s", e)
+                    job = None
+                if job:
+                    run_claimed(job, wid)
+                    store.worker_seen(wid, host, ppid, threads, done=1)
+                    continue
+                wake.wait(idle)
+                wake.clear()
+
+        def keeper() -> None:
+            while not stop.wait(min(5.0, lease_s / 2)):
+                try:
+                    store.worker_seen(wid, host, ppid, threads)
+                    store.reap()
+                except sqlite3.OperationalError as e:
+                    log.warning("worker keeper: %s", e)
+
+        ts = [threading.Thread(target=loop, name=f"cf-render-{i}", daemon=True) for i in range(max(1, threads))]
+        ts.append(threading.Thread(target=keeper, name="cf-keeper", daemon=True))
+        for t in ts:
+            t.start()
+        return ts
+
+    app.state.work = work
+    app.state.wake = wake
+    app.state.store = store
+    if start_worker and not worker_mode and os.environ.get("CLIPFACTORY_EXTERNAL_WORKERS") != "1":
+        local_id = f"local-{socket.gethostname()}"
+        store.release(local_id)  # прошлый запуск этого же процесса мог оборваться посреди рендера
+        work(local_id, threading.Event(), threads=render_threads())
+
+    def run_pending() -> list:
+        out = []
+        for j in iter(lambda: store.claim("test", lease_s), None):
+            run_claimed(j, "test")
+            out.append(j["id"])
+        return out
+    app.state.run_pending = run_pending
 
     def enqueue(pid: str, kind: str = "full") -> dict:
         existing = store.active_job(pid, kind)
@@ -917,6 +989,13 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.get("/api/jobs")
     def jobs():
         return store.queue()
+
+    @app.get("/api/workers")
+    def workers():
+        """Воркеры рендера, которые отмечались за сутки: живые ли, сколько потоков, какую задачу ведут."""
+        ws = store.workers()
+        queued = len(store._q("SELECT id FROM jobs WHERE status='queued'"))
+        return {"workers": ws, "alive": sum(1 for w in ws if w["alive"]), "queued": queued}
 
     @app.post("/api/jobs/{jid}/cancel")
     def cancel_job(jid: str):
