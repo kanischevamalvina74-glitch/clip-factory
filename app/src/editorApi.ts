@@ -41,7 +41,7 @@ export interface ProjectEdit {
   words: unknown[] | null;
   stickers: Sticker[];
   beat: { enabled: boolean; strength: number; unit: "half" | "beat" | "bar" };
-  effects: { transition: "wipe" | "fade" | "cut"; progress_bar: boolean; beat_pulse: boolean };
+  effects: { transition: "wipe" | "fade" | "cut"; progress_bar: boolean; beat_pulse: boolean; hook_punch?: boolean };
   character2_id: string | null;
   voice2_id: string | null;
 }
@@ -171,7 +171,26 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 const body = (b: unknown) => JSON.stringify(b);
 const P = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
 
+export interface HookCheck {
+  score: number;
+  verdict: "сильный" | "средний" | "слабый";
+  speech_s: number;
+  phrase: string;
+  tips: string[];
+  good: string[];
+}
+
+export type HookVariant = HookCheck & {
+  kind: "question" | "number" | "mistake" | "intrigue";
+  kind_label: string;
+  text: string;
+  voiceover: string;
+};
+
 export const editorApi = {
+  hookCheck: (text: string, voiceover: string) =>
+    req<HookCheck>("/api/hook/check", { method: "POST", body: body({ text, voiceover }) }),
+  hookSuggest: (id: string) => req<{ hooks: HookVariant[] }>(`${P(id)}/hook/suggest`, { method: "POST" }),
   meta: () => req<EditorMeta>("/api/editor/meta"),
   project: (id: string) => req<StudioProject>(P(id)),
   edit: (id: string) => req<ProjectEdit>(`${P(id)}/edit`),

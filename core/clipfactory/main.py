@@ -21,6 +21,7 @@ from .product import PRODUCT
 from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
 from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
+from .hook import apply_hook, check_hook, check_script, suggest_hooks
 from .store import Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
@@ -139,6 +140,11 @@ def resolve_music(audio: ProjectAudio, project: dict, library: MusicLibrary) -> 
 
 class RegenerateIn(BaseModel):
     hint: Optional[str] = Field(None, max_length=300)
+
+
+class HookIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=160)
+    voiceover: Optional[str] = Field(None, max_length=600)
 
 
 class ChatIn(BaseModel):
@@ -642,6 +648,52 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(502, human_error(e)) from None
         updated = store.update_project(pid, script=new.model_dump(), title=new.title, state="draft")
         return {"reply": f"Готово: {len(new.scenes)} сцен, ~{round(new.total_s)} с.", "project": updated}
+
+    # ---------- хук первых 3 секунд ----------
+    @app.post("/api/hook/check")
+    def hook_check_text(body: HookIn):
+        """Проверка ещё не сохранённого текста (редактор проверяет на лету)."""
+        return check_hook(body.text, body.voiceover)
+
+    @app.get("/api/projects/{pid}/hook")
+    def hook_check(pid: str):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        return check_script(Script.model_validate(p["script"]))
+
+    @app.post("/api/projects/{pid}/hook/suggest")
+    def hook_suggest(pid: str):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        try:
+            hooks = suggest_hooks(llm(), Script.model_validate(p["script"]))
+        except LLMError as e:
+            raise HTTPException(502, human_error(e)) from None
+        return {"hooks": hooks}
+
+    @app.post("/api/projects/{pid}/hook")
+    def hook_apply(pid: str, body: HookIn):
+        p = must(pid)
+        if not p.get("script"):
+            raise HTTPException(409, "Сценарий ещё не готов")
+        job = store.active_job(pid)
+        if job and job["status"] == "rendering":
+            raise HTTPException(409, "Идёт рендер: дождитесь окончания")
+        try:
+            new = apply_hook(Script.model_validate(p["script"]), body.text, body.voiceover or "")
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        fields: dict = {"script": new.model_dump()}
+        notice = None
+        edit = ProjectEdit.model_validate(p.get("edit") or {})
+        if edit.words:  # правленые слова субтитров первой сцены больше не совпадают с текстом
+            fields["edit"] = edit.model_copy(update={"words": [w for w in edit.words if w.scene != 0] or None}
+                                             ).model_dump()
+            notice = "Правки слов субтитров в первой сцене сброшены: текст изменился."
+        updated = store.update_project(pid, **fields)
+        return {"project": updated, "hook": check_script(new), "notice": notice}
 
     @app.get("/api/projects/{pid}/scenes/{idx}/preview.png")
     def preview(pid: str, idx: int, scale: float = 0.4, t: Optional[float] = None):

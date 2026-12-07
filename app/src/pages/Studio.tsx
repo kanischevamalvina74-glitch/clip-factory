@@ -20,6 +20,7 @@ import { Player } from "./studio/Player";
 import { RightPanel } from "./studio/RightPanel";
 import { TimelineView } from "./studio/Timeline";
 import { ExportDialog } from "./studio/ExportDialog";
+import { HookPanel } from "./studio/HookPanel";
 import "../studio.css";
 
 
@@ -366,6 +367,19 @@ export default function StudioPage({
     }
   };
 
+  // хук: меняется только первая сцена; правленые слова её субтитров больше не совпадают с текстом
+  const applyHook = (text: string, voiceover: string) =>
+    commit((d) => {
+      const [s0, ...rest] = d.script.scenes;
+      if (!s0) return d;
+      const words = d.words ? d.words.filter((w) => w.scene !== 0) : null;
+      return {
+        ...d,
+        script: { ...d.script, scenes: [{ ...s0, text, voiceover, role: "hook" }, ...rest] },
+        words: words && words.length ? words : null,
+      };
+    });
+
   const afterAudio = async (p: StudioProject) => {
     setProject(p);
     await loadTimeline();
@@ -518,6 +532,17 @@ export default function StudioPage({
                 aiReply={aiReply}
                 aiBusy={aiBusy}
                 onDirector={runDirector}
+              />
+            )}
+            {panel === "hook" && doc && (
+              <HookPanel
+                id={id}
+                text={doc.script.scenes[0]?.text ?? ""}
+                voiceover={doc.script.scenes[0]?.voiceover ?? ""}
+                punch={!!edit.effects.hook_punch}
+                onPunch={(v) => setEdit({ effects: { ...edit.effects, hook_punch: v } })}
+                beforeSuggest={flush}
+                onApply={applyHook}
               />
             )}
             {panel === "templates" && (
