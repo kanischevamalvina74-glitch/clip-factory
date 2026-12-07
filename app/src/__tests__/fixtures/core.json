@@ -380,7 +380,2560 @@
    }
   ]
  },
+ "GET /api/character/v2": {
+  "badges": {
+   "animal": "животное"
+  },
+  "default_species": {
+   "animal": "fox",
+   "human": "person"
+  },
+  "emotions": [
+   {
+    "id": "neutral",
+    "name": "Спокойно"
+   },
+   {
+    "id": "happy",
+    "name": "Радость"
+   },
+   {
+    "id": "sad",
+    "name": "Грусть"
+   },
+   {
+    "id": "surprised",
+    "name": "Удивление"
+   },
+   {
+    "id": "angry",
+    "name": "Злость"
+   },
+   {
+    "id": "thinking",
+    "name": "Задумчиво"
+   },
+   {
+    "id": "wink",
+    "name": "Подмигивает"
+   }
+  ],
+  "groups": [
+   {
+    "id": "head",
+    "name": "Голова"
+   },
+   {
+    "id": "body",
+    "name": "Тело"
+   },
+   {
+    "id": "thing",
+    "name": "Предмет"
+   },
+   {
+    "id": "clothes",
+    "name": "Одежда"
+   },
+   {
+    "id": "accessories",
+    "name": "Аксессуары"
+   }
+  ],
+  "kind_species": {
+   "animal": [
+    "fox"
+   ],
+   "human": [
+    "person"
+   ]
+  },
+  "kinds": [
+   {
+    "icon": "user",
+    "id": "human",
+    "name": "Человек"
+   },
+   {
+    "icon": "paw",
+    "id": "animal",
+    "name": "Животное"
+   }
+  ],
+  "palettes": {
+   "eyes": [
+    "#4a3426",
+    "#2a1e18",
+    "#7a4a22",
+    "#a0682b",
+    "#3d6fa8",
+    "#6fa6d6",
+    "#4f8a3c",
+    "#7fb069",
+    "#5a5f6a",
+    "#8e9aa6",
+    "#6b8e7f",
+    "#9c6b3f",
+    "#3a2a4a",
+    "#b08d57"
+   ],
+   "hair": [
+    "#1f1a1c",
+    "#3b2a22",
+    "#6b4630",
+    "#a8744a",
+    "#d9b37a",
+    "#b8432f",
+    "#9aa0a8",
+    "#5d6bd9",
+    "#0f0d0e",
+    "#4e3426",
+    "#8a5a36",
+    "#c49060",
+    "#ecd9a8",
+    "#f3ecd8",
+    "#d26b2e",
+    "#8c2f2a",
+    "#e6e6e6",
+    "#f2a7c3",
+    "#9b6ad6",
+    "#3fb59a"
+   ],
+   "skin": [
+    "#f6d7c3",
+    "#efc3a4",
+    "#e0a986",
+    "#c98a64",
+    "#a86c4a",
+    "#7d4c33",
+    "#5a3524",
+    "#fbe6d9",
+    "#f3cfb3",
+    "#e8b98f",
+    "#d9a07a",
+    "#c68e5e",
+    "#b07a52",
+    "#8f5b3c",
+    "#6b4029",
+    "#4a2c1d"
+   ]
+  },
+  "parts": {
+   "backpack": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "backpack",
+    "id": "backpack",
+    "name": "Рюкзак",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "classic": "Обычный",
+     "hiking": "Туристический",
+     "mini": "Маленький",
+     "sport": "Спортивный"
+    },
+    "sliders": []
+   },
+   "bag": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "backpack",
+    "id": "bag",
+    "name": "Сумка",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "crossbody": "Через плечо",
+     "messenger": "Почтальонка",
+     "tote": "Шоппер",
+     "waist": "Поясная"
+    },
+    "sliders": []
+   },
+   "beard": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет",
+      "palette": "hair"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "head",
+    "id": "beard",
+    "name": "Борода и усы",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "chinstrap": "Шкиперская",
+     "full": "Густая борода",
+     "goatee": "Эспаньолка",
+     "handlebar": "Подкрученные усы",
+     "mustache": "Усы",
+     "short": "Короткая борода",
+     "stubble": "Щетина"
+    },
+    "sliders": []
+   },
+   "body": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "body",
+    "icon": "body",
+    "id": "body",
+    "legacy": "body",
+    "name": "Тело и пропорции",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "broad": "Крепкое",
+     "regular": "Обычное",
+     "slim": "Стройное"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Плечи",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "legs",
+      "label": "Длина ног",
+      "max": 100,
+      "min": 70,
+      "unit": "%"
+     },
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "head",
+      "label": "Голова",
+      "max": 130,
+      "min": 80,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "x",
+      "label": "Положение X",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Положение Y",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "bottom": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "clothes",
+    "id": "bottom",
+    "name": "Низ",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "cargo": "Карго",
+     "jeans": "Джинсы",
+     "joggers": "Джоггеры",
+     "leggings": "Леггинсы",
+     "longskirt": "Длинная юбка",
+     "pants": "Брюки",
+     "pleated": "Юбка в складку",
+     "shorts": "Шорты",
+     "skirt": "Юбка",
+     "wide": "Широкие брюки"
+    },
+    "sliders": []
+   },
+   "brows": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет",
+      "palette": "hair"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "brow",
+    "id": "brows",
+    "name": "Брови",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "angled": "Изломом",
+     "arched": "Дугой",
+     "bushy": "Кустистые",
+     "none": "Без бровей",
+     "rounded": "Округлые",
+     "short": "Короткие",
+     "straight": "Прямые",
+     "style": "Как в стиле",
+     "thick": "Густые",
+     "thin": "Тонкие",
+     "worried": "Домиком"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "thick",
+      "label": "Толщина",
+      "max": 200,
+      "min": 40,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "tilt",
+      "label": "Наклон",
+      "max": 25,
+      "min": -25,
+      "unit": "°"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Высота",
+      "max": 20,
+      "min": -20,
+      "unit": ""
+     }
+    ]
+   },
+   "earrings": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "accessories",
+    "id": "earrings",
+    "name": "Серьги",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "drops": "Капли",
+     "hoops": "Кольца",
+     "pearls": "Жемчуг",
+     "stars": "Звёздочки",
+     "stud": "Гвоздики"
+    },
+    "sliders": []
+   },
+   "ears": {
+    "anim": [
+     {
+      "default": 1.0,
+      "id": "twitch",
+      "label": "Подёргиваются",
+      "type": "toggle"
+     }
+    ],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Снаружи"
+     },
+     {
+      "key": "color2",
+      "label": "Внутри"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "ear",
+    "id": "ears",
+    "name": "Уши",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "floppy": "Висячие",
+     "long": "Длинные",
+     "pointed": "Острые",
+     "round": "Круглые",
+     "tall": "Высокие",
+     "tufted": "С кисточками"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "tilt",
+      "label": "Наклон",
+      "max": 30,
+      "min": -30,
+      "unit": "°"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "spread",
+      "label": "Расстав",
+      "max": 30,
+      "min": -30,
+      "unit": ""
+     }
+    ]
+   },
+   "eyes": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Радужка",
+      "palette": "eyes"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "eyes",
+    "id": "eyes",
+    "legacy": "eyes",
+    "name": "Глаза",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "almond": "Миндалевидные",
+     "big": "Большие",
+     "cat": "Кошачьи",
+     "dot": "Точки",
+     "droopy": "Опущенные уголки",
+     "lashes": "С ресницами",
+     "narrow": "Узкие",
+     "round": "Круглые",
+     "sleepy": "Прищур"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "x",
+      "label": "Расстояние",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Высота",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "face": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "head",
+    "id": "face",
+    "legacy": "head",
+    "name": "Лицо",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "chubby": "Пухлые щёки",
+     "diamond": "Ромб",
+     "heart": "Сердечко",
+     "long": "Вытянутое",
+     "oval": "Овал",
+     "round": "Круглое",
+     "square": "Квадратное",
+     "triangle": "Широкие скулы"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "x",
+      "label": "Положение X",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Положение Y",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "fangs": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "mouth",
+    "id": "fangs",
+    "name": "Клыки",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "big": "Большие",
+     "small": "Маленькие"
+    },
+    "sliders": []
+   },
+   "fur": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Мех"
+     },
+     {
+      "key": "color2",
+      "label": "Живот"
+     }
+    ],
+    "gradient": true,
+    "group": "body",
+    "icon": "body",
+    "id": "fur",
+    "name": "Туловище и мех",
+    "optional": false,
+    "patterns": {
+     "belly": "Светлый живот",
+     "patches": "Пятна-панда",
+     "solid": "Однотонный",
+     "spots": "Пятна",
+     "stripes": "Полосы"
+    },
+    "shapes": {
+     "pear": "Грушей",
+     "round": "Круглое",
+     "slim": "Стройное"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "width",
+      "label": "Ширина",
+      "max": 140,
+      "min": 70,
+      "unit": "%"
+     },
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "legs",
+      "label": "Лапки",
+      "max": 140,
+      "min": 60,
+      "unit": "%"
+     }
+    ]
+   },
+   "glasses": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Оправа"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "glasses",
+    "id": "glasses",
+    "name": "Очки",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "aviator": "Авиаторы",
+     "cateye": "«Кошачий глаз»",
+     "heart": "Сердечки",
+     "monocle": "Монокль",
+     "nerd": "Толстая оправа",
+     "rimless": "Без оправы",
+     "round": "Круглые",
+     "square": "Прямоугольные",
+     "sun": "Солнцезащитные"
+    },
+    "sliders": []
+   },
+   "hair": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет",
+      "palette": "hair"
+     },
+     {
+      "key": "color2",
+      "label": "Кончики",
+      "palette": "hair"
+     }
+    ],
+    "gradient": true,
+    "group": "head",
+    "icon": "hair",
+    "id": "hair",
+    "legacy": "hair",
+    "name": "Причёска",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "afro": "Афро",
+     "bob": "Каре",
+     "braids": "Косички",
+     "bun": "Пучок",
+     "buzz": "Ёжик",
+     "curly": "Кудрявые",
+     "long": "Длинные",
+     "mohawk": "Ирокез",
+     "none": "Лысый",
+     "pigtails": "Два хвостика",
+     "pixie": "Пикси",
+     "ponytail": "Хвост",
+     "short": "Короткие",
+     "sidepart": "С косым пробором",
+     "spiky": "Торчком",
+     "twinbuns": "Два пучка",
+     "undercut": "Андеркат",
+     "wavy": "Волнистые"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Объём",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "x",
+      "label": "Положение X",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Положение Y",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "hair_back": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "hair",
+    "id": "hair_back",
+    "name": "Волосы сзади",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "afro": "Пышное облако",
+     "auto": "По причёске",
+     "bob": "До плеч",
+     "braids": "Косички",
+     "curly": "Кудри",
+     "long": "Длинные",
+     "none": "Нет",
+     "wavy": "Волнами"
+    },
+    "sliders": []
+   },
+   "hair_fringe": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "hair",
+    "id": "hair_fringe",
+    "name": "Чёлка",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "auto": "По причёске",
+     "bob": "Прямая",
+     "buzz": "Ёжик",
+     "long": "На пробор",
+     "none": "Без чёлки",
+     "pixie": "Косая рваная",
+     "ponytail": "Набок",
+     "short": "Короткая",
+     "sidepart": "Зачёс набок",
+     "spiky": "Торчком"
+    },
+    "sliders": []
+   },
+   "hat": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "hat",
+    "id": "hat",
+    "name": "Шапка",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "bandana": "Бандана",
+     "beanie": "Шапка",
+     "beret": "Берет",
+     "bow": "Бант",
+     "bucket": "Панама",
+     "cap": "Кепка",
+     "capback": "Кепка козырьком назад",
+     "cowboy": "Ковбойская шляпа",
+     "crown": "Корона",
+     "fedora": "Шляпа",
+     "flower": "Цветок",
+     "headband": "Ободок",
+     "tophat": "Цилиндр",
+     "wizard": "Колпак волшебника"
+    },
+    "sliders": []
+   },
+   "head": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Мех"
+     },
+     {
+      "key": "color2",
+      "label": "Светлый мех"
+     }
+    ],
+    "gradient": true,
+    "group": "head",
+    "icon": "head",
+    "id": "head",
+    "name": "Голова и мех",
+    "optional": false,
+    "patterns": {
+     "mask": "Маска",
+     "solid": "Однотонный",
+     "stripes": "Полоски"
+    },
+    "shapes": {
+     "pointy": "Скуластая",
+     "round": "Круглая",
+     "wide": "Широкая"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 50,
+      "fmt": "",
+      "id": "cheeks",
+      "label": "Щёчки",
+      "max": 100,
+      "min": 0,
+      "unit": ""
+     }
+    ]
+   },
+   "headphones": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "headphones",
+    "id": "headphones",
+    "name": "Наушники",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "cat": "С ушками",
+     "earbuds": "Вкладыши",
+     "gaming": "С микрофоном",
+     "over": "Большие"
+    },
+    "sliders": []
+   },
+   "jacket": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "jacket",
+    "id": "jacket",
+    "name": "Куртка",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "blazer": "Пиджак",
+     "bomber": "Бомбер",
+     "cardigan": "Кардиган",
+     "coat": "Пальто",
+     "denim": "Джинсовка",
+     "leather": "Косуха",
+     "open": "Нараспашку",
+     "puffer": "Пуховик",
+     "vest": "Жилет"
+    },
+    "sliders": []
+   },
+   "mouth": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Губы"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "mouth",
+    "id": "mouth",
+    "legacy": "mouth",
+    "name": "Рот",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "flat": "Ровная линия",
+     "frown": "Недовольный",
+     "grin": "Широкая улыбка",
+     "neutral": "Спокойный",
+     "open": "Открытая улыбка",
+     "pout": "Бантиком",
+     "smile": "Улыбка",
+     "smirk": "Ухмылка",
+     "teeth": "Зубастая",
+     "tongue": "С языком"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Ширина",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "x",
+      "label": "Положение X",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Высота",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "muzzle": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Морда"
+     },
+     {
+      "key": "color2",
+      "label": "Нос"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "muzzle",
+    "id": "muzzle",
+    "name": "Морда и нос",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "flat": "Плоская",
+     "none": "Без морды",
+     "round": "Круглая",
+     "snout": "Вытянутая"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "nose",
+      "label": "Нос",
+      "max": 160,
+      "min": 50,
+      "unit": "%"
+     }
+    ]
+   },
+   "neck": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "accessories",
+    "icon": "accessories",
+    "id": "neck",
+    "name": "На шее",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "bowtie": "Бабочка",
+     "chain": "Цепочка",
+     "choker": "Чокер",
+     "necklace": "Бусы",
+     "pendant": "Кулон",
+     "tie": "Галстук"
+    },
+    "sliders": []
+   },
+   "nose": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "nose",
+    "id": "nose",
+    "name": "Нос",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "button": "Кнопка",
+     "dots": "Ноздри-точки",
+     "hooked": "С горбинкой",
+     "long": "Длинный",
+     "none": "Без носа",
+     "pointy": "Острый",
+     "round": "Картошкой",
+     "small": "Маленький",
+     "snub": "Курносый",
+     "style": "Как в стиле",
+     "wide": "Широкий"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 0,
+      "fmt": "",
+      "id": "y",
+      "label": "Положение Y",
+      "max": 80,
+      "min": -80,
+      "unit": ""
+     }
+    ]
+   },
+   "paws": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Носочки"
+     }
+    ],
+    "gradient": false,
+    "group": "body",
+    "icon": "paw",
+    "id": "paws",
+    "name": "Лапы",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "claws": "С коготками",
+     "mitten": "Варежки",
+     "pads": "С подушечками"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     }
+    ]
+   },
+   "ponytail": {
+    "anim": [],
+    "badge": null,
+    "colors": [],
+    "gradient": false,
+    "group": "head",
+    "icon": "hair",
+    "id": "ponytail",
+    "name": "Хвост / пучок",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "bun": "Пучок",
+     "high": "Высокий",
+     "low": "Низкий"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "length",
+      "label": "Длина",
+      "max": 160,
+      "min": 40,
+      "unit": "%"
+     }
+    ]
+   },
+   "scarf": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     },
+     {
+      "key": "color2",
+      "label": "Полоски"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "scarf",
+    "id": "scarf",
+    "name": "Шарф",
+    "optional": true,
+    "patterns": {
+     "solid": "Однотонный",
+     "stripes": "Полоски"
+    },
+    "shapes": {
+     "bandana": "Бандана",
+     "bow": "Бантик",
+     "knit": "Вязаный",
+     "long": "Длинный",
+     "snood": "Снуд"
+    },
+    "sliders": []
+   },
+   "shirt": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     },
+     {
+      "key": "color2",
+      "label": "Узор"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "clothes",
+    "id": "shirt",
+    "name": "Кофточка",
+    "optional": true,
+    "patterns": {
+     "dots": "Горошек",
+     "solid": "Однотонная",
+     "stripes": "Полоски"
+    },
+    "shapes": {
+     "hoodie": "Худи",
+     "tee": "Футболка",
+     "vest": "Жилетка"
+    },
+    "sliders": []
+   },
+   "shoes": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "clothes",
+    "icon": "shoe",
+    "id": "shoes",
+    "name": "Обувь",
+    "optional": false,
+    "patterns": {},
+    "shapes": {
+     "barefoot": "Босиком",
+     "boots": "Ботинки",
+     "heels": "Туфли на каблуке",
+     "highboots": "Сапоги",
+     "loafers": "Туфли",
+     "sandals": "Сандалии",
+     "slippers": "Тапочки",
+     "sneakers": "Кеды"
+    },
+    "sliders": []
+   },
+   "skin": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Тон кожи",
+      "palette": "skin"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "drop",
+    "id": "skin",
+    "name": "Кожа",
+    "optional": false,
+    "patterns": {
+     "blush": "Румянец",
+     "freckles": "Веснушки",
+     "mole": "Родинка",
+     "plain": "Без румянца",
+     "rosy": "Яркий румянец"
+    },
+    "shapes": {},
+    "sliders": [
+     {
+      "default": 40,
+      "fmt": "",
+      "id": "blush",
+      "label": "Румянец",
+      "max": 100,
+      "min": 0,
+      "unit": ""
+     }
+    ]
+   },
+   "tail": {
+    "anim": [
+     {
+      "default": 1.0,
+      "id": "idle",
+      "label": "Покачивание в покое",
+      "type": "toggle"
+     },
+     {
+      "default": 35,
+      "id": "amp",
+      "label": "Амплитуда",
+      "max": 100,
+      "min": 0,
+      "type": "slider"
+     },
+     {
+      "default": 1.0,
+      "id": "wag",
+      "label": "Виляет при радости",
+      "type": "toggle"
+     },
+     {
+      "default": 0.0,
+      "id": "droop",
+      "label": "Опускается при грусти",
+      "type": "toggle"
+     }
+    ],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Основной"
+     },
+     {
+      "key": "color2",
+      "label": "Кончик"
+     }
+    ],
+    "gradient": true,
+    "group": "body",
+    "icon": "tail",
+    "id": "tail",
+    "name": "Хвост",
+    "optional": false,
+    "patterns": {
+     "rings": "Кольца",
+     "solid": "Однотонный",
+     "stripes": "Полосы",
+     "tip": "Светлый кончик"
+    },
+    "shapes": {
+     "fluffy": "Пушистый",
+     "ringed": "Кольцами",
+     "short": "Короткий",
+     "thin": "Тонкий",
+     "three": "Три хвоста",
+     "tuft": "Кисточкой"
+    },
+    "sliders": [
+     {
+      "default": 70,
+      "fmt": "",
+      "id": "length",
+      "label": "Длина",
+      "max": 100,
+      "min": 20,
+      "unit": ""
+     },
+     {
+      "default": 85,
+      "fmt": "",
+      "id": "fluff",
+      "label": "Пушистость",
+      "max": 100,
+      "min": 0,
+      "unit": ""
+     },
+     {
+      "default": 18,
+      "fmt": "",
+      "id": "bend",
+      "label": "Изгиб",
+      "max": 40,
+      "min": -40,
+      "unit": "°"
+     },
+     {
+      "default": 40,
+      "fmt": "",
+      "id": "base",
+      "label": "У основания",
+      "max": 100,
+      "min": 0,
+      "unit": ""
+     },
+     {
+      "default": 0,
+      "fmt": "side",
+      "id": "side",
+      "label": "Положение",
+      "max": 100,
+      "min": -100,
+      "unit": ""
+     }
+    ]
+   },
+   "top": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     },
+     {
+      "key": "color2",
+      "label": "Узор"
+     }
+    ],
+    "gradient": true,
+    "group": "clothes",
+    "icon": "clothes",
+    "id": "top",
+    "legacy": "clothes",
+    "name": "Верх",
+    "optional": false,
+    "patterns": {
+     "dots": "Горошек",
+     "solid": "Однотонный",
+     "stripes": "Полоски"
+    },
+    "shapes": {
+     "blouse": "Блузка",
+     "crop": "Топ",
+     "dress": "Платье",
+     "formal": "Рубашка с галстуком",
+     "hoodie": "Худи",
+     "jersey": "Спортивная майка",
+     "longsleeve": "Лонгслив",
+     "overalls": "Комбинезон",
+     "polo": "Поло",
+     "shirt": "Рубашка",
+     "sundress": "Сарафан",
+     "sweater": "Свитер",
+     "tank": "Майка",
+     "tshirt": "Футболка",
+     "turtleneck": "Водолазка"
+    },
+    "sliders": []
+   },
+   "whiskers": {
+    "anim": [],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Цвет"
+     }
+    ],
+    "gradient": false,
+    "group": "head",
+    "icon": "whisker",
+    "id": "whiskers",
+    "name": "Усы",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "curly": "Завитками",
+     "straight": "Прямые"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "length",
+      "label": "Длина",
+      "max": 160,
+      "min": 40,
+      "unit": "%"
+     },
+     {
+      "default": 3,
+      "fmt": "",
+      "id": "count",
+      "label": "Сколько",
+      "max": 4,
+      "min": 1,
+      "unit": ""
+     }
+    ]
+   },
+   "wings": {
+    "anim": [
+     {
+      "default": 1.0,
+      "id": "flap",
+      "label": "Взмахи",
+      "type": "toggle"
+     },
+     {
+      "default": 40,
+      "id": "amp",
+      "label": "Амплитуда",
+      "max": 100,
+      "min": 0,
+      "type": "slider"
+     }
+    ],
+    "badge": null,
+    "colors": [
+     {
+      "key": "color",
+      "label": "Крыло"
+     },
+     {
+      "key": "color2",
+      "label": "Перепонка"
+     }
+    ],
+    "gradient": true,
+    "group": "body",
+    "icon": "wing",
+    "id": "wings",
+    "name": "Крылья",
+    "optional": true,
+    "patterns": {},
+    "shapes": {
+     "bat": "Перепончатые",
+     "fairy": "Феи",
+     "feather": "Пёрышки",
+     "small": "Маленькие"
+    },
+    "sliders": [
+     {
+      "default": 100,
+      "fmt": "",
+      "id": "size",
+      "label": "Размер",
+      "max": 160,
+      "min": 60,
+      "unit": "%"
+     },
+     {
+      "default": 60,
+      "fmt": "",
+      "id": "spread",
+      "label": "Размах",
+      "max": 100,
+      "min": 0,
+      "unit": ""
+     }
+    ]
+   }
+  },
+  "poses": [
+   {
+    "id": "stand",
+    "name": "Стоит"
+   },
+   {
+    "id": "wave",
+    "name": "Машет"
+   },
+   {
+    "id": "point",
+    "name": "Указывает"
+   },
+   {
+    "id": "think",
+    "name": "Думает"
+   },
+   {
+    "id": "hips",
+    "name": "Руки в бока"
+   },
+   {
+    "id": "shrug",
+    "name": "Пожимает"
+   },
+   {
+    "id": "jump",
+    "name": "Прыжок"
+   },
+   {
+    "id": "sit",
+    "name": "Сидит"
+   }
+  ],
+  "species": {
+   "fox": {
+    "defaults": {
+     "backpack": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "classic"
+     },
+     "brows": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "thick": 100.0,
+       "tilt": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "style"
+     },
+     "ears": {
+      "anim": {
+       "twitch": 1.0
+      },
+      "color": null,
+      "color2": "#fbe3cf",
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 115,
+       "spread": 0.0,
+       "tilt": 0.0
+      },
+      "pattern": "solid",
+      "shape": "tall"
+     },
+     "eyes": {
+      "anim": {},
+      "color": "#7a4a22",
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "almond"
+     },
+     "fangs": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "small"
+     },
+     "fur": {
+      "anim": {},
+      "color": null,
+      "color2": "#fff4e6",
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "legs": 100.0,
+       "width": 100.0
+      },
+      "pattern": "belly",
+      "shape": "pear"
+     },
+     "glasses": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "round"
+     },
+     "hat": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "beanie"
+     },
+     "head": {
+      "anim": {},
+      "color": "#e0622a",
+      "color2": "#fff4e6",
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "cheeks": 50.0,
+       "size": 100.0
+      },
+      "pattern": "mask",
+      "shape": "pointy"
+     },
+     "headphones": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "over"
+     },
+     "mouth": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "smile"
+     },
+     "muzzle": {
+      "anim": {},
+      "color": "#fff4e6",
+      "color2": "#2b2224",
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "nose": 100.0,
+       "size": 100.0
+      },
+      "pattern": "solid",
+      "shape": "snout"
+     },
+     "paws": {
+      "anim": {},
+      "color": "#3a2522",
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0
+      },
+      "pattern": "solid",
+      "shape": "mitten"
+     },
+     "scarf": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "knit"
+     },
+     "shirt": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "tee"
+     },
+     "tail": {
+      "anim": {
+       "amp": 35.0,
+       "droop": 0.0,
+       "idle": 1.0,
+       "wag": 1.0
+      },
+      "color": null,
+      "color2": "#fff4e6",
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "base": 40.0,
+       "bend": 18.0,
+       "fluff": 85.0,
+       "length": 70.0,
+       "side": 0.0
+      },
+      "pattern": "tip",
+      "shape": "fluffy"
+     },
+     "whiskers": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {
+       "count": 3.0,
+       "length": 100.0
+      },
+      "pattern": "solid",
+      "shape": "straight"
+     },
+     "wings": {
+      "anim": {
+       "amp": 40.0,
+       "flap": 1.0
+      },
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {
+       "size": 100.0,
+       "spread": 60.0
+      },
+      "pattern": "solid",
+      "shape": "bat"
+     }
+    },
+    "id": "fox",
+    "kind": "animal",
+    "name": "Лиса",
+    "parts": [
+     "head",
+     "ears",
+     "eyes",
+     "brows",
+     "muzzle",
+     "whiskers",
+     "mouth",
+     "fangs",
+     "fur",
+     "paws",
+     "tail",
+     "wings",
+     "scarf",
+     "backpack",
+     "shirt",
+     "glasses",
+     "headphones",
+     "hat"
+    ]
+   },
+   "person": {
+    "defaults": {
+     "backpack": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "classic"
+     },
+     "bag": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "crossbody"
+     },
+     "beard": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "stubble"
+     },
+     "body": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "head": 100.0,
+       "legs": 100.0,
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "slim"
+     },
+     "bottom": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {},
+      "pattern": "solid",
+      "shape": "pants"
+     },
+     "brows": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "thick": 100.0,
+       "tilt": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "style"
+     },
+     "earrings": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "stud"
+     },
+     "eyes": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "round"
+     },
+     "face": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "oval"
+     },
+     "glasses": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "round"
+     },
+     "hair": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "none"
+     },
+     "hair_back": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {},
+      "pattern": "solid",
+      "shape": "auto"
+     },
+     "hair_fringe": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {},
+      "pattern": "solid",
+      "shape": "auto"
+     },
+     "hat": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "beanie"
+     },
+     "headphones": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "over"
+     },
+     "jacket": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "open"
+     },
+     "mouth": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "smile"
+     },
+     "neck": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "tie"
+     },
+     "nose": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "size": 100.0,
+       "y": 0.0
+      },
+      "pattern": "solid",
+      "shape": "style"
+     },
+     "ponytail": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {
+       "length": 100.0
+      },
+      "pattern": "solid",
+      "shape": "high"
+     },
+     "scarf": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": false,
+      "p": {},
+      "pattern": "solid",
+      "shape": "knit"
+     },
+     "shoes": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {},
+      "pattern": "solid",
+      "shape": "sneakers"
+     },
+     "skin": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {
+       "blush": 40.0
+      },
+      "pattern": "blush",
+      "shape": ""
+     },
+     "top": {
+      "anim": {},
+      "color": null,
+      "color2": null,
+      "grad": false,
+      "grad_at": 60.0,
+      "on": true,
+      "p": {},
+      "pattern": "solid",
+      "shape": "tshirt"
+     }
+    },
+    "id": "person",
+    "kind": "human",
+    "name": "Человек",
+    "parts": [
+     "face",
+     "skin",
+     "eyes",
+     "brows",
+     "nose",
+     "mouth",
+     "hair",
+     "hair_fringe",
+     "hair_back",
+     "ponytail",
+     "beard",
+     "body",
+     "top",
+     "bottom",
+     "shoes",
+     "jacket",
+     "scarf",
+     "neck",
+     "bag",
+     "backpack",
+     "glasses",
+     "earrings",
+     "headphones",
+     "hat"
+    ]
+   }
+  }
+ },
  "GET /api/characters": [],
+ "GET /api/characters/c1": {
+  "accessories": [],
+  "blink": true,
+  "body": {
+   "color": "#2a2b2f",
+   "color2": null,
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "regular"
+  },
+  "clothes": {
+   "color": "#4c7dff",
+   "color2": "#3a3d44",
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "tshirt"
+  },
+  "created": 1765000000.0,
+  "emotion": "neutral",
+  "eyes": {
+   "color": "#4a3426",
+   "color2": null,
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "round"
+  },
+  "hair": {
+   "color": "#2b2224",
+   "color2": null,
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "bob"
+  },
+  "head": {
+   "color": "#efc3a4",
+   "color2": null,
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "oval"
+  },
+  "id": "c1",
+  "kind": "human",
+  "lipsync": true,
+  "mouth": {
+   "color": "#c8615e",
+   "color2": null,
+   "dx": 0.0,
+   "dy": 0.0,
+   "scale": 1.0,
+   "variant": "smile"
+  },
+  "name": "Аня",
+  "parts": {
+   "backpack": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "classic"
+   },
+   "bag": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "crossbody"
+   },
+   "beard": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "stubble"
+   },
+   "body": {
+    "anim": {},
+    "color": "#2a2b2f",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "head": 100.0,
+     "legs": 100.0,
+     "size": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "regular"
+   },
+   "bottom": {
+    "anim": {},
+    "color": "#3a3d44",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {},
+    "pattern": "solid",
+    "shape": "pants"
+   },
+   "brows": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "thick": 100.0,
+     "tilt": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "style"
+   },
+   "earrings": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "stud"
+   },
+   "eyes": {
+    "anim": {},
+    "color": "#4a3426",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "size": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "round"
+   },
+   "face": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "size": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "oval"
+   },
+   "glasses": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "round"
+   },
+   "hair": {
+    "anim": {},
+    "color": "#2b2224",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "size": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "bob"
+   },
+   "hair_back": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {},
+    "pattern": "solid",
+    "shape": "auto"
+   },
+   "hair_fringe": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {},
+    "pattern": "solid",
+    "shape": "auto"
+   },
+   "hat": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "beanie"
+   },
+   "headphones": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "over"
+   },
+   "jacket": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "open"
+   },
+   "mouth": {
+    "anim": {},
+    "color": "#c8615e",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "size": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "smile"
+   },
+   "neck": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "tie"
+   },
+   "nose": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "size": 100.0,
+     "y": 0.0
+    },
+    "pattern": "solid",
+    "shape": "style"
+   },
+   "ponytail": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {
+     "length": 100.0
+    },
+    "pattern": "solid",
+    "shape": "high"
+   },
+   "scarf": {
+    "anim": {},
+    "color": null,
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": false,
+    "p": {},
+    "pattern": "solid",
+    "shape": "knit"
+   },
+   "shoes": {
+    "anim": {},
+    "color": "#2a2b2f",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {},
+    "pattern": "solid",
+    "shape": "sneakers"
+   },
+   "skin": {
+    "anim": {},
+    "color": "#efc3a4",
+    "color2": null,
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {
+     "blush": 40.0
+    },
+    "pattern": "blush",
+    "shape": ""
+   },
+   "top": {
+    "anim": {},
+    "color": "#4c7dff",
+    "color2": "#446bdd",
+    "grad": false,
+    "grad_at": 60.0,
+    "on": true,
+    "p": {},
+    "pattern": "solid",
+    "shape": "tshirt"
+   }
+  },
+  "pose": "stand",
+  "schema_version": 2,
+  "seed": 0,
+  "species": "person",
+  "style": "flat",
+  "updated": 1765000000.0,
+  "volume": true
+ },
  "GET /api/characters/c1/portraits": {
   "character_id": "c1",
   "selected": null,
@@ -1340,7 +3893,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796682343.6873085,
+   "created": 1796682824.85075,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -1359,13 +3912,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796682343.6873085,
+   "updated": 1796682824.85075,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796682343.6869397,
+   "created": 1796682824.8502302,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -1403,14 +3956,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796682343.6869397,
+   "updated": 1796682824.8502302,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796682343.6869397,
+  "created": 1796682824.8502302,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1448,7 +4001,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796682343.6869397,
+  "updated": 1796682824.8502302,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -1566,7 +4119,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796682343.6869397
+   "updated": 1796682824.8502302
   },
   "voice": [],
   "words": [
@@ -1639,7 +4192,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796682343.6873085,
+  "created": 1796682824.85075,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1658,13 +4211,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796682343.6873085,
+  "updated": 1796682824.85075,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796682343.686681,
+   "created": 1796682824.8499408,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -1672,7 +4225,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796682343.6869397,
+     "created": 1796682824.8502302,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1710,13 +4263,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796682343.6869397,
+     "updated": 1796682824.8502302,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796682343.6873085,
+     "created": 1796682824.85075,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1735,7 +4288,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796682343.6873085,
+     "updated": 1796682824.85075,
      "video_mtime": null
     }
    ],
@@ -1745,7 +4298,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796682343.686681,
+  "created": 1796682824.8499408,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -1753,7 +4306,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796682343.6869397,
+    "created": 1796682824.8502302,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1791,13 +4344,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796682343.6869397,
+    "updated": 1796682824.8502302,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796682343.6873085,
+    "created": 1796682824.85075,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1816,7 +4369,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796682343.6873085,
+    "updated": 1796682824.85075,
     "video_mtime": null
    }
   ],

@@ -64,6 +64,7 @@ export const ICONS: Record<string, string> = {
   "img":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"2\"/><path d=\"M21 16l-5-5-9 9\"/>",
   "wand":"<path d=\"M4 20L16 8M14 4v2M18 8h2M17 3l-1 1M20 6l-1 1M12 6h0\"/><path d=\"M15 9l-2-2\"/>",
   "heart":"<path d=\"M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z\"/>",
+  "dice":"<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3.5\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"0.9\"/><circle cx=\"15.5\" cy=\"8.5\" r=\"0.9\"/><circle cx=\"12\" cy=\"12\" r=\"0.9\"/><circle cx=\"8.5\" cy=\"15.5\" r=\"0.9\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"0.9\"/>",
   "grid":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>",
 };
 

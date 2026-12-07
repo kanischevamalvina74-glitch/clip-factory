@@ -103,6 +103,7 @@ export const api = {
   }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),
   deleteSeries: (id: string) => req<{ ok: boolean; removed: number }>(`/api/series/${id}`, { method: "DELETE" }),
+  projects: () => req<Project[]>("/api/projects"),
   project: (id: string) => req<Project>(`/api/projects/${id}`),
   deleteProject: (id: string) => req<{ ok: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),
   regenerate: (id: string, hint?: string) =>

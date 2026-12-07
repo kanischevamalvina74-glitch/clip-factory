@@ -59,6 +59,8 @@ export const charApi = {
       method: "POST",
       body: json({ character: wire(character), part }),
     }),
+  speciesThumb: (species: string, style: string) =>
+    req<{ svg: string }>(`/api/character/species-thumb/${species}?${new URLSearchParams({ style })}`),
   referenceUrl: (id: string) => `${CORE_URL}/api/characters/${id}/reference.png`,
   fromPhoto: (f: File, style: string) => {
     const fd = new FormData();
