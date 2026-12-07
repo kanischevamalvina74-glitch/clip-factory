@@ -33,6 +33,7 @@ from .uploads import UPLOAD_CHUNK, read_upload, save_upload  # noqa: F401
 from .voices import VoiceManager, clamp_speed, length_scale
 from .character.animate import CharacterUse
 from .broll import StockVideo
+from .translate import LANG_TAGS, LANGS, langs_public, translate_script
 from .editor_api import make_router as editor_router, rendered_meta
 from .library_api import make_router as library_router, require_track, require_voice
 from .setup_api import make_router as setup_router
@@ -49,6 +50,11 @@ from .live.pipeline import LivePipeline
 from .live.vram import Cancelled, LiveUnavailable
 
 log = logging.getLogger("clipfactory")
+
+
+class TranslateIn(BaseModel):
+    lang: str = Field(..., pattern=r"^[a-z]{2}$")
+    voice: Optional[str] = None  # None — голос языка по умолчанию; "none" — без озвучки
 
 
 class SeriesIn(BaseModel):
@@ -182,16 +188,16 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     groq_pick: dict = {}
     local_whisper = local_whisper or LocalWhisper(data / "models" / "whisper")
 
-    def word_timer() -> WordTimer:
+    def word_timer(language: str = "ru") -> WordTimer:
         """Время слов субтитров по текущим настройкам: свой Whisper, затем Groq (если включён)."""
         st = settings.load()
         groq = None
         if st.cloud.whisper_captions and keystore.get("groq"):
             from .cloud import groq_words
 
-            def groq(wav: Path) -> list[dict]:
-                return groq_words(cloud_http, keystore.get("groq"), wav)
-        return WordTimer(data / "cache" / "words", local_whisper, st.asr.local, st.asr.model, groq)
+            def groq(wav: Path, lang: str = "ru") -> list[dict]:
+                return groq_words(cloud_http, keystore.get("groq"), wav, language=lang)
+        return WordTimer(data / "cache" / "words", local_whisper, st.asr.local, st.asr.model, groq, language)
 
     if isinstance(live, LivePipeline):
         live.word_timer = word_timer
@@ -335,7 +341,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                                   stage="Сборка видео")
             timer = None
             if composer is not None and not extra:
-                timer = None if preview else word_timer()
+                timer = None if preview else word_timer(composer.edit.lang)
                 extra = {"composer": composer, "tts2": tts2, "word_timer": timer if timer and timer.enabled else None}
             render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
@@ -547,6 +553,87 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 continue
             queued.append(enqueue(p["id"])["id"])
         return {"queued": len(queued), "skipped": len(skipped), "jobs": queued}
+
+    # ---------- перевод ----------
+    def translate_into(pid: str, src_script: dict, lang: str) -> None:
+        if not store.get_project(pid):
+            return
+        try:
+            p = store.get_project(pid) or {}
+            ed = ProjectEdit.model_validate(p.get("edit") or {})
+            res = translate_script(llm(), Script.model_validate(src_script), lang, ed.cover.title,
+                                   [st.text for st in ed.stickers])
+            if not store.get_project(pid):
+                return
+            stickers = [st.model_copy(update={"text": t}) for st, t in zip(ed.stickers, res.stickers)]
+            ed = ed.model_copy(update={"cover": ed.cover.model_copy(update={"title": res.cover_title}),
+                                       "stickers": stickers})
+            store.update_project(pid, title=f"{res.script.title[:110]} · {LANG_TAGS[lang]}",
+                                 script=res.script.model_dump(), edit=ed.model_dump(), state="draft", error=None)
+        except Exception as e:  # noqa: BLE001
+            if not isinstance(e, (LLMError, ValueError)):
+                log.exception("translation failed")
+            else:
+                log.warning("translation failed: %s", str(e)[:300])
+            if store.get_project(pid):
+                store.update_project(pid, state="error", error=human_error(e)[:500])
+
+    def translation_voice(body: TranslateIn) -> str:
+        if body.lang not in LANGS:
+            raise HTTPException(400, "Этот язык пока не поддерживается")
+        voice = body.voice or LANGS[body.lang][2]
+        if voice != "none":
+            require_voice(voices, voice)
+        return voice
+
+    def copy_translated(p: dict, lang: str, voice: str, series_id: Optional[str]) -> dict:
+        try:
+            ed = ProjectEdit.model_validate(p.get("edit") or {})
+        except ValidationError:
+            ed = ProjectEdit()
+        # время слов и раскладка рендера — от русской озвучки; второй голос диалога — русский
+        ed = ed.model_copy(update={"rendered": None, "words": None, "voice2_id": None, "lang": lang,
+                                   "source_id": p["id"]})
+        audio = {**(p.get("audio") or {}), "voice_id": voice}
+        title = f"{(p.get('title') or '')[:100]} · {LANG_TAGS[lang]}"
+        np = store.create_project(title=title, theme=p.get("theme") or "", series_id=series_id, state="generating",
+                                  audio=audio, character=p.get("character"), length_s=p.get("length_s"))
+        store.update_project(np["id"], edit=ed.model_dump())
+        for f in (data / "uploads").glob(f"music_{p['id']}.*"):  # свой трек — тот же
+            shutil.copyfile(f, f.with_name(f"music_{np['id']}{f.suffix}"))
+        gen_pool.submit(translate_into, np["id"], p["script"], lang)
+        return store.get_project(np["id"]) or np
+
+    @app.get("/api/translate/langs")
+    def translate_langs():
+        return {"langs": langs_public(), "voices": {k: voices.installed(v[2]) for k, v in LANGS.items()}}
+
+    @app.post("/api/projects/{pid}/translate")
+    def translate_project(pid: str, body: TranslateIn):
+        p = store.get_project(pid)
+        if not p:
+            raise HTTPException(404, "Ролик не найден")
+        if not p.get("script"):
+            raise HTTPException(409, "Сначала нужен сценарий")
+        voice = translation_voice(body)
+        return copy_translated(p, body.lang, voice, p.get("series_id"))
+
+    @app.post("/api/series/{sid}/translate")
+    def translate_series(sid: str, body: TranslateIn):
+        """Новая серия на другом языке: копии роликов со сценарием, перевод идёт в фоне."""
+        sr = store.get_series(sid)
+        if not sr:
+            raise HTTPException(404, "Серия не найдена")
+        voice = translation_voice(body)
+        src = [p for p in store.list_projects(sid) if p.get("script")]
+        if not src:
+            raise HTTPException(409, "В серии нет готовых сценариев")
+        theme = f"{sr['theme'][:480]} · {LANG_TAGS[body.lang]}"
+        new = store.create_series(theme, len(src), sr.get("length_s") or 30, None if voice == "none" else voice)
+        for p in src:
+            copy_translated(store.get_project(p["id"]) or p, body.lang, voice, new["id"])
+        return {**new, "projects": store.list_projects(new["id"]), "voice_installed":
+                voice == "none" or voices.installed(voice)}
 
     @app.delete("/api/series/{sid}")
     def delete_series(sid: str):

@@ -178,6 +178,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
                   </span>
                 </div>
                 <SeriesBatch s={s} onDone={load} onError={setActionErr} />
+                <SeriesTranslate s={s} onDone={load} onError={setActionErr} />
                 <MoreMenu
                   label="Действия с серией"
                   items={[
@@ -291,6 +292,61 @@ export function SeriesBatch({
           Скачать архив · {ready} из {s.projects.length}
         </a>
       )}
+    </div>
+  );
+}
+
+/** Перевод серии: новая серия на выбранном языке, сценарии переводит та же модель, что их пишет. */
+export function SeriesTranslate({
+  s,
+  onDone,
+  onError,
+}: {
+  s: Series & { projects: Project[] };
+  onDone: () => void;
+  onError: (msg: string | null) => void;
+}) {
+  const [langs, setLangs] = useState<{ id: string; name: string; voice: string }[]>([]);
+  const [lang, setLang] = useState("en");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    editorApi
+      .translateLangs()
+      .then((r) => setLangs(r.langs))
+      .catch(() => setLangs([]));
+  }, []);
+  if (!langs.length || !s.projects.some((p) => p.script)) return null;
+  const go = async () => {
+    setBusy(true);
+    onError(null);
+    setNote(null);
+    try {
+      const r = await editorApi.translateSeries(s.id, lang);
+      if (!r.voice_installed) {
+        const name = langs.find((l) => l.id === lang)?.name ?? lang;
+        setNote(`Перевод идёт. Для озвучки скачайте голос языка «${name}» в «Настройках» → «Голоса».`);
+      }
+      onDone();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="row" style={{ gap: 6 }}>
+      <select aria-label="Язык перевода" value={lang} onChange={(e) => setLang(e.target.value)} disabled={busy}>
+        {langs.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn small" disabled={busy} onClick={() => void go()} title="Новая серия с переводом всех роликов">
+        {busy ? "Перевожу…" : "Перевести"}
+      </button>
+      {note && <span className="faint small">{note}</span>}
     </div>
   );
 }

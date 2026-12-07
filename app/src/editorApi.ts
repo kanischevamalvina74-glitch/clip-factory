@@ -260,6 +260,15 @@ export const editorApi = {
     ),
   coverUrl: (id: string, scale: number, bust: string | number, download = false) =>
     `${CORE_URL}${P(id)}/cover.jpg?scale=${scale}&v=${encodeURIComponent(String(bust))}${download ? "&download=true" : ""}`,
+  translateLangs: () =>
+    req<{ langs: { id: string; name: string; voice: string }[]; voices: Record<string, boolean> }>("/api/translate/langs"),
+  translateSeries: (sid: string, lang: string) =>
+    req<{ id: string; voice_installed: boolean }>(`/api/series/${encodeURIComponent(sid)}/translate`, {
+      method: "POST",
+      body: body({ lang }),
+    }),
+  translateProject: (id: string, lang: string) =>
+    req<StudioProject>(`${P(id)}/translate`, { method: "POST", body: body({ lang }) }),
   seriesExport: (sid: string) => req<SeriesExport>(`/api/series/${encodeURIComponent(sid)}/export`),
   seriesZipUrl: (sid: string) => `${CORE_URL}/api/series/${encodeURIComponent(sid)}/export.zip`,
   renderSeries: (sid: string, onlyMissing = true) =>
