@@ -44,6 +44,6 @@ def _postgres_db(monkeypatch):
     import psycopg
 
     with psycopg.connect(PG_TEST_URL, autocommit=True) as c:
-        c.execute("DROP TABLE IF EXISTS jobs, projects, series, workers")
+        c.execute("DROP TABLE IF EXISTS jobs, projects, series, workers, users, sessions")
     monkeypatch.setenv("CLIPFACTORY_DATABASE_URL", PG_TEST_URL)
     yield

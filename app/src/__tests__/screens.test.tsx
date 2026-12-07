@@ -88,6 +88,61 @@ describe("Оболочка приложения", () => {
   });
 });
 
+describe("Аккаунты веб-версии", () => {
+  it("без входа показывает форму, после входа — приложение и «Выйти»", async () => {
+    const user = {
+      id: "u1",
+      email: "anna@example.com",
+      name: "Анна",
+      admin: false,
+    };
+    core.on("GET /api/auth/me", { enabled: true, user: null, signup: true });
+    core.on("POST /api/auth/login", () => ({ user }));
+    core.on("POST /api/auth/logout", { ok: true });
+    open("series");
+    const form = await screen.findByRole("form", { name: "Вход" });
+    fireEvent.change(within(form).getByLabelText("Email"), {
+      target: { value: "anna@example.com" },
+    });
+    fireEvent.change(within(form).getByLabelText("Пароль"), {
+      target: { value: "секрет-123" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Войти" }));
+    expect(await screen.findByText("anna@example.com")).toBeTruthy();
+    expect(core.sent("POST /api/auth/login")[0].body).toEqual({
+      email: "anna@example.com",
+      password: "секрет-123",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Выйти" }));
+    expect(await screen.findByRole("form", { name: "Вход" })).toBeTruthy();
+  });
+
+  it("ошибка входа видна, регистрация переключается", async () => {
+    core.on("GET /api/auth/me", { enabled: true, user: null, signup: true });
+    core.on(
+      "POST /api/auth/login",
+      () =>
+        new Response(JSON.stringify({ detail: "Неверный email или пароль" }), {
+          status: 401,
+        }),
+    );
+    open("series");
+    const form = await screen.findByRole("form", { name: "Вход" });
+    fireEvent.change(within(form).getByLabelText("Email"), {
+      target: { value: "a@b.ru" },
+    });
+    fireEvent.change(within(form).getByLabelText("Пароль"), {
+      target: { value: "xxxxxxxx" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Войти" }));
+    expect(await screen.findByText("Неверный email или пароль")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /зарегистрироваться/ }));
+    expect(
+      await screen.findByRole("form", { name: "Регистрация" }),
+    ).toBeTruthy();
+  });
+});
+
 describe("Серии", () => {
   it("показывает серии ядра и создаёт новую", async () => {
     const created: unknown[] = [];

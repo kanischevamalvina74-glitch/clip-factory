@@ -1,6 +1,7 @@
 """База: серии, проекты (ролики) и очередь рендера. SQLite на компьютере или PostgreSQL на сервере (db.py)."""
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 import threading
@@ -33,6 +34,11 @@ CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, created);
 
 LEGACY_SCRIPT_ERROR = ("Модель не справилась со сценарием. Нажмите «Перегенерировать» "
                        "или выберите модель покрупнее в «Настройках».")
+
+
+# Владелец текущего запроса (аккаунты веб-версии, accounts.py). None — без входа (настольная версия) или фоновая
+# работа (воркер, генерация): тогда Store видит всё.
+OWNER: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("clipfactory_owner", default=None)
 
 
 def _id() -> str:
@@ -78,6 +84,10 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN live TEXT")
             if "length_s" not in cols:  # миграция: длительность для перегенерации
                 self._db.execute("ALTER TABLE projects ADD COLUMN length_s INTEGER")
+            if "owner" not in cols:  # миграция: владелец ролика (аккаунты веб-версии)
+                self._db.execute("ALTER TABLE projects ADD COLUMN owner TEXT")
+            if "owner" not in self._db.columns("series"):
+                self._db.execute("ALTER TABLE series ADD COLUMN owner TEXT")
             if "edit" not in cols:  # миграция: монтаж редактора (формат, субтитры, стикеры, бит) — JSON ProjectEdit
                 self._db.execute("ALTER TABLE projects ADD COLUMN edit TEXT")
             jcols = self._db.columns("jobs")
@@ -105,15 +115,24 @@ class Store:
     # --- series ---
     def create_series(self, theme: str, count: int, length_s: int, voice: Optional[str]) -> dict:
         sid = _id()
-        self._x("INSERT INTO series VALUES (?,?,?,?,?,?)", (sid, theme, count, length_s, voice, time.time()))
+        self._x("INSERT INTO series (id, theme, count, length_s, voice, created, owner) VALUES (?,?,?,?,?,?,?)",
+                (sid, theme, count, length_s, voice, time.time(), OWNER.get()))
         return self.get_series(sid)
 
+    @staticmethod
+    def _mine(alias: str = "") -> tuple[str, tuple]:
+        """Условие «только записи владельца запроса»; без владельца — всё."""
+        owner = OWNER.get()
+        return (f" AND {alias}owner=?", (owner,)) if owner else ("", ())
+
     def get_series(self, sid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM series WHERE id=?", (sid,))
+        cond, args = self._mine()
+        rows = self._q(f"SELECT * FROM series WHERE id=?{cond}", (sid, *args))
         return rows[0] if rows else None
 
     def list_series(self) -> list[dict]:
-        return self._q("SELECT * FROM series ORDER BY created DESC")
+        cond, args = self._mine()
+        return self._q(f"SELECT * FROM series WHERE 1=1{cond} ORDER BY created DESC", args)
 
     def set_series_count(self, sid: str, count: int) -> None:
         self._x("UPDATE series SET count=? WHERE id=?", (count, sid))
@@ -126,22 +145,28 @@ class Store:
                        script: Optional[dict] = None, state: str = "draft", audio: Optional[dict] = None,
                        character: Optional[dict] = None, length_s: Optional[int] = None) -> dict:
         pid, now = _id(), time.time()
+        owner = OWNER.get()
+        if owner is None and series_id:  # фоновая работа: ролик принадлежит владельцу серии
+            rows = self._q("SELECT owner FROM series WHERE id=?", (series_id,))
+            owner = rows[0]["owner"] if rows else None
         self._x("INSERT INTO projects (id, series_id, theme, title, script, state, created, updated, audio, character, "
-                "length_s) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "length_s, owner) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, series_id, theme, title, json.dumps(script, ensure_ascii=False) if script else None,
                  state, now, now, json.dumps(audio, ensure_ascii=False) if audio else None,
-                 json.dumps(character, ensure_ascii=False) if character else None, length_s))
+                 json.dumps(character, ensure_ascii=False) if character else None, length_s, owner))
         return self.get_project(pid)
 
     def get_project(self, pid: str) -> Optional[dict]:
-        rows = self._q("SELECT * FROM projects WHERE id=?", (pid,))
+        cond, args = self._mine()
+        rows = self._q(f"SELECT * FROM projects WHERE id=?{cond}", (pid, *args))
         return self._decorate(rows[0]) if rows else None
 
     def list_projects(self, series_id: Optional[str] = None) -> list[dict]:
+        cond, args = self._mine()
         if series_id:
-            rows = self._q("SELECT * FROM projects WHERE series_id=? ORDER BY created", (series_id,))
+            rows = self._q(f"SELECT * FROM projects WHERE series_id=?{cond} ORDER BY created", (series_id, *args))
         else:
-            rows = self._q("SELECT * FROM projects ORDER BY created DESC")
+            rows = self._q(f"SELECT * FROM projects WHERE 1=1{cond} ORDER BY created DESC", args)
         return [self._decorate(r) for r in rows]
 
     def update_project(self, pid: str, **fields: Any) -> Optional[dict]:
@@ -341,6 +366,7 @@ class Store:
         return bool(rows and rows[0]["cancel"])
 
     def queue(self) -> list[dict]:
+        cond, args = self._mine("p.")
         return self._q("SELECT j.*, p.title FROM jobs j JOIN projects p ON p.id=j.project_id "
-                       "WHERE j.status IN ('queued','rendering') OR j.updated > ? ORDER BY j.created DESC LIMIT 30",
-                       (time.time() - 3600,))
+                       f"WHERE (j.status IN ('queued','rendering') OR j.updated > ?){cond} "
+                       "ORDER BY j.created DESC LIMIT 30", (time.time() - 3600, *args))

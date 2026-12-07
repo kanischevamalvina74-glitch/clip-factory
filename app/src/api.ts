@@ -21,6 +21,8 @@ import type {
   VoiceProfile,
   VoicesInfo,
   WorkersInfo,
+  AuthMe,
+  AuthUser,
 } from "./types";
 
 export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
@@ -51,6 +53,21 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
+  authMe: () =>
+    req<AuthMe>("/api/auth/me").catch((e: Error) => {
+      // старое ядро без аккаунтов — значит, входа нет
+      if (e.message === "404" || e.message === "Not Found") return { enabled: false, user: null, signup: false };
+      throw e;
+    }),
+  login: (email: string, password: string) =>
+    req<{ user: AuthUser }>("/api/auth/login", { method: "POST", body: json({ email, password }), credentials: "include" }),
+  register: (email: string, password: string, name: string) =>
+    req<{ user: AuthUser }>("/api/auth/register", {
+      method: "POST",
+      body: json({ email, password, name }),
+      credentials: "include",
+    }),
+  logout: () => req<{ ok: boolean }>("/api/auth/logout", { method: "POST", credentials: "include" }),
   health: () => req<{ ok: boolean; version: string; provider: string; model: string }>("/api/health"),
   settings: () => req<Settings>("/api/settings"),
   asr: () => req<AsrStatus>("/api/asr"),

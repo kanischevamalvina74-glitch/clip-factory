@@ -45,6 +45,20 @@ export interface WorkersInfo {
   queued: number;
 }
 
+/** Аккаунт веб-версии (GET /api/auth/me). В настольной версии enabled=false — входа нет. */
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  admin: boolean;
+}
+
+export interface AuthMe {
+  enabled: boolean;
+  user: AuthUser | null;
+  signup: boolean;
+}
+
 export interface Project {
   id: string;
   series_id?: string | null;

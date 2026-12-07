@@ -16,6 +16,11 @@
    }
   ]
  },
+ "GET /api/auth/me": {
+  "enabled": false,
+  "signup": false,
+  "user": null
+ },
  "GET /api/broll/status": {
   "providers": [
    {
@@ -706,9 +711,9 @@
     "id": "torch",
     "install": {
      "auto_install": true,
-     "command": "python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu",
+     "command": "python -m pip install torch --index-url https://download.pytorch.org/whl/cpu",
      "commands": [
-      "python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu"
+      "python -m pip install torch --index-url https://download.pytorch.org/whl/cpu"
      ],
      "python_version": "3.12",
      "steps": [
@@ -734,9 +739,9 @@
     "id": "whisper",
     "install": {
      "auto_install": true,
-     "command": "python3 -m pip install \"faster-whisper>=1.1,<2\"",
+     "command": "python -m pip install \"faster-whisper>=1.1,<2\"",
      "commands": [
-      "python3 -m pip install \"faster-whisper>=1.1,<2\""
+      "python -m pip install \"faster-whisper>=1.1,<2\""
      ],
      "python_version": "3.12",
      "steps": [
@@ -764,10 +769,10 @@
     "id": "live",
     "install": {
      "auto_install": true,
-     "command": "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
+     "command": "python -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
      "commands": [
-      "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
-      "python3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
+      "python -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
+      "python -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
      ],
      "python_version": "3.12",
      "steps": [
@@ -801,10 +806,10 @@
     "id": "live-hq",
     "install": {
      "auto_install": true,
-     "command": "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
+     "command": "python -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
      "commands": [
-      "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
-      "python3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
+      "python -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
+      "python -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
      ],
      "python_version": "3.12",
      "steps": [
@@ -967,7 +972,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796614871.3976426,
+   "created": 1796641926.9645333,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -976,6 +981,7 @@
    "length_s": 30,
    "live": {},
    "music_path": null,
+   "owner": null,
    "preview_job": null,
    "preview_mtime": null,
    "progress": 0.0,
@@ -985,13 +991,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796614871.3976426,
+   "updated": 1796641926.9645333,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796614871.3971765,
+   "created": 1796641926.9641478,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -1000,6 +1006,7 @@
    "length_s": 30,
    "live": {},
    "music_path": null,
+   "owner": null,
    "preview_job": null,
    "preview_mtime": null,
    "progress": 0.0,
@@ -1028,14 +1035,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796614871.3971765,
+   "updated": 1796641926.9641478,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796614871.3971765,
+  "created": 1796641926.9641478,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1044,6 +1051,7 @@
   "length_s": 30,
   "live": {},
   "music_path": null,
+  "owner": null,
   "preview_job": null,
   "preview_mtime": null,
   "progress": 0.0,
@@ -1072,7 +1080,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796614871.3971765,
+  "updated": 1796641926.9641478,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -1190,7 +1198,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796614871.3971765
+   "updated": 1796641926.9641478
   },
   "voice": [],
   "words": [
@@ -1263,7 +1271,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796614871.3976426,
+  "created": 1796641926.9645333,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1272,6 +1280,7 @@
   "length_s": 30,
   "live": {},
   "music_path": null,
+  "owner": null,
   "preview_job": null,
   "preview_mtime": null,
   "progress": 0.0,
@@ -1281,20 +1290,21 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796614871.3976426,
+  "updated": 1796641926.9645333,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796614871.3969257,
+   "created": 1796641926.9639184,
    "id": "s1",
    "length_s": 30,
+   "owner": null,
    "projects": [
     {
      "audio": {},
      "character": {},
-     "created": 1796614871.3971765,
+     "created": 1796641926.9641478,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1303,6 +1313,7 @@
      "length_s": 30,
      "live": {},
      "music_path": null,
+     "owner": null,
      "preview_job": null,
      "preview_mtime": null,
      "progress": 0.0,
@@ -1331,13 +1342,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796614871.3971765,
+     "updated": 1796641926.9641478,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796614871.3976426,
+     "created": 1796641926.9645333,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1346,6 +1357,7 @@
      "length_s": 30,
      "live": {},
      "music_path": null,
+     "owner": null,
      "preview_job": null,
      "preview_mtime": null,
      "progress": 0.0,
@@ -1355,7 +1367,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796614871.3976426,
+     "updated": 1796641926.9645333,
      "video_mtime": null
     }
    ],
@@ -1365,14 +1377,15 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796614871.3969257,
+  "created": 1796641926.9639184,
   "id": "s1",
   "length_s": 30,
+  "owner": null,
   "projects": [
    {
     "audio": {},
     "character": {},
-    "created": 1796614871.3971765,
+    "created": 1796641926.9641478,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1381,6 +1394,7 @@
     "length_s": 30,
     "live": {},
     "music_path": null,
+    "owner": null,
     "preview_job": null,
     "preview_mtime": null,
     "progress": 0.0,
@@ -1409,13 +1423,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796614871.3971765,
+    "updated": 1796641926.9641478,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796614871.3976426,
+    "created": 1796641926.9645333,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1424,6 +1438,7 @@
     "length_s": 30,
     "live": {},
     "music_path": null,
+    "owner": null,
     "preview_job": null,
     "preview_mtime": null,
     "progress": 0.0,
@@ -1433,7 +1448,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796614871.3976426,
+    "updated": 1796641926.9645333,
     "video_mtime": null
    }
   ],
