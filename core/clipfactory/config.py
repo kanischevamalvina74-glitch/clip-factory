@@ -115,6 +115,10 @@ class MusicWebSettings(BaseModel):
     allow_noncommercial: bool = False   # CC BY-NC — только для личных роликов
 
 
+class UISettings(BaseModel):
+    first_run_done: bool = False   # мастер первого запуска пройден или пропущен
+
+
 class Settings(BaseModel):
     llm: LLMSettings = LLMSettings()
     brand: BrandSettings = BrandSettings()
@@ -122,6 +126,7 @@ class Settings(BaseModel):
     myvoice: MyVoiceSettings = MyVoiceSettings()
     cloud: CloudSettings = CloudSettings()
     music_web: MusicWebSettings = MusicWebSettings()
+    ui: UISettings = UISettings()
 
 
 def mask_key(key: str) -> str:
@@ -172,7 +177,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts", "myvoice", "cloud", "music_web"):
+        for section in ("llm", "brand", "tts", "myvoice", "cloud", "music_web", "ui"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)

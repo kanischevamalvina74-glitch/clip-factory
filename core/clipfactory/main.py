@@ -32,6 +32,7 @@ from .voices import VoiceManager, clamp_speed, length_scale
 from .character.animate import CharacterUse
 from .editor_api import make_router as editor_router, rendered_meta
 from .library_api import make_router as library_router, require_track, require_voice
+from .setup_api import make_router as setup_router
 from .character.assemble import character_svg
 from .character.model import Arm, Character, Pose, catalog_info
 from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
@@ -149,7 +150,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
                live_pipeline: Optional[LivePipeline] = None, webmusic=None,
-               preview_scale: float = 0.34) -> FastAPI:
+               preview_scale: float = 0.34, ollama_pull=None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
@@ -455,6 +456,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     app.include_router(library_router(settings=settings, voices=voices, myvoice=myvoice,
                                  music_lib=music_lib, data=data))
+    app.include_router(setup_router(settings=settings, store=store, voices=voices, keys=keystore.get,
+                                    pull=ollama_pull))
     @app.post("/api/brand/logo")
     async def upload_logo(file: UploadFile = File(...)):
         ext = Path(file.filename or "logo.png").suffix.lower()

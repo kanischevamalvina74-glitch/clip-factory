@@ -152,6 +152,26 @@ export interface Settings {
   llm: LLMSettings;
   brand: BrandSettings;
   tts: TTSSettings;
+  ui?: { first_run_done: boolean };
+}
+
+export interface SetupStatus {
+  done: boolean;
+  llm: { provider: string; model: string | null; ok?: boolean; message?: string; models?: string[] };
+  voice: {
+    default_voice: string;
+    installed: string[];
+    recommended: { id: string; name: string; size_bytes: number; installed: boolean; download: DownloadState } | null;
+  };
+  ffmpeg: boolean;
+}
+
+export interface PullState {
+  status: "idle" | "downloading" | "done" | "error";
+  model: string;
+  progress: number;
+  message: string;
+  error: string | null;
 }
 
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
