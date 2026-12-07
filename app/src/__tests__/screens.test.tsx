@@ -1,0 +1,257 @@
+/**
+ * Экранные тесты: приложение целиком (App → страница) на ответах настоящего ядра из fixtures/core.json.
+ * Проверяют, что экраны открываются без ошибок, показывают данные ядра и отправляют в ядро верные запросы.
+ */
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import type { Settings } from "../types";
+import { FakeCore, fail, fix } from "./fakeCore";
+
+let core: FakeCore;
+let errors: unknown[][];
+
+beforeEach(() => {
+  core = new FakeCore().install();
+  errors = [];
+  vi.spyOn(console, "error").mockImplementation(
+    (...a: unknown[]) => void errors.push(a),
+  );
+  // монтаж меряет плеер; в jsdom этого API нет
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.location.hash = "";
+});
+
+function open(hash: string) {
+  window.location.hash = hash;
+  return render(<App />);
+}
+
+/** Экран не упал и не просил у ядра того, чего оно не отдаёт. */
+function healthy(allowMissing: string[] = []) {
+  expect(errors.map((e) => String(e[0]).slice(0, 160))).toEqual([]);
+  expect(
+    [...new Set(core.missing)].filter((m) => !allowMissing.includes(m)),
+  ).toEqual([]);
+}
+
+describe("Оболочка приложения", () => {
+  it("открывает серии и переходит по меню", async () => {
+    open("");
+    expect(await screen.findByRole("heading", { name: "Серии" })).toBeTruthy();
+    expect(screen.getByText("Локально · бесплатно")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Настройки" }));
+    expect(
+      await screen.findByRole("heading", { name: "Настройки" }),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe("#settings");
+    fireEvent.click(screen.getByRole("button", { name: "Голоса" }));
+    expect(await screen.findByRole("heading", { name: "Голоса" })).toBeTruthy();
+    healthy(["GET /api/llm/models"]); // список Ollama: ядро ходит в Ollama, в фикстуре его нет
+  });
+
+  it("без ядра показывает понятную ошибку", async () => {
+    core.down = true;
+    open("");
+    expect(
+      (await screen.findAllByText("Ядро не отвечает")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/Ядро не запущено/)).toBeTruthy();
+  });
+
+  it("мастер первого запуска появляется, пока настройка не завершена", async () => {
+    core.on("GET /api/setup/status", {
+      ...fix<object>("GET /api/setup/status"),
+      done: false,
+    });
+    open("");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("Серии", () => {
+  it("показывает серии ядра и создаёт новую", async () => {
+    const created: unknown[] = [];
+    core.on("POST /api/series", (c) => {
+      created.push(c.body);
+      return fix("GET /api/series/s1");
+    });
+    open("series");
+    expect(await screen.findByText("Сон")).toBeTruthy();
+    expect(screen.getByText(/2 видео · 30 сек/)).toBeTruthy();
+    const theme = screen.getByPlaceholderText(/Опишите тему серии/);
+    fireEvent.change(theme, { target: { value: "Привычки для учёбы" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Сгенерировать серию/ }),
+    );
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      theme: "Привычки для учёбы",
+      length_s: 30,
+    });
+    await waitFor(() => expect((theme as HTMLTextAreaElement).value).toBe(""));
+    healthy();
+  });
+
+  it("ошибка ядра при создании видна пользователю", async () => {
+    core.on("POST /api/series", fail(502, "Модель не ответила"));
+    open("series");
+    await screen.findByText("Сон");
+    fireEvent.change(screen.getByPlaceholderText(/Опишите тему серии/), {
+      target: { value: "Тема" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Сгенерировать серию/ }),
+    );
+    expect(await screen.findByText("Модель не ответила")).toBeTruthy();
+  });
+});
+
+describe("Настройки", () => {
+  it("сохраняет выбранного провайдера модели", async () => {
+    const base = fix<Settings>("GET /api/settings");
+    core.on("PUT /api/settings", (c) => ({
+      ...base,
+      llm: { ...base.llm, ...(c.body as { llm: object }).llm },
+    }));
+    core.on("GET /api/llm/models", { models: ["qwen2.5:7b"] });
+    open("settings");
+    await screen.findByRole("heading", { name: "Настройки" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "API (OpenAI-совместимый)" }),
+    );
+    fireEvent.change(screen.getByPlaceholderText("sk-…"), {
+      target: { value: "sk-test" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Сохранить" })[0]); // первая — у модели сценариев
+    expect(await screen.findByText("Сохранено")).toBeTruthy();
+    const put = core.sent("PUT /api/settings")[0].body as {
+      llm: Record<string, unknown>;
+    };
+    expect(put.llm).toMatchObject({
+      provider: "openai-compatible",
+      api_key: "sk-test",
+    });
+    healthy();
+  });
+
+  it("проверка подключения показывает ответ ядра", async () => {
+    core.on("GET /api/llm/models", { models: [] });
+    core.on("POST /api/settings/test", {
+      ok: false,
+      message: "Ollama не запущена",
+    });
+    open("settings");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Проверить подключение" }),
+    );
+    expect(await screen.findByText("Ollama не запущена")).toBeTruthy();
+  });
+});
+
+describe("Голоса", () => {
+  it("фильтрует по языку и скачивает голос", async () => {
+    core.on("POST /api/voices/en_US-joe-medium/download", {
+      status: "downloading",
+      progress: 0,
+    });
+    open("voices");
+    await screen.findByRole("heading", { name: "Голоса" });
+    const total = fix<{ catalog: unknown[] }>("GET /api/voices").catalog.length;
+    const lang = screen.getByLabelText("Язык голоса");
+    expect((lang as HTMLSelectElement).value).toBe("ru");
+    fireEvent.change(lang, { target: { value: "en" } });
+    expect(screen.getByText(`3 из ${total}`)).toBeTruthy();
+    const joe = screen
+      .getByText(/Joe/)
+      .closest(".voice-card, .card, li, div") as HTMLElement;
+    fireEvent.click(
+      within(joe.parentElement as HTMLElement).getAllByRole("button", {
+        name: /Скачать/,
+      })[0],
+    );
+    await waitFor(() =>
+      expect(
+        core.sent("POST /api/voices/en_US-joe-medium/download"),
+      ).toHaveLength(1),
+    );
+    healthy();
+  });
+});
+
+describe("Сценарий ролика", () => {
+  it("открывает сценарий, сохраняет правку и ставит рендер", async () => {
+    const p1 = fix<Record<string, unknown>>("GET /api/projects/p1");
+    core.on("PUT /api/projects/p1", (c) => ({ ...p1, ...(c.body as object) }));
+    core.on("POST /api/projects/p1/render", {
+      ...fix<object[]>("GET /api/jobs")[0],
+      id: "j1",
+      project_id: "p1",
+      status: "queued",
+    });
+    open("script/p1");
+    const title = await screen.findByDisplayValue("Три факта о сне");
+    fireEvent.change(title, { target: { value: "Три факта о сне взрослых" } });
+    expect(await screen.findByText("Изменено")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: /Рендер MP4/ })[0]);
+    await waitFor(() =>
+      expect(core.sent("POST /api/projects/p1/render")).toHaveLength(1),
+    );
+    const put = core.sent("PUT /api/projects/p1");
+    expect(put.length).toBeGreaterThan(0);
+    expect(JSON.stringify(put[put.length - 1].body)).toContain(
+      "Три факта о сне взрослых",
+    );
+    healthy();
+  });
+});
+
+describe("Монтаж", () => {
+  it("открывает студию, панели и экспорт", async () => {
+    core.on("POST /api/projects/p1/render", {
+      id: "j1",
+      project_id: "p1",
+      status: "queued",
+      progress: 0,
+    });
+    core.on("POST /api/hook/check", fix("GET /api/projects/p1/hook"));
+    open("editor/p1");
+    const tabs = await screen.findByRole("tablist", { name: "Панели" });
+    fireEvent.click(within(tabs).getByRole("tab", { name: /Хук/ }));
+    expect(await screen.findByText("Хук первых 3 секунд")).toBeTruthy();
+    await waitFor(() =>
+      expect(core.sent("POST /api/hook/check").length).toBeGreaterThan(0),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Экспорт/ }));
+    const dlg = await screen.findByRole("dialog", { name: "Экспорт" });
+    fireEvent.click(within(dlg).getByRole("button", { name: /Собрать видео/ }));
+    await waitFor(() =>
+      expect(
+        core.calls.some(
+          (c) =>
+            c.path === "/api/projects/p1/render" && c.query.includes("full"),
+        ),
+      ).toBe(true),
+    );
+    healthy();
+  });
+});
