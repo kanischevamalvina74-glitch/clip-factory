@@ -134,3 +134,25 @@ def test_translate_error_marks_project(tmp_path):
     nid = c.post(f"/api/projects/{pid}/translate", json={"lang": "fr"}).json()["id"]
     p = wait(c, [nid], "error")[0]
     assert "не смогла" in p["error"]
+
+
+def test_revise_keeps_language(tmp_path):
+    from clipfactory.script import lang_rule
+    assert lang_rule("ru") == "" and "English" in lang_rule("en")
+    seen = []
+
+    class Rec(Translator):
+        def chat(self, messages, temperature=None, schema=None):
+            seen.append(messages[-1]["content"])
+            if "Translate into" in messages[1]["content"]:
+                return super().chat(messages, temperature, schema)
+            return json.dumps(GOOD, ensure_ascii=False)
+
+    _, c = make(tmp_path, Rec())
+    pid = c.post("/api/projects", json={"script": GOOD}).json()["id"]
+    nid = c.post(f"/api/projects/{pid}/translate", json={"lang": "en"}).json()["id"]
+    wait(c, [nid])
+    assert c.post(f"/api/projects/{nid}/chat", json={"message": "короче"}).status_code == 200
+    assert "на языке English" in seen[-1]
+    c.post(f"/api/projects/{pid}/chat", json={"message": "короче"})
+    assert "Важно: тексты сценария на языке" not in seen[-1]

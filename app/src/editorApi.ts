@@ -47,6 +47,8 @@ export interface ProjectEdit {
   platform?: PlatformId | null;
   cover?: CoverSettings;
   broll?: BrollClip[];
+  lang?: string;
+  source_id?: string | null;
 }
 
 export type StockProvider = "pexels" | "pixabay";

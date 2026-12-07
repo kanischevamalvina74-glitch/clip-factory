@@ -42,6 +42,7 @@ export interface Project {
   has_video: boolean;
   length_s?: number | null;
   job?: Job | null;
+  edit?: { lang?: string; source_id?: string | null };
   updated: number;
 }
 
@@ -121,6 +122,7 @@ export interface CatalogVoice {
   personal_only?: boolean;
   accent?: boolean;
   model?: string;
+  lang?: string;
   needs?: string | null;
   installed: boolean;
   download: DownloadState;

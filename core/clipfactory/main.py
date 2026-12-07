@@ -746,7 +746,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not p.get("script"):
             raise HTTPException(409, "Сценарий ещё не готов")
         try:
-            new = revise_script(llm(), Script.model_validate(p["script"]), body.message)
+            lang = (p.get("edit") or {}).get("lang") or "ru"
+            new = revise_script(llm(), Script.model_validate(p["script"]), body.message, lang)
         except LLMError as e:
             raise HTTPException(502, human_error(e)) from None
         updated = store.update_project(pid, script=new.model_dump(), title=new.title, state="draft")

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { langName, voiceLang } from "../lib/langs";
 import { formatMb, playUrl, speedLabel, SPEED_MAX, SPEED_MIN, useVoices } from "../audio";
 import type { CatalogVoice, Settings, TTSSettings } from "../types";
 import { Field } from "../ui";
@@ -13,6 +14,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
   const [fGender, setFGender] = useState<"all" | "f" | "m">("all");
   const [fEngine, setFEngine] = useState<"all" | "piper" | "silero">("all");
   const [fLic, setFLic] = useState<"all" | "free" | "personal">("all");
+  const [fLang, setFLang] = useState("ru");
   useEffect(() => {
     if (settings && !tts) setTts(settings.tts);
   }, [settings, tts]);
@@ -25,7 +27,8 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
     (v) =>
       (fGender === "all" || (fGender === "f" ? v.gender.includes("жен") : v.gender.includes("муж"))) &&
       (fEngine === "all" || (v.engine ?? "piper") === fEngine) &&
-      (fLic === "all" || (fLic === "free" ? !v.personal_only : !!v.personal_only)),
+      (fLic === "all" || (fLic === "free" ? !v.personal_only : !!v.personal_only)) &&
+      (fLang === "all" || voiceLang(v) === fLang),
   );
   const seg = <T extends string>(val: T, set: (x: T) => void, opts: [T, string][]) => (
     <div className="segmented">
@@ -65,6 +68,14 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
         {seg(fGender, setFGender, [["all", "Пол: все"], ["f", "Женский"], ["m", "Мужской"]])}
         {seg(fEngine, setFEngine, [["all", "Движок: все"], ["piper", "Piper"], ["silero", "Silero"]])}
         {seg(fLic, setFLic, [["all", "Лицензия: все"], ["free", "Свободная"], ["personal", "Только личное"]])}
+        <select aria-label="Язык голоса" value={fLang} onChange={(e) => setFLang(e.target.value)}>
+          <option value="all">Язык: все</option>
+          {[...new Set(catalog.map(voiceLang))].map((l) => (
+            <option key={l} value={l}>
+              {langName(l)}
+            </option>
+          ))}
+        </select>
         <span className="muted small">
           {shown.length} из {catalog.length}
         </span>

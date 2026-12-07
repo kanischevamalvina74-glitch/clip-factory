@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { Icon } from "./icons";
+import { langName, splitByLang, voiceLang } from "./lib/langs";
 import type { MusicTrack, Project, ProjectAudio, VoiceProfile, VoicesInfo } from "./types";
 import { Field } from "./ui";
 
@@ -89,7 +90,9 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
   const [err, setErr] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const audio = project.audio ?? {};
+  const lang = project.edit?.lang || "ru";
   const installed = info?.catalog.filter((v) => v.installed) ?? [];
+  const { own, other } = splitByLang(installed, lang);
   const speed = audio.voice_speed ?? info?.default_speed ?? 1;
   const value = audio.voice_id ?? "";
   const effective = value || (info?.engine === "piper" ? info.default_voice : "");
@@ -122,11 +125,20 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
             <option value="">По умолчанию{defName && info?.engine === "piper" ? ` (${defName})` : ""}</option>
             <option value="none">Без голоса</option>
             <option value="recorded">Моя запись (микрофон или файл)</option>
-            {installed.map((v) => (
+            {own.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} · {v.gender}
               </option>
             ))}
+            {other.length > 0 && (
+              <optgroup label="Другие языки">
+                {other.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} · {v.gender}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {info?.custom_model && <option value="custom">Свой файл .onnx</option>}
           </select>
           <button
@@ -144,6 +156,14 @@ export function VoicePicker({ project, onProject }: { project: Project; onProjec
           </button>
         </div>
       </Field>
+      {(() => {
+        const cur = info?.catalog.find((v) => v.id === effective);
+        return cur && voiceLang(cur) !== lang ? (
+          <div className="notice small">
+            Ролик на языке «{langName(lang)}», а голос — «{langName(voiceLang(cur))}». Выберите голос языка ролика.
+          </div>
+        ) : null;
+      })()}
       {installed.length === 0 && <div className="muted small">Скачайте голос в разделе «Голоса».</div>}
       {value !== "recorded" && value !== "none" && profiles.length > 0 && (
         <Field label="Тембр" hint="Текст читает выбранный голос, а звучит он вашим тембром (раздел «Мой голос»)">
