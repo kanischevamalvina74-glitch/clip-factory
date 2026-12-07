@@ -46,6 +46,33 @@ export interface ProjectEdit {
   voice2_id: string | null;
   platform?: PlatformId | null;
   cover?: CoverSettings;
+  broll?: BrollClip[];
+}
+
+export type StockProvider = "pexels" | "pixabay";
+export interface BrollClip {
+  scene: number;
+  file: string;
+  provider: StockProvider;
+  duration: number;
+  start_s: number;
+  dim: number;
+  author: string;
+  page_url: string;
+}
+export interface StockItem {
+  provider: StockProvider;
+  id: number;
+  page_url: string;
+  thumb: string;
+  duration: number;
+  width: number;
+  height: number;
+  author: string;
+  download_url: string;
+}
+export interface BrollStatus {
+  providers: { id: StockProvider; name: string; key_set: boolean; key_page: string }[];
 }
 
 export interface CoverSettings {
@@ -217,6 +244,20 @@ export interface SeriesExport {
 }
 
 export const editorApi = {
+  brollStatus: () => req<BrollStatus>("/api/broll/status"),
+  brollKey: (provider: StockProvider, key: string) =>
+    req<BrollStatus>("/api/broll/keys", { method: "PUT", body: body({ [provider]: key }) }),
+  brollSearch: (q: string, provider: StockProvider, page = 1) =>
+    req<{ items: StockItem[] }>(`/api/broll/search?q=${encodeURIComponent(q)}&provider=${provider}&page=${page}`),
+  brollThumb: (url: string) => `${CORE_URL}/api/broll/thumb?url=${encodeURIComponent(url)}`,
+  brollAdd: (id: string, scene: number, item: StockItem) =>
+    req<StudioProject>(`${P(id)}/broll`, { method: "POST", body: body({ scene, item }) }),
+  brollRemove: (id: string, scene: number) => req<StudioProject>(`${P(id)}/broll/${scene}`, { method: "DELETE" }),
+  brollAuto: (id: string, provider: StockProvider) =>
+    req<{ project: StudioProject; added: { scene: number }[]; missed: { scene: number; reason: string }[] }>(
+      `${P(id)}/broll/auto`,
+      { method: "POST", body: body({ provider }) },
+    ),
   coverUrl: (id: string, scale: number, bust: string | number, download = false) =>
     `${CORE_URL}${P(id)}/cover.jpg?scale=${scale}&v=${encodeURIComponent(String(bust))}${download ? "&download=true" : ""}`,
   seriesExport: (sid: string) => req<SeriesExport>(`/api/series/${encodeURIComponent(sid)}/export`),

@@ -23,6 +23,7 @@ import { ExportDialog } from "./studio/ExportDialog";
 import { HookPanel } from "./studio/HookPanel";
 import { PlatformPanel } from "./studio/safezones";
 import { CoverPanel } from "./studio/CoverPanel";
+import { BrollPanel } from "./studio/BrollPanel";
 import "../studio.css";
 
 
@@ -245,6 +246,12 @@ export default function StudioPage({
   // ---------- длительность и плеер ----------
   const total = tl?.total ?? doc?.script.scenes.reduce((a, s) => a + s.duration_s, 0) ?? 0;
   const tClamped = clamp(t, 0, Math.max(0, total - 0.01));
+  // сцена для панели вставок: выбранная на таймлайне, иначе та, что под плеером
+  const curScene =
+    sel.kind === "scene"
+      ? sel.i
+      : (tl?.scenes.find((s) => tClamped >= s.start && tClamped < s.start + s.duration)?.index ??
+        Math.max(0, (tl?.scenes.length ?? 1) - 1));
 
   const previewFresh =
     !!project?.preview_mtime &&
@@ -547,6 +554,18 @@ export default function StudioPage({
                 onChange={(p) => setEdit({ platform: p })}
                 onShow={setShowSafe}
                 onStickers={(st) => setEdit({ stickers: st })}
+              />
+            )}
+            {panel === "broll" && doc && (
+              <BrollPanel
+                id={id}
+                scene={curScene}
+                sceneText={doc.script.scenes[curScene]?.text ?? ""}
+                scenes={doc.script.scenes.length}
+                clips={edit.broll ?? []}
+                beforeChange={flush}
+                onServer={adoptServer}
+                onClips={(c) => setEdit({ broll: c })}
               />
             )}
             {panel === "cover" && doc && (

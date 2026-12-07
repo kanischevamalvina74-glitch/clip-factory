@@ -765,6 +765,8 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                     timed[i] = got
         if composer is not None:
             composer.bind(ctx, durations, voice, spans, fps, timed)
+            if getattr(composer, "broll", None):
+                composer.prepare_broll(ctx, fps, tmpd)
         elif backdrop is None:
             layer = make_character_layer(character, ctx, script, durations, fps, voice)
         if backdrop is not None and hasattr(backdrop, "bind"):

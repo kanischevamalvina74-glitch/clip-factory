@@ -15,6 +15,7 @@ from typing import Literal, Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator
 
+from .broll import BrollClip
 from .cover import CoverSettings
 from .script import ROLES, Scene, Script
 
@@ -151,6 +152,7 @@ class ProjectEdit(BaseModel):
     voice2_id: Optional[str] = None              # второй голос в диалоге; None — тот же голос
     platform: Optional[Literal["tiktok", "reels", "shorts", "all"]] = None  # безопасные зоны; None — не учитывать
     cover: CoverSettings = Field(default_factory=CoverSettings)  # обложка ролика
+    broll: list[BrollClip] = Field(default_factory=list, max_length=100)  # стоковые вставки фоном сцен
     rendered: Optional[dict] = None              # раскладка последнего рендера (длины сцен, голос)
 
 

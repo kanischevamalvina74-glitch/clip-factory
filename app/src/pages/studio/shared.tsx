@@ -186,6 +186,7 @@ export type PanelId =
   | "format"
   | "hook"
   | "cover"
+  | "broll"
   | "templates"
   | "text"
   | "music"
@@ -197,6 +198,7 @@ export const RAIL: [PanelId, string, string][] = [
   ["format", "Формат", "layers"],
   ["hook", "Хук", "bolt"],
   ["cover", "Обложка", "image"],
+  ["broll", "Вставки", "film"],
   ["templates", "Шаблоны", "tpl"],
   ["text", "Текст", "type"],
   ["music", "Музыка", "music"],
@@ -263,6 +265,7 @@ export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
     character2_id: e?.character2_id ?? null,
     voice2_id: e?.voice2_id ?? null,
     platform: e?.platform ?? null,
+    broll: e?.broll ?? [],
     cover: { title: null, t: null, style: "plate", position: "center", ...(e?.cover ?? {}) },
   };
 }
