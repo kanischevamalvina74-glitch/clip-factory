@@ -206,3 +206,102 @@ export function fmtSlider(s: SliderDef, v: number): string {
   if (s.unit === "°") return `${n > 0 ? "+" : ""}${n}°`;
   return s.unit === "%" ? `${n}%` : String(n);
 }
+
+/* ---------------- «Генерация» персонажа (/api/character/gen/*, /api/characters/{id}/portraits) ---------------- */
+/** id пресета стиля; список приходит с сервера (каталог STYLE_CATALOG в ядре). */
+export type GenStyleId = string;
+export type GenReference = "none" | "character" | "photo";
+export type GenMode = "description" | "photo";
+export type GenFraming = "head" | "waist" | "full";
+
+/** Пресет стиля из каталога ядра; swatch и motif — для карточки-миниатюры (рисуется здесь, без картинок из сети). */
+export interface GenStyle {
+  id: GenStyleId;
+  name: string;
+  group: string;
+  swatch: [string, string, string];
+  motif: string;
+}
+
+export interface GenAvailability {
+  available: boolean;
+  cloud_images: boolean;
+  local_images: boolean;
+  cloud_model: string | null;
+  flux: boolean;
+  images_pack: boolean;
+  reasons: string[];
+  local_reason: string;
+  cloud_reason: string;
+}
+
+export interface GenOptions {
+  styles: GenStyle[];
+  style_groups: string[];
+  modes: { id: GenMode; name: string }[];
+  framings: { id: GenFraming; name: string }[];
+  default_framing: GenFraming;
+  default_style: GenStyleId;
+  custom_style_max: number;
+  default_count: number;
+  max_count: number;
+  references: { id: GenReference; name: string }[];
+  availability: GenAvailability;
+}
+
+/** Сгенерированный вариант картинки персонажа. url — путь в ядре (без адреса). */
+export interface PortraitVariant {
+  id: string;
+  url: string;
+  created: number;
+  description: string;
+  style: string;
+  style_name: string;
+  custom_style: string;
+  mode?: GenMode;
+  framing?: GenFraming;
+  subject: string;
+  look: string;
+  prompt: string;
+  reference: GenReference;
+  seed: number;
+  backend: string;
+  engine: string;
+  model: string;
+}
+
+export interface Portraits {
+  character_id: string;
+  selected: string | null;
+  variants: PortraitVariant[];
+}
+
+export interface GenJob {
+  id: string;
+  character_id: string;
+  status: "running" | "done" | "error" | "cancelled";
+  progress: number;
+  stage: string | null;
+  eta_s: number | null;
+  variants: PortraitVariant[];
+  notices: string[];
+  error: string | null;
+  backend: string;
+  engine: string;
+  model: string;
+  count: number;
+  seed: number;
+  started: number;
+}
+
+export interface GenParams {
+  description: string;
+  style: GenStyleId;
+  customStyle?: string;
+  mode: GenMode;
+  framing: GenFraming;
+  count: number;
+  seed?: number | null;
+  reference: GenReference;
+  photo?: File | null;
+}

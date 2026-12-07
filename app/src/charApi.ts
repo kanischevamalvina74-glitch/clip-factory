@@ -1,6 +1,6 @@
-// Запросы редактора персонажей v2 (каталог, «Случайно», миниатюры форм, референс).
+// Запросы редактора персонажей v2 (каталог, «Случайно», миниатюры форм, референс, «Генерация»).
 import { CORE_URL } from "./api";
-import type { CatalogV2, CharacterV2, CharView, KindId } from "./charTypes";
+import type { CatalogV2, CharacterV2, CharView, GenJob, GenOptions, GenParams, KindId, Portraits } from "./charTypes";
 import type { PhotoResult } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -68,4 +68,28 @@ export const charApi = {
       body: fd,
     });
   },
+  // «Генерация»: картинка персонажа нейросетью, варианты и «портрет» для «Живых сцен»
+  genOptions: () => req<GenOptions>("/api/character/gen/options"),
+  generate: (id: string, p: GenParams) => {
+    const fd = new FormData();
+    fd.append("description", p.description);
+    fd.append("mode", p.mode);
+    fd.append("framing", p.framing);
+    fd.append("style", p.style);
+    if (p.customStyle) fd.append("custom_style", p.customStyle);
+    fd.append("count", String(p.count));
+    fd.append("reference", p.reference);
+    if (p.seed != null) fd.append("seed", String(p.seed));
+    if ((p.mode === "photo" || p.reference === "photo") && p.photo) fd.append("photo", p.photo);
+    return req<GenJob>(`/api/characters/${id}/generate`, { method: "POST", body: fd });
+  },
+  genJob: (jobId: string) => req<GenJob>(`/api/character/gen/jobs/${jobId}`),
+  genCancel: (jobId: string) => req<GenJob>(`/api/character/gen/jobs/${jobId}/cancel`, { method: "POST" }),
+  portraits: (id: string) => req<Portraits>(`/api/characters/${id}/portraits`),
+  selectPortrait: (id: string, variantId: string | null) =>
+    req<Portraits>(`/api/characters/${id}/portrait`, { method: "PUT", body: json({ variant_id: variantId }) }),
+  deletePortrait: (id: string, variantId: string) =>
+    req<Portraits>(`/api/characters/${id}/portraits/${variantId}`, { method: "DELETE" }),
+  /** Полный адрес картинки варианта (url из ответа ядра — путь без адреса). */
+  imageUrl: (path: string) => CORE_URL + path,
 };

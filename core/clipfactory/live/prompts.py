@@ -207,10 +207,17 @@ def scene_prompts(script: Script, llm, cache_dir: Path) -> tuple[list[str], bool
     return [fallback_prompt(i, n) for i in range(n)], False
 
 
-def full_prompt(scene_prompt: str, look: str, ch=None, speaking: bool = True) -> str:
+def full_prompt(scene_prompt: str, look: str, ch=None, speaking: bool = True, portrait: Optional[dict] = None) -> str:
+    """portrait — данные выбранного «портрета» (вкладка «Генерация»): его описание заменяет описание
+    плоского персонажа, а при стиле «как у персонажа» — и стиль кадров."""
     who = character_tokens(ch)
+    look_s = look_tokens(look, ch)
+    if portrait:
+        who = str(portrait.get("subject") or who)
+        if look == "character" and portrait.get("look"):
+            look_s = str(portrait["look"])
     frame = SITCOM if speaking else "sitcom scene, vertical 9:16 composition"
-    return f"{look_tokens(look, ch)}, {frame}, {who}, {scene_prompt}"
+    return f"{look_s}, {frame}, {who}, {scene_prompt}"
 
 
 def stable_seed(base: Optional[int], project_id: str) -> int:
