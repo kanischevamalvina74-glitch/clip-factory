@@ -155,10 +155,16 @@ class RegenerateIn(BaseModel):
 class HookIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=160)
     voiceover: Optional[str] = Field(None, max_length=600)
+    lang: Optional[str] = Field(None, pattern=r"^[a-z]{2}$")
 
 
 class ChatIn(BaseModel):
     message: str = Field(..., min_length=1, max_length=1000)
+
+
+def project_lang(p: dict) -> str:
+    """Язык ролика (монтаж → lang); у старых роликов — русский."""
+    return (p.get("edit") or {}).get("lang") or "ru"
 
 
 def render_threads() -> int:
@@ -818,7 +824,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not p.get("script"):
             raise HTTPException(409, "Сценарий ещё не готов")
         try:
-            lang = (p.get("edit") or {}).get("lang") or "ru"
+            lang = project_lang(p)
             new = revise_script(llm(), Script.model_validate(p["script"]), body.message, lang)
         except LLMError as e:
             raise HTTPException(502, human_error(e)) from None
@@ -829,14 +835,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     @app.post("/api/hook/check")
     def hook_check_text(body: HookIn):
         """Проверка ещё не сохранённого текста (редактор проверяет на лету)."""
-        return check_hook(body.text, body.voiceover)
+        return check_hook(body.text, body.voiceover, body.lang)
 
     @app.get("/api/projects/{pid}/hook")
     def hook_check(pid: str):
         p = must(pid)
         if not p.get("script"):
             raise HTTPException(409, "Сценарий ещё не готов")
-        return check_script(Script.model_validate(p["script"]))
+        return check_script(Script.model_validate(p["script"]), project_lang(p))
 
     @app.post("/api/projects/{pid}/hook/suggest")
     def hook_suggest(pid: str):
@@ -844,7 +850,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not p.get("script"):
             raise HTTPException(409, "Сценарий ещё не готов")
         try:
-            hooks = suggest_hooks(llm(), Script.model_validate(p["script"]))
+            hooks = suggest_hooks(llm(), Script.model_validate(p["script"]), lang=project_lang(p))
         except LLMError as e:
             raise HTTPException(502, human_error(e)) from None
         return {"hooks": hooks}
@@ -869,7 +875,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                                              ).model_dump()
             notice = "Правки слов субтитров в первой сцене сброшены: текст изменился."
         updated = store.update_project(pid, **fields)
-        return {"project": updated, "hook": check_script(new), "notice": notice}
+        return {"project": updated, "hook": check_script(new, project_lang(p)), "notice": notice}
 
     @app.get("/api/projects/{pid}/scenes/{idx}/preview.png")
     def preview(pid: str, idx: int, scale: float = 0.4, t: Optional[float] = None):

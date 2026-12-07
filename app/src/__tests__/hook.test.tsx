@@ -100,4 +100,26 @@ describe("Хук первых 3 секунд", () => {
       expect(screen.getByText(/не прислала варианты/)).toBeTruthy(),
     );
   });
+  it("проверяет хук по правилам языка ролика", async () => {
+    const f = stub();
+    render(
+      <HookPanel
+        id="p1"
+        text="Sleep"
+        voiceover="Hi everyone, today we talk about sleep"
+        lang="en"
+        punch={false}
+        onPunch={() => undefined}
+        beforeSuggest={async () => undefined}
+        onApply={() => undefined}
+      />,
+    );
+    await waitFor(() => expect(f).toHaveBeenCalled());
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/api\/hook\/check$/);
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      lang: "en",
+      text: "Sleep",
+    });
+  });
 });

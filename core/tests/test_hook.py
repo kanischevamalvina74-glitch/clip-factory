@@ -1,9 +1,10 @@
 """Хук первых трёх секунд: правила, варианты от ИИ, замена первой сцены, «удар» в начале."""
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from clipfactory.formats import hook_punch
-from clipfactory.hook import apply_hook, check_hook, parse_hooks, suggest_hooks
+from clipfactory.hook import LEX, apply_hook, build_hook_messages, check_hook, lexicon, parse_hooks, suggest_hooks
 from clipfactory.llm import LLMError
 from clipfactory.main import create_app
 from clipfactory.script import SYSTEM_PROMPT, Script
@@ -100,3 +101,53 @@ def test_hook_punch_flash_and_zoom():
     mid = hook_punch(img, 0.1)
     assert mid.size == img.size and mid.getpixel((0, 0)) != (255, 0, 0)  # наезд: угол обрезан
     assert hook_punch(img, 0.59).size == img.size
+
+
+MULTI = {
+    "en": ("Hi everyone, today we will talk about sleep.", "Why do you sleep 8 hours and still feel tired?"),
+    "es": ("Hola, hoy vamos a hablar del sueño.", "¿Por qué te despiertas cansado tras 8 horas?"),
+    "de": ("Hallo, heute sprechen wir über Schlaf.", "Warum bist du nach 8 Stunden Schlaf müde?"),
+    "fr": ("Bonjour, aujourd'hui on parle du sommeil.", "Pourquoi tu dors 8 heures et restes fatigué ?"),
+    "pt": ("Olá, hoje vamos falar sobre o sono.", "Por que você dorme 8 horas e acorda cansado?"),
+    "it": ("Ciao, oggi parliamo del sonno.", "Perché ti svegli stanco dopo 8 ore?"),
+    "uk": ("Привіт, сьогодні поговоримо про сон.", "Чому ти спиш 8 годин і не висипаєшся?"),
+}
+
+
+@pytest.mark.parametrize("lang", sorted(MULTI))
+def test_hook_rules_per_language(lang):
+    weak, strong = MULTI[lang]
+    bad = check_hook("—", weak, lang)
+    good = check_hook("—", strong, lang)
+    assert bad["verdict"] == "слабый" and "не цепляет" in bad["tips"][0]
+    assert good["verdict"] == "сильный" and good["score"] - bad["score"] >= 40
+    assert {"вопрос", "цифра", "обращение к зрителю"} <= set(good["good"][-1].rstrip(".").split(": ")[1].split(", "))
+
+
+def test_hook_whole_word_openers_and_fallback():
+    assert "не цепляет" not in " ".join(check_hook("History", "History of sleep in 3 facts?", "en")["tips"])
+    assert lexicon("tr") is LEX["ru"] and lexicon(None) is LEX["ru"]
+    tip = check_hook("Sleep", "Sleep matters a lot", "en")["tips"][-1]
+    assert "you" in tip and "ты/вы" not in tip
+
+
+def test_hook_prompt_language():
+    s = Script.model_validate(GOOD)
+    assert "Пиши на русском" in build_hook_messages(s)[0]["content"]
+    sys_en = build_hook_messages(s, lang="en")[0]["content"]
+    assert "English" in sys_en and "{lang_rule}" not in sys_en
+
+
+def test_hook_api_uses_project_language(tmp_path):
+    hooks = '{"hooks": [{"kind": "question", "text": "Why are you tired?", "voiceover": "Why are you always tired?"}]}'
+    llm = FakeLLM([hooks])
+    app = create_app(tmp_path, llm_factory=lambda: llm, start_worker=False)
+    c = TestClient(app)
+    pid = c.post("/api/projects", json={"script": GOOD}).json()["id"]
+    c.put(f"/api/projects/{pid}/edit", json={"lang": "en"})
+    assert c.get(f"/api/projects/{pid}/hook").json()["lang"] == "en"
+    r = c.post(f"/api/projects/{pid}/hook/suggest").json()["hooks"][0]
+    assert r["verdict"] == "сильный"
+    assert "English" in llm.calls[-1][0]["content"]
+    assert c.post("/api/hook/check", json={"text": "x", "voiceover": "Hello, today we talk", "lang": "en"}
+                  ).json()["verdict"] == "слабый"

@@ -278,8 +278,8 @@ export const editorApi = {
       `/api/series/${encodeURIComponent(sid)}/render?only_missing=${onlyMissing}`,
       { method: "POST" },
     ),
-  hookCheck: (text: string, voiceover: string) =>
-    req<HookCheck>("/api/hook/check", { method: "POST", body: body({ text, voiceover }) }),
+  hookCheck: (text: string, voiceover: string, lang = "ru") =>
+    req<HookCheck>("/api/hook/check", { method: "POST", body: body({ text, voiceover, lang }) }),
   hookSuggest: (id: string) => req<{ hooks: HookVariant[] }>(`${P(id)}/hook/suggest`, { method: "POST" }),
   meta: () => req<EditorMeta>("/api/editor/meta"),
   project: (id: string) => req<StudioProject>(P(id)),
