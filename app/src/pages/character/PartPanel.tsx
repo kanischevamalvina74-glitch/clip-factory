@@ -16,6 +16,7 @@ export function PartPanel({
   part,
   ch,
   speciesName,
+  palettes,
   onChange,
   onReset,
 }: {
@@ -24,6 +25,7 @@ export function PartPanel({
   part: PartState;
   ch: CharacterV2;
   speciesName: string;
+  palettes?: Record<string, string[]>;
   onChange: (p: Partial<PartState>) => void;
   onReset: () => void;
 }) {
@@ -134,6 +136,22 @@ export function PartPanel({
               ))}
             </div>
           )}
+          {def.colors
+            .filter((c) => c.palette && palettes?.[c.palette]?.length)
+            .map((c) => (
+              <div key={c.key} className="cc-swatches" role="group" aria-label={`Палитра: ${c.label}`}>
+                {palettes![c.palette!].map((col) => (
+                  <button
+                    key={col}
+                    className={"cc-swatch" + (part[c.key] === col ? " on" : "")}
+                    style={{ background: col }}
+                    title={col.toUpperCase()}
+                    aria-label={`${c.label} ${col.toUpperCase()}`}
+                    onClick={() => onChange({ [c.key]: col } as Partial<PartState>)}
+                  />
+                ))}
+              </div>
+            ))}
           {def.gradient && def.colors.length > 1 && (
             <div className="cc-row" style={{ gap: 8 }}>
               <span className="cc-sm" style={{ width: 80 }}>

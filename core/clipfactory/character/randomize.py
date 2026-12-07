@@ -10,7 +10,7 @@ import random
 from typing import Optional
 
 from . import kinds as K
-from .model import HAIR_COLORS, SKIN_TONES, Character, Part, default_character
+from .model import EYE_COLORS, HAIR_COLORS, SKIN_TONES, Character, Part, default_character
 
 HUMAN_NAMES = ["Аня", "Миша", "Лера", "Тимур", "Соня", "Гоша", "Ника", "Артём", "Вика", "Лёва"]
 SPECIES_NAMES = {"cat": ["Барсик", "Мурка", "Пушок"], "fox": ["Рыжик", "Алиса", "Огонёк"],
@@ -18,8 +18,17 @@ SPECIES_NAMES = {"cat": ["Барсик", "Мурка", "Пушок"], "fox": ["�
                  "bear": ["Топтыжка", "Миша"], "robot": ["Бип", "Робик", "Винтик"], "blob": ["Капа", "Плюх"],
                  "cup": ["Капучик", "Латте"], "book": ["Книжуля", "Том"], "phone": ["Звонок", "Смарти"],
                  "dragon": ["Искра", "Дракоша"], "spirit": ["Дымок", "Тень"], "monster": ["Бу", "Шмяк"]}
-CLOTH = ["#4c7dff", "#e2574c", "#2f8f86", "#f2c94c", "#8e6cf0", "#2a2b2f", "#f4efe6", "#ff8fb1", "#6fcf97"]
-EYES = ["#4a3426", "#2a1e18", "#3d6fa8", "#4f8a3c", "#7a4a22", "#5a5f6a"]
+CLOTH = ["#4c7dff", "#e2574c", "#2f8f86", "#f2c94c", "#8e6cf0", "#2a2b2f", "#f4efe6", "#ff8fb1", "#6fcf97",
+         "#1f3a5f", "#7a2e3a", "#c96f2b", "#5b7f3a", "#9aa0a8", "#e8d5b5", "#3fb5c9", "#b8343c", "#2e2a4a"]
+EYES = EYE_COLORS
+NATURAL_HAIR = HAIR_COLORS[:7] + HAIR_COLORS[8:17]   # без синего, розового, фиолетового и бирюзового
+BOTTOMS = ["#3a3d44", "#2a3550", "#5b4636", "#1f2023", "#6b7380", "#3a5a8c", "#c9b48a", "#4a5a3a", "#7a2e3a"]
+SHOES = ["#2a2b2f", "#f4efe6", "#8a5a32", "#e2574c", "#1f3a5f", "#c9b48a", "#6b4630"]
+# формы, которые «Случайно» не выбирает: слишком особые для случайного персонажа
+RANDOM_SKIP = {("brows", "none"), ("nose", "none"), ("shoes", "barefoot"), ("glasses", "monocle"), ("hat", "wizard"),
+               ("hat", "tophat"), ("hair", "mohawk")}
+# человеку части-аксессуары включаются реже; у остальных — как раньше
+HUMAN_ON = {"beard": 0.22, "neck": 0.2, "bag": 0.18}
 
 
 def _jitter(c: str, rnd: random.Random, amount: float = 0.06) -> str:
@@ -54,7 +63,7 @@ def random_character(kind: str = "human", species: Optional[str] = None, seed: O
     for pid in K.species_parts(species):
         d = K.PARTS[pid]
         pt = base.part(pid).model_copy(deep=True)
-        shapes = [s for s in d["shapes"] if s not in ("style",)]
+        shapes = [s for s in d["shapes"] if s not in ("style",) and (pid, s) not in RANDOM_SKIP]
         if shapes and pid not in keep_shape:
             pt.shape = rnd.choice(shapes)
         pats = list((d.get("patterns") or {}).keys())
@@ -65,7 +74,7 @@ def random_character(kind: str = "human", species: Optional[str] = None, seed: O
                 continue
             pt.p[s["id"]] = _slider(rnd, s)
         if d.get("optional"):
-            pt.on = rnd.random() < (0.3 if kind == "human" or pid in K.ACC else 0.45)
+            pt.on = rnd.random() < (HUMAN_ON.get(pid, 0.3) if kind == "human" or pid in K.ACC else 0.45)
         if d.get("gradient"):
             pt.grad = rnd.random() < 0.25
         parts[pid] = pt
@@ -73,7 +82,7 @@ def random_character(kind: str = "human", species: Optional[str] = None, seed: O
     if kind == "human":
         skin = rnd.choice(SKIN_TONES)
         parts["skin"].color = skin
-        hc = rnd.choice(HAIR_COLORS)
+        hc = rnd.choice(NATURAL_HAIR if rnd.random() < 0.88 else HAIR_COLORS)
         parts["hair"].color = hc
         parts["hair"].color2 = _jitter(hc, rnd, 0.12)
         parts["brows"].color = hc
@@ -82,9 +91,13 @@ def random_character(kind: str = "human", species: Optional[str] = None, seed: O
         top = rnd.choice(CLOTH)
         parts["top"].color = top
         parts["top"].color2 = rnd.choice([c for c in CLOTH if c != top])
-        parts["bottom"].color = rnd.choice(["#3a3d44", "#2a3550", "#5b4636", "#1f2023", "#6b7380"])
-        parts["shoes"].color = rnd.choice(["#2a2b2f", "#f4efe6", "#8a5a32", "#e2574c"])
-        for pid in ("jacket", "scarf", "backpack", "glasses", "earrings", "headphones", "hat"):
+        parts["bottom"].color = rnd.choice(BOTTOMS)
+        parts["shoes"].color = rnd.choice(SHOES)
+        if "beard" in parts:
+            parts["beard"].color = hc
+            if parts["top"].shape in ("dress", "sundress", "blouse"):
+                parts["beard"].on = False
+        for pid in ("jacket", "scarf", "backpack", "glasses", "earrings", "headphones", "hat", "neck", "bag"):
             if pid in parts:
                 parts[pid].color = rnd.choice(CLOTH)
         if parts["hair"].shape != "ponytail":

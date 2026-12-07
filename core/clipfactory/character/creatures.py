@@ -240,10 +240,11 @@ class Creature:
         st.head_rx, st.head_ry = head_rx, head_ry
         out: list = []
         if self.on("headphones"):
-            out += tag(st.accessory("headphones", self.col("headphones", default="#2a2b2f"), eyes_local), "headphones")
+            out += tag(st.headphones_any(self.part("headphones").shape, self.col("headphones", default="#2a2b2f"),
+                                         eyes_local), "headphones")
         if self.on("glasses"):
-            g = "glasses_round" if self.part("glasses").shape == "round" else "glasses_square"
-            out += tag(st.accessory(g, self.col("glasses", default="#2a2b2f"), eyes_local), "glasses")
+            out += tag(st.glasses_any(self.part("glasses").shape, self.col("glasses", default="#2a2b2f"), eyes_local),
+                       "glasses")
         if self.on("hat"):
             h = self.part("hat")
             if h.shape in ("beanie", "cap"):
