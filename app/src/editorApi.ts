@@ -45,6 +45,14 @@ export interface ProjectEdit {
   character2_id: string | null;
   voice2_id: string | null;
   platform?: PlatformId | null;
+  cover?: CoverSettings;
+}
+
+export interface CoverSettings {
+  title: string | null;
+  t: number | null;
+  style: "plate" | "outline" | "clean";
+  position: "top" | "center" | "bottom";
 }
 
 export type PlatformId = "tiktok" | "reels" | "shorts" | "all";
@@ -201,7 +209,23 @@ export type HookVariant = HookCheck & {
   voiceover: string;
 };
 
+export interface SeriesExport {
+  series: string;
+  items: { n: number; id: string; title: string; ready: boolean; has_script: boolean }[];
+  ready: number;
+  total: number;
+}
+
 export const editorApi = {
+  coverUrl: (id: string, scale: number, bust: string | number, download = false) =>
+    `${CORE_URL}${P(id)}/cover.jpg?scale=${scale}&v=${encodeURIComponent(String(bust))}${download ? "&download=true" : ""}`,
+  seriesExport: (sid: string) => req<SeriesExport>(`/api/series/${encodeURIComponent(sid)}/export`),
+  seriesZipUrl: (sid: string) => `${CORE_URL}/api/series/${encodeURIComponent(sid)}/export.zip`,
+  renderSeries: (sid: string, onlyMissing = true) =>
+    req<{ queued: number; skipped: number; jobs: string[] }>(
+      `/api/series/${encodeURIComponent(sid)}/render?only_missing=${onlyMissing}`,
+      { method: "POST" },
+    ),
   hookCheck: (text: string, voiceover: string) =>
     req<HookCheck>("/api/hook/check", { method: "POST", body: body({ text, voiceover }) }),
   hookSuggest: (id: string) => req<{ hooks: HookVariant[] }>(`${P(id)}/hook/suggest`, { method: "POST" }),

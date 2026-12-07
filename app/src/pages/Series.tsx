@@ -5,6 +5,7 @@ import type { Job, Project, Series, Settings } from "../types";
 import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { useVoices } from "../audio";
 import { Icon } from "../icons";
+import { editorApi } from "../editorApi";
 import type { Character } from "../types";
 
 const COUNTS = [1, 3, 5, 10];
@@ -176,6 +177,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
                     {s.projects.length} видео · {s.length_s} сек
                   </span>
                 </div>
+                <SeriesBatch s={s} onDone={load} onError={setActionErr} />
                 <MoreMenu
                   label="Действия с серией"
                   items={[
@@ -242,6 +244,52 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
           }}
           onClose={() => setDialog(null)}
         />
+      )}
+    </div>
+  );
+}
+
+/** Пакетные действия серии: отрендерить все ролики и скачать архив (MP4 + обложки + описания). */
+export function SeriesBatch({
+  s,
+  onDone,
+  onError,
+}: {
+  s: Series & { projects: Project[] };
+  onDone: () => void;
+  onError: (msg: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const ready = s.projects.filter((p) => p.has_video).length;
+  const left = s.projects.filter((p) => p.script && !p.has_video && p.status !== "queued" && p.status !== "rendering").length;
+  const renderAll = async () => {
+    setBusy(true);
+    onError(null);
+    try {
+      await editorApi.renderSeries(s.id);
+      onDone();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="row" style={{ gap: 8 }}>
+      {left > 0 && (
+        <button className="btn small" disabled={busy} onClick={() => void renderAll()}>
+          {busy ? "Ставлю в очередь…" : `Отрендерить ${left === s.projects.length ? "все" : `оставшиеся (${left})`}`}
+        </button>
+      )}
+      {ready > 0 && (
+        <a
+          className="btn small"
+          href={editorApi.seriesZipUrl(s.id)}
+          download
+          title="MP4, обложки JPG и описания к публикации одним архивом"
+        >
+          Скачать архив · {ready} из {s.projects.length}
+        </a>
       )}
     </div>
   );
