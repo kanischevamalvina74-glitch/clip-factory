@@ -153,6 +153,14 @@ export interface Settings {
   brand: BrandSettings;
   tts: TTSSettings;
   ui?: { first_run_done: boolean };
+  asr?: { local: boolean; model: "base" | "small" };
+}
+
+export interface AsrStatus {
+  installed: boolean;
+  local: boolean;
+  model: "base" | "small";
+  models: { id: "base" | "small"; size: string; downloaded: boolean }[];
 }
 
 export interface SetupStatus {

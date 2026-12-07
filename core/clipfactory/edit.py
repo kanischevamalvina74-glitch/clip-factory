@@ -269,8 +269,12 @@ def estimate_layout(script: Script, has_voice: bool) -> tuple[list[float], list[
 
 
 def word_timeline(script: Script, edit: ProjectEdit, durations: Sequence[float],
-                  spans: Sequence[tuple[int, float, float]]) -> list[dict]:
-    """Слова субтитров с абсолютным временем: {scene, text, start, end, key}."""
+                  spans: Sequence[tuple[int, float, float]],
+                  timed: Optional[dict[int, list[tuple[str, float, float]]]] = None) -> list[dict]:
+    """Слова субтитров с абсолютным временем: {scene, text, start, end, key}.
+
+    timed — время слов сцены от начала её озвучки по распознаванию речи (asr.WordTimer);
+    для сцен без него время оценивается по длине слов."""
     starts, st = [], 0.0
     for d in durations:
         starts.append(st)
@@ -298,7 +302,8 @@ def word_timeline(script: Script, edit: ProjectEdit, durations: Sequence[float],
             a, d = by_scene[i]
         else:  # без голоса — титры идут по длине сцены
             a, d = starts[i] + 0.2, max(0.5, durations[i] - 0.5)
-        for w, x, y in even_words(scene_speech(s), d):
+        seq = (timed or {}).get(i) if i in by_scene else None
+        for w, x, y in seq or even_words(scene_speech(s), d):
             out.append({"scene": i, "text": w, "start": round(a + x, 3), "end": round(a + y, 3),
                         "key": is_key(w, keys)})
     return out

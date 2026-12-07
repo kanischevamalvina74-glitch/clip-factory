@@ -24,6 +24,7 @@ from .script import TEMPLATES, Script, clean_text, generate_script, human_error,
 from .store import Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
+from .asr import LocalWhisper, WordTimer, make_router as asr_router
 from .myvoice import REC_EXT, MyVoice, Recordings
 from .tts import make_tts
 # UPLOAD_CHUNK реэкспортируется: на него опирается tests/test_uploads.py.
@@ -150,7 +151,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
                live_pipeline: Optional[LivePipeline] = None, webmusic=None,
-               preview_scale: float = 0.34, ollama_pull=None, module_installer=None) -> FastAPI:
+               preview_scale: float = 0.34, ollama_pull=None, module_installer=None,
+               local_whisper: Optional[LocalWhisper] = None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
     ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
     (data / "renders").mkdir(parents=True, exist_ok=True)
@@ -171,6 +173,21 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     cloud_http = cloud_http or CloudHTTP()
     live = live_pipeline or LivePipeline(data, live_models, gpu, keystore.get, lambda: settings.load().cloud, cloud_http)
     groq_pick: dict = {}
+    local_whisper = local_whisper or LocalWhisper(data / "models" / "whisper")
+
+    def word_timer() -> WordTimer:
+        """Время слов субтитров по текущим настройкам: свой Whisper, затем Groq (если включён)."""
+        st = settings.load()
+        groq = None
+        if st.cloud.whisper_captions and keystore.get("groq"):
+            from .cloud import groq_words
+
+            def groq(wav: Path) -> list[dict]:
+                return groq_words(cloud_http, keystore.get("groq"), wav)
+        return WordTimer(data / "cache" / "words", local_whisper, st.asr.local, st.asr.model, groq)
+
+    if isinstance(live, LivePipeline):
+        live.word_timer = word_timer
 
     def llm() -> LLMClient:
         if llm_factory:
@@ -217,6 +234,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.keystore = keystore
     app.state.live = live
     app.include_router(modules_router(data, module_installer))
+    app.include_router(asr_router(local_whisper.models_dir, settings))
     app.include_router(live_router(settings, keystore, live_models, gpu, live, cloud_http))
 
     def has_voice(p: dict) -> bool:
@@ -308,14 +326,20 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                     store.set_job(jid, notice="«Живые сцены» не получились из-за внутренней ошибки (подробности — "
                                               "в журнале). Ролик собран в обычном стиле. Нажмите «Повторить».",
                                   stage="Сборка видео")
+            timer = None
             if composer is not None and not extra:
-                extra = {"composer": composer, "tts2": tts2}
+                timer = None if preview else word_timer()
+                extra = {"composer": composer, "tts2": tts2, "word_timer": timer if timer and timer.enabled else None}
             render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
                          music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
                          music_start=audio.music_start_s,
                          scale=render_scale * (preview_scale if preview else 1.0),
                          fps=PREVIEW_FPS if preview else FPS, progress=cb,
                          character=project_character(p), recording=rec, **extra)
+            if timer is not None and timer.notices:
+                note = " ".join(dict.fromkeys(timer.notices)) + " Время слов рассчитано приблизительно."
+                prev_note = (store.get_job(jid) or {}).get("notice")
+                store.set_job(jid, notice=((prev_note + " ") if prev_note else "") + note[:600])
             cur = store.get_project(pid)
             if not cur:  # ролик удалили, пока шёл рендер
                 out.unlink(missing_ok=True)

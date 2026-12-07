@@ -135,6 +135,7 @@ class LivePipeline:
         self.cache = self.data / "live" / "cache"
         self.models, self.gpu, self.keys = models, gpu, keys
         self.cloud_settings = cloud_settings
+        self.word_timer: Optional[Callable] = None  # main: asr.WordTimer по настройкам
         self.quirks = Quirks(self.data)
         self.libs = libs
         self.deps_check = deps_check
@@ -558,6 +559,18 @@ class LivePipeline:
     # ---------- время слов ----------
     def _words(self, wav: Path, scene, use_groq: bool, notices) -> list[dict]:
         from ..character.animate import read_wav_mono
+        text = scene.voiceover or " ".join([scene.text] + (scene.items or []))
+        if self.word_timer is not None:
+            timer = self.word_timer()
+            if timer.enabled:
+                dur = len(read_wav_mono(wav)) / 16000
+                got = timer.scene(wav, text.split(), dur)
+                notices.extend(timer.notices)
+                if got:
+                    return [{"word": w, "start": a, "end": b} for w, a, b in got]
+                if timer.notices:
+                    notices.append("Время слов рассчитано приблизительно.")
+                return even_words(text, dur)
         cache = self.cache / "words" / f"{file_sha(wav)}.json"
         if use_groq:
             if cache.is_file():

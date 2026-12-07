@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ModulesSection } from "../pages/Modules";
+import { AsrSection, ModulesSection } from "../pages/Modules";
 
 vi.mock("../live", () => ({ LiveModulesSection: () => null }));
 
@@ -75,5 +75,42 @@ describe("Модули: установка из приложения", () => {
     render(<ModulesSection />);
     fireEvent.click(await screen.findByText("Установить (≈1 ГБ)"));
     await waitFor(() => expect(screen.getByText(/нет POST \/api\/modules\/torch\/install/)).toBeTruthy());
+  });
+});
+
+describe("Субтитры по словам", () => {
+  const asr = (local: boolean, installed = true) => ({
+    installed,
+    local,
+    model: "small",
+    models: [
+      { id: "base", size: "≈145 МБ", downloaded: false },
+      { id: "small", size: "≈465 МБ", downloaded: true },
+    ],
+  });
+
+  it("без модуля галочка недоступна и есть подсказка", async () => {
+    mockFetch({ "GET /api/asr": asr(false, false) });
+    render(<AsrSection />);
+    const box = (await screen.findByLabelText(/Распознавать речь/)) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(screen.getByText(/Сначала установите модуль/)).toBeTruthy();
+  });
+
+  it("включение сохраняет настройку asr", async () => {
+    let cur = asr(false);
+    const f = mockFetch({
+      "GET /api/asr": () => cur,
+      "PUT /api/settings": () => {
+        cur = asr(true);
+        return {};
+      },
+    });
+    render(<AsrSection />);
+    fireEvent.click(await screen.findByLabelText(/Распознавать речь/));
+    await waitFor(() => expect((screen.getByLabelText(/Распознавать речь/) as HTMLInputElement).checked).toBe(true));
+    const put = f.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put![1]!.body))).toEqual({ asr: { local: true, model: "small" } });
+    expect(screen.getByText(/small · ≈465 МБ · скачана/)).toBeTruthy();
   });
 });
