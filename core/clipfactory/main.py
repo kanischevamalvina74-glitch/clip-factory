@@ -229,6 +229,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     if isinstance(live, LivePipeline):
         live.word_timer = word_timer
+        # выбранный «портрет» персонажа (вкладка «Генерация») — референс кадров «Живых сцен»
+        live.portrait_of = lambda ch: characters.portrait(getattr(ch, "id", None))
 
     def llm() -> LLMClient:
         if llm_factory:
@@ -1135,7 +1137,10 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         return result
 
     from .character.api import character_router
-    app.include_router(character_router(characters))
+    from .character.generate import CharGen
+    char_gen = CharGen(data, characters, live, llm=safe_llm)
+    app.state.char_gen = char_gen
+    app.include_router(character_router(characters, char_gen))
 
     @app.get("/api/characters")
     def list_characters():

@@ -4,7 +4,9 @@
   1. описания кадров (LLM, кэш по тексту сцен);
   2. озвучка сцен (кэш по тексту и голосу) — нужна до липсинка;
   3. кадры сцен: облако NVIDIA или своя видеокарта (кэш по описанию, seed и персонажу —
-     смена голоса или музыки кадры не перерисовывает);
+     смена голоса или музыки кадры не перерисовывает). Если у персонажа выбран «портрет»
+     (вкладка «Генерация»), он — референс персонажа (IP-Adapter / FLUX.2 klein) вместо плоского
+     рисунка, его описание идёт в промпты, а картинка — в ключ кэша;
   4. губы под голос: MuseTalk на своей видеокарте (кэш по кадру и звуку);
   5. время слов для субтитров: Groq Whisper (если включено) или равномерно по длине слов.
 Дальше обычный render_video с backdrop/overlay из compose.py.
@@ -136,6 +138,8 @@ class LivePipeline:
         self.models, self.gpu, self.keys = models, gpu, keys
         self.cloud_settings = cloud_settings
         self.word_timer: Optional[Callable] = None  # main: asr.WordTimer по настройкам
+        # main: выбранный «портрет» персонажа (вкладка «Генерация») → (путь к PNG, данные варианта) или None
+        self.portrait_of: Optional[Callable[[object], Optional[tuple[Path, dict]]]] = None
         self.quirks = Quirks(self.data)
         self.libs = libs
         self.deps_check = deps_check
@@ -246,6 +250,45 @@ class LivePipeline:
             return "local"
         raise LiveUnavailable(" ".join(av["reasons"]) or "«Живые сцены» недоступны.")
 
+    # ---------- персонаж: «портрет» и ключ кэша ----------
+    def portrait(self, ch) -> Optional[tuple[Path, dict]]:
+        """Выбранный «портрет» персонажа, если он есть и файл на месте."""
+        if ch is None or self.portrait_of is None:
+            return None
+        try:
+            got = self.portrait_of(ch)
+        except Exception:  # noqa: BLE001 — сбой хранилища не должен ломать ролик
+            return None
+        if not got or not Path(got[0]).is_file():
+            return None
+        return Path(got[0]), dict(got[1] or {})
+
+    def char_hash(self, ch, portrait: Optional[tuple[Path, dict]]) -> str:
+        """Ключ кэша кадров по персонажу. Без «портрета» — как раньше (старый кэш остаётся годным),
+        с «портретом» — ещё и по содержимому его картинки."""
+        base = ch.model_dump() if ch is not None else None
+        if portrait is None:
+            return _sha(base)
+        return _sha(base, "portrait", file_sha(portrait[0]))
+
+    def reference_image(self, ch, portrait: Optional[tuple[Path, dict]], engine: str) -> Optional[Image.Image]:
+        """Картинка персонажа для IP-Adapter (SD 1.5) или референса FLUX.2 klein: «портрет», если выбран,
+        иначе плоский рисунок."""
+        if ch is None:
+            return None
+        if portrait is not None:
+            return Image.open(portrait[0]).convert("RGB")
+        if engine == "flux2_klein":
+            # та же картинка, что отдаёт GET /api/characters/{id}/reference.png (анфас, светлый фон)
+            import io
+            from ..character.api import reference_png
+            return Image.open(io.BytesIO(reference_png(ch, 768))).convert("RGB")
+        from ..character.assemble import character_image
+        ref_rgba = character_image(ch, height=768)
+        ref = Image.new("RGB", (max(512, ref_rgba.width), 768), (236, 237, 240))
+        ref.paste(ref_rgba, ((ref.width - ref_rgba.width) // 2, 0), ref_rgba)
+        return ref
+
     # ---------- основной запуск ----------
     def prepare(self, pid: str, script: Script, live: ProjectLive, *, tts=None, voice_key: str = "",
                 recording: Optional[dict] = None, character=None, llm=None,
@@ -321,8 +364,10 @@ class LivePipeline:
 
         # 3. кадры сцен
         pr.enter("stills", lips_eta + render_eta)
-        chash = _sha(ch.model_dump() if ch is not None else None)
-        prompts_full = [full_prompt(p, live.look, ch, speaking=i in wavs) for i, p in enumerate(prompts)]
+        portrait = self.portrait(ch)
+        pmeta = portrait[1] if portrait else None
+        chash = self.char_hash(ch, portrait)
+        prompts_full = [full_prompt(p, live.look, ch, speaking=i in wavs, portrait=pmeta) for i, p in enumerate(prompts)]
         stills: list[Optional[Path]] = [None] * n
         sdir = self.cache / "stills"
         sdir.mkdir(parents=True, exist_ok=True)
@@ -364,7 +409,8 @@ class LivePipeline:
                 todo = []
         if todo and engine == "flux2_klein":
             try:
-                self._flux_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel)
+                self._flux_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel,
+                                  portrait)
                 todo = []
             except LiveUnavailable as e:
                 todo = [i for i in todo if stills[i] is None]
@@ -379,7 +425,7 @@ class LivePipeline:
                         tick()
                 todo = [i for i in todo if stills[i] is None]
         if todo:
-            self._local_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel)
+            self._local_stills(prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel, portrait)
         missing = [i + 1 for i, p in enumerate(stills) if p is None]
         if missing and len(missing) == n:
             raise LiveUnavailable("Ни один кадр сцены не получился. " + (notices[-1] if notices else ""))
@@ -422,7 +468,9 @@ class LivePipeline:
             return None
         ch = character[0] if character else None
         seed = stable_seed(live.seed, pid)
-        chash = _sha(ch.model_dump() if ch is not None else None)
+        portrait = self.portrait(ch)
+        pmeta = portrait[1] if portrait else None
+        chash = self.char_hash(ch, portrait)
         from ..cloud import IMAGE_MODELS
         tags = ([FLUX_TAG, SD_TAG] if getattr(live, "engine", "sd15") == "flux2_klein" else [SD_TAG, FLUX_TAG]) + \
             [m.id for m in IMAGE_MODELS]
@@ -430,7 +478,7 @@ class LivePipeline:
         for p in prompts:
             found = None
             for speaking in (True, False):
-                full = full_prompt(p, live.look, ch, speaking=speaking)
+                full = full_prompt(p, live.look, ch, speaking=speaking, portrait=pmeta)
                 for tag in tags:
                     cand = self.cache / "stills" / f"{_sha(tag, full, seed, live.look, chash, W, H)}.png"
                     if cand.is_file():
@@ -476,14 +524,12 @@ class LivePipeline:
         return failed
 
     # ---------- кадры: своя видеокарта ----------
-    def _local_stills(self, prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel) -> None:
+    def _local_stills(self, prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel,
+                      portrait=None) -> None:
         sd = self.sd_factory(prof, cancel)
         emb = None
-        if ch is not None:
-            from ..character.assemble import character_image
-            ref_rgba = character_image(ch, height=768)
-            ref = Image.new("RGB", (max(512, ref_rgba.width), 768), (236, 237, 240))
-            ref.paste(ref_rgba, ((ref.width - ref_rgba.width) // 2, 0), ref_rgba)
+        ref = self.reference_image(ch, portrait, "sd15")
+        if ref is not None:
             emb = sd.character_embeds(ref, self.cache / "embeds" / f"{chash}.pt")
         jobs = [StillJob(i, prompts_full[i], NEGATIVE, seed, paths[i]) for i in todo]
 
@@ -497,14 +543,12 @@ class LivePipeline:
                 stills[j.idx] = j.out
 
     # ---------- кадры: своя видеокарта, «Высокое качество» ----------
-    def _flux_stills(self, prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel) -> None:
+    def _flux_stills(self, prof, todo, prompts_full, paths, seed, ch, chash, stills, tick, cancel,
+                     portrait=None) -> None:
         fx = self.flux_factory(prof, cancel)
         ref_path = None
-        if ch is not None:
-            # та же картинка, что отдаёт GET /api/characters/{id}/reference.png (анфас, светлый фон)
-            import io
-            from ..character.api import reference_png
-            ref = Image.open(io.BytesIO(reference_png(ch, 768))).convert("RGB")
+        ref = self.reference_image(ch, portrait, "flux2_klein")
+        if ref is not None:
             ref_path = fx.character_embeds(ref, self.cache / "refs" / f"{chash}.png")
         jobs = [StillJob(i, prompts_full[i], "", seed, paths[i]) for i in todo]
 
