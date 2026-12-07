@@ -8,6 +8,7 @@ import {
   type CharView,
   type KindId,
   type PartState,
+  type Portraits,
 } from "../charTypes";
 import type { CharStyle } from "../types";
 import { I, useDebounced, clone, pick, HISTORY, Toggle } from "./character/shared";
@@ -15,6 +16,7 @@ import { CharList, PartTree } from "./character/sidebar";
 import { Stage, Strips } from "./character/Stage";
 import { PartPanel } from "./character/PartPanel";
 import { PhotoDialog } from "./character/PhotoDialog";
+import { GenPanel, PortraitPane, StageViewSwitch, type StageView } from "./character/GenPanel";
 import "../character.css";
 
 export default function CharacterPage() {
@@ -31,6 +33,9 @@ export default function CharacterPage() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [right, setRight] = useState<"part" | "gen">("part");
+  const [portraits, setPortraits] = useState<Portraits | null>(null);
+  const [stageView, setStageView] = useState<StageView>("both");
 
   const lastRec = useRef(0);
   /** Изменение персонажа с записью в историю (undo/redo); частые правки (ползунок) — один шаг. */
@@ -71,6 +76,21 @@ export default function CharacterPage() {
     if (!ch || !parts.length) return;
     if (!sel || !parts.includes(sel)) setSel(parts.includes("tail") ? "tail" : parts[0]);
   }, [ch, parts, sel]);
+
+  // сгенерированные варианты и «портрет» сохранённого персонажа
+  const cid = ch?.id ?? null;
+  useEffect(() => {
+    setPortraits(null);
+    if (!cid) return;
+    let live = true;
+    charApi
+      .portraits(cid)
+      .then((p) => live && setPortraits(p))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [cid]);
 
   const dch = useDebounced(ch, 60);
   useEffect(() => {
@@ -224,6 +244,7 @@ export default function CharacterPage() {
   };
 
   const species = cat.species[ch.species];
+  const portrait = portraits?.selected ? portraits.variants.find((v) => v.id === portraits.selected) ?? null : null;
   const kindSpecies = cat.kind_species[ch.kind] ?? [];
   const others = kindSpecies.filter((s) => s !== ch.species).map((s) => cat.species[s].name);
 
@@ -339,6 +360,14 @@ export default function CharacterPage() {
         )}
         {others.length > 0 && <span className="cc-xs cc-mu cc-ell">{others.join(" · ")}</span>}
         <div className="cc-f1" />
+        <div className="cc-seg" role="tablist" aria-label="Правая панель">
+          <button role="tab" aria-selected={right === "part"} className={right === "part" ? "on" : ""} onClick={() => setRight("part")}>
+            <I n="sliders" s={14} /> Части
+          </button>
+          <button role="tab" aria-selected={right === "gen"} className={right === "gen" ? "on" : ""} onClick={() => setRight("gen")}>
+            <I n="wand" s={14} /> Генерация
+          </button>
+        </div>
         <button className="cc-btn s" disabled={busy} onClick={() => void randomize()} title="Случайные формы и цвета">
           <I n="shuffle" s={14} /> Случайно
         </button>
@@ -368,20 +397,35 @@ export default function CharacterPage() {
       <div className="cc-body">
         <PartTree cat={cat} ch={ch} parts={parts} sel={sel} onSel={setSel} onPart={setPart} />
         <section className="cc-center">
-          <Stage
-            art={art}
-            cat={cat}
-            ch={ch}
-            parts={parts}
-            sel={sel}
-            onSel={setSel}
-            onPart={setPart}
-            onShuffle={shufflePart}
-            onReset={resetPart}
-          />
+          {portrait && (
+            <div className="cc-viewbar">
+              <StageViewSwitch view={stageView} onView={setStageView} />
+            </div>
+          )}
+          <div className="cc-split">
+            {(!portrait || stageView !== "portrait") && (
+              <div className="cc-col">
+                <Stage
+                  art={art}
+                  cat={cat}
+                  ch={ch}
+                  parts={parts}
+                  sel={sel}
+                  onSel={setSel}
+                  onPart={setPart}
+                  onShuffle={shufflePart}
+                  onReset={resetPart}
+                />
+              </div>
+            )}
+            {portrait && stageView !== "flat" && <PortraitPane v={portrait} />}
+          </div>
           <Strips cat={cat} ch={ch} onChange={(patch) => setCh({ ...ch, ...patch })} />
         </section>
-        {sel && ch.parts[sel] && cat.parts[sel] && (
+        {right === "gen" && (
+          <GenPanel ch={ch} dirty={dirty} portraits={portraits} onPortraits={setPortraits} onSave={() => void save()} />
+        )}
+        {right === "part" && sel && ch.parts[sel] && cat.parts[sel] && (
           <PartPanel
             key={sel}
             def={cat.parts[sel]}

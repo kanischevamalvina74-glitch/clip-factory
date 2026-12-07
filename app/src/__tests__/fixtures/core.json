@@ -37,7 +37,375 @@
    }
   ]
  },
+ "GET /api/character/gen/options": {
+  "availability": {
+   "available": false,
+   "cloud_images": false,
+   "cloud_model": null,
+   "cloud_reason": "Ключ NVIDIA не введён («Настройки» → «Облачные сервисы»).",
+   "flux": false,
+   "images_pack": false,
+   "local_images": false,
+   "local_reason": "Видеокарта NVIDIA не найдена — локально «Живые сцены» не работают.",
+   "reasons": [
+    "Видеокарта NVIDIA не найдена — локально «Живые сцены» не работают.",
+    "Ключ NVIDIA не введён («Настройки» → «Облачные сервисы»)."
+   ]
+  },
+  "custom_style_max": 200,
+  "default_count": 4,
+  "default_framing": "full",
+  "default_style": "photoreal",
+  "framings": [
+   {
+    "id": "head",
+    "name": "Голова"
+   },
+   {
+    "id": "waist",
+    "name": "По пояс"
+   },
+   {
+    "id": "full",
+    "name": "В полный рост"
+   }
+  ],
+  "max_count": 8,
+  "modes": [
+   {
+    "id": "description",
+    "name": "По описанию"
+   },
+   {
+    "id": "photo",
+    "name": "Из фото"
+   }
+  ],
+  "references": [
+   {
+    "id": "none",
+    "name": "Без опоры"
+   },
+   {
+    "id": "character",
+    "name": "Текущий персонаж"
+   },
+   {
+    "id": "photo",
+    "name": "Фото"
+   }
+  ],
+  "style_groups": [
+   "Аватар из фото",
+   "Реализм",
+   "3D",
+   "Рисунок",
+   "Стилизация"
+  ],
+  "styles": [
+   {
+    "group": "Аватар из фото",
+    "id": "toonportrait",
+    "motif": "toon",
+    "name": "Мультяшный 3D-портрет",
+    "swatch": [
+     "#2d3a5a",
+     "#f2a65a",
+     "#ffe3c4"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "caricature",
+    "motif": "paint",
+    "name": "Карикатура",
+    "swatch": [
+     "#f4e1c1",
+     "#d9773b",
+     "#3a2a22"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "comichero",
+    "motif": "halftone",
+    "name": "Комикс-герой",
+    "swatch": [
+     "#1b2a6b",
+     "#d7263d",
+     "#ffd23f"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "vectoravatar",
+    "motif": "flat",
+    "name": "Векторный аватар",
+    "swatch": [
+     "#5b5fc7",
+     "#9ad1d4",
+     "#fef6e4"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "retro2d",
+    "motif": "cel",
+    "name": "Ретро-мультфильм (2D)",
+    "swatch": [
+     "#e8d5a3",
+     "#c0392b",
+     "#2c3e50"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "marker",
+    "motif": "sketch",
+    "name": "Скетч маркером",
+    "swatch": [
+     "#ffffff",
+     "#9aa0a8",
+     "#e4572e"
+    ]
+   },
+   {
+    "group": "Аватар из фото",
+    "id": "popart",
+    "motif": "halftone",
+    "name": "Поп-арт",
+    "swatch": [
+     "#ffde22",
+     "#ff4f81",
+     "#2ec4f1"
+    ]
+   },
+   {
+    "group": "Реализм",
+    "id": "photoreal",
+    "motif": "photo",
+    "name": "Фотореализм",
+    "swatch": [
+     "#2b2b2e",
+     "#c9a28a",
+     "#f3e6dc"
+    ]
+   },
+   {
+    "group": "Реализм",
+    "id": "cinematic",
+    "motif": "grain",
+    "name": "Кинематографичный",
+    "swatch": [
+     "#0f2a3a",
+     "#d98c3f",
+     "#f2d0a4"
+    ]
+   },
+   {
+    "group": "Реализм",
+    "id": "realistic3d",
+    "motif": "render",
+    "name": "Реалистичный 3D",
+    "swatch": [
+     "#1e2430",
+     "#7f8fa6",
+     "#dfe6ee"
+    ]
+   },
+   {
+    "group": "3D",
+    "id": "cartoon3d",
+    "motif": "toon",
+    "name": "3D мультфильм",
+    "swatch": [
+     "#3d5af1",
+     "#ffb86b",
+     "#fff1d6"
+    ]
+   },
+   {
+    "group": "3D",
+    "id": "clay",
+    "motif": "clay",
+    "name": "Глина/пластилин",
+    "swatch": [
+     "#c97b63",
+     "#e9c46a",
+     "#f4ece1"
+    ]
+   },
+   {
+    "group": "3D",
+    "id": "lowpoly",
+    "motif": "poly",
+    "name": "Low-poly",
+    "swatch": [
+     "#264653",
+     "#2a9d8f",
+     "#e9c46a"
+    ]
+   },
+   {
+    "group": "3D",
+    "id": "toy",
+    "motif": "toy",
+    "name": "Игрушка/фигурка",
+    "swatch": [
+     "#ef476f",
+     "#ffd166",
+     "#f8f9fa"
+    ]
+   },
+   {
+    "group": "3D",
+    "id": "chibi",
+    "motif": "chibi",
+    "name": "Чиби",
+    "swatch": [
+     "#ffafcc",
+     "#bde0fe",
+     "#fffafc"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "anime",
+    "motif": "cel",
+    "name": "Аниме",
+    "swatch": [
+     "#4361ee",
+     "#f72585",
+     "#fde2e4"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "manga",
+    "motif": "ink",
+    "name": "Манга ч/б",
+    "swatch": [
+     "#111111",
+     "#777777",
+     "#f5f5f5"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "comic",
+    "motif": "halftone",
+    "name": "Комикс",
+    "swatch": [
+     "#1d3557",
+     "#e63946",
+     "#f1c40f"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "watercolor",
+    "motif": "watercolor",
+    "name": "Акварель",
+    "swatch": [
+     "#7fb7be",
+     "#f4a7a7",
+     "#fbf7f0"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "oil",
+    "motif": "paint",
+    "name": "Масло/живопись",
+    "swatch": [
+     "#3e2723",
+     "#b5651d",
+     "#e8d8b0"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "sketch",
+    "motif": "sketch",
+    "name": "Карандашный скетч",
+    "swatch": [
+     "#2f2f2f",
+     "#9e9e9e",
+     "#f4f1ea"
+    ]
+   },
+   {
+    "group": "Рисунок",
+    "id": "flatvector",
+    "motif": "flat",
+    "name": "Плоская векторная иллюстрация",
+    "swatch": [
+     "#6c63ff",
+     "#ff6584",
+     "#f9f9f9"
+    ]
+   },
+   {
+    "group": "Стилизация",
+    "id": "pixel",
+    "motif": "pixel",
+    "name": "Пиксель-арт",
+    "swatch": [
+     "#1a1c2c",
+     "#5d275d",
+     "#ffcd75"
+    ]
+   },
+   {
+    "group": "Стилизация",
+    "id": "cyberpunk",
+    "motif": "neon",
+    "name": "Киберпанк",
+    "swatch": [
+     "#0b0221",
+     "#ff2a6d",
+     "#05d9e8"
+    ]
+   },
+   {
+    "group": "Стилизация",
+    "id": "fantasy",
+    "motif": "paint",
+    "name": "Фэнтези-арт",
+    "swatch": [
+     "#2d1b4e",
+     "#7b2cbf",
+     "#e0aaff"
+    ]
+   }
+  ]
+ },
  "GET /api/characters": [],
+ "GET /api/characters/c1/portraits": {
+  "character_id": "c1",
+  "selected": null,
+  "variants": [
+   {
+    "backend": "nvidia",
+    "created": 1765000000.0,
+    "custom_style": "",
+    "description": "Весёлая бабушка в зелёном свитере",
+    "engine": "",
+    "framing": "full",
+    "id": "v1",
+    "look": "3d cartoon character render",
+    "mode": "description",
+    "model": "black-forest-labs/flux.1-schnell",
+    "prompt": "3d cartoon character render, character design sheet, a cheerful grandma in a green sweater",
+    "reference": "none",
+    "seed": 7,
+    "style": "cartoon3d",
+    "style_name": "3D мультфильм",
+    "subject": "a cheerful grandma in a green sweater",
+    "url": "/api/characters/c1/portraits/v1.png"
+   }
+  ]
+ },
  "GET /api/cloud": {
   "groq": {
    "key_set": false,
@@ -972,7 +1340,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796665986.5078638,
+   "created": 1796666163.913991,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -991,13 +1359,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796665986.5078638,
+   "updated": 1796666163.913991,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796665986.5074582,
+   "created": 1796666163.9136066,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -1035,14 +1403,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796665986.5074582,
+   "updated": 1796666163.9136066,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796665986.5074582,
+  "created": 1796666163.9136066,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1080,7 +1448,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796665986.5074582,
+  "updated": 1796666163.9136066,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -1198,7 +1566,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796665986.5074582
+   "updated": 1796666163.9136066
   },
   "voice": [],
   "words": [
@@ -1271,7 +1639,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796665986.5078638,
+  "created": 1796666163.913991,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -1290,13 +1658,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796665986.5078638,
+  "updated": 1796666163.913991,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796665986.5071568,
+   "created": 1796666163.913305,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -1304,7 +1672,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796665986.5074582,
+     "created": 1796666163.9136066,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1342,13 +1710,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796665986.5074582,
+     "updated": 1796666163.9136066,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796665986.5078638,
+     "created": 1796666163.913991,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -1367,7 +1735,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796665986.5078638,
+     "updated": 1796666163.913991,
      "video_mtime": null
     }
    ],
@@ -1377,7 +1745,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796665986.5071568,
+  "created": 1796666163.913305,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -1385,7 +1753,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796665986.5074582,
+    "created": 1796666163.9136066,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1423,13 +1791,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796665986.5074582,
+    "updated": 1796666163.9136066,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796665986.5078638,
+    "created": 1796666163.913991,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -1448,7 +1816,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796665986.5078638,
+    "updated": 1796666163.913991,
     "video_mtime": null
    }
   ],

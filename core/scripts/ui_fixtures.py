@@ -4,7 +4,8 @@
 экранные тесты получают ровно то, что отдаёт ядро, а не написанные от руки заглушки.
 Ядро поднимается на пустой временной папке без сети: серия «Сон» из двух роликов (один со сценарием), id
 заменены на стабильные p1, p2, s1. Ответы, которые ходят в сеть или отдают картинки и звук, не записываются;
-каталог персонажей (≈200 КБ) — тоже: экран «Персонаж» здесь не проверяется.
+каталог персонажей (≈200 КБ) — тоже: экран «Персонаж» целиком здесь не проверяется. Для панели «Генерация»
+записываются её ответы: персонаж c1 с одним готовым вариантом v1 (картинка-заглушка, без генерации).
 """
 from __future__ import annotations
 
@@ -55,6 +56,31 @@ def build() -> dict:
             text = text.replace(real, stable)
         text = text.replace(str(data), "/data")
         out["GET " + tpl.replace("{", "").replace("}", "")] = json.loads(text)
+    # «Генерация» персонажа: после записи /api/characters (там остаётся пустой список)
+    import io
+
+    from PIL import Image
+
+    from clipfactory.character.model import Character
+    chars = app.state.characters
+    chars.save(Character(id="c1", name="Аня"))
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 14), (120, 140, 200)).save(buf, "PNG")
+    v = chars.add_variant("c1", buf.getvalue(), {
+        "description": "Весёлая бабушка в зелёном свитере", "style": "cartoon3d", "style_name": "3D мультфильм",
+        "subject": "a cheerful grandma in a green sweater", "look": "3d cartoon character render",
+        "prompt": "3d cartoon character render, character design sheet, a cheerful grandma in a green sweater",
+        "custom_style": "", "mode": "description", "framing": "full", "reference": "none", "seed": 7, "backend": "nvidia", "engine": "", "model": "black-forest-labs/flux.1-schnell"})
+    for tpl in ["/api/character/gen/options", "/api/characters/{c1}/portraits"]:
+        r = c.get(tpl.replace("{c1}", "c1"))
+        if r.status_code != 200:
+            print(f"пропуск {tpl}: {r.status_code}", file=sys.stderr)
+            continue
+        text = r.text.replace(v["id"], "v1")
+        data_ = json.loads(text)
+        for row in data_.get("variants", []):
+            row["created"] = 1765000000.0
+        out["GET " + tpl.replace("{", "").replace("}", "")] = data_
     return out
 
 
