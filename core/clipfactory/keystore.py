@@ -1,4 +1,4 @@
-"""Хранилище ключей облачных сервисов (Groq, NVIDIA) только на этом компьютере.
+"""Хранилище ключей облачных сервисов (Groq, NVIDIA, стоки Pexels и Pixabay) только на этом компьютере.
 
 Порядок:
   1. keyring — на Windows это «Диспетчер учётных данных» (Windows Credential Manager);
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Optional, Protocol
 
 SERVICE = "ClipFactory"
-NAMES = ("groq", "nvidia")
+NAMES = ("groq", "nvidia", "pexels", "pixabay")
 
 
 class Backend(Protocol):

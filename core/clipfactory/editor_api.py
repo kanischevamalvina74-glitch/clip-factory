@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
 from . import director, safezones, templates_lib
+from .broll import PROVIDERS, BrollClip, BrollError, Provider, StockItem, StockVideo, scene_query
 from .cover import compose_cover, to_jpeg
 from .beats import BeatCache, video_grid
 from .config import ProjectAudio
@@ -64,6 +65,17 @@ def script_key(script: Script, audio: dict) -> str:
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
 
+class BrollIn(BaseModel):
+    scene: int = Field(..., ge=0, le=99)
+    item: StockItem
+
+
+class AutoIn(BaseModel):
+    provider: Provider = "pexels"
+    scenes: Optional[list[int]] = None   # None — все сцены без вставки
+    overwrite: bool = False
+
+
 def safe_name(title: str) -> str:
     """Название для имени файла: без запрещённых в Windows символов, не длиннее 60."""
     s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", title or "")
@@ -86,7 +98,7 @@ def describe(p: dict, name: str) -> str:
 
 def make_router(*, store, settings, llm: Callable, characters, music_lib, data: Path,
                 resolve_music: Callable, has_voice: Callable[[dict], bool],
-                webmusic: Optional[WebMusic] = None) -> tuple[APIRouter, Callable]:
+                webmusic: Optional[WebMusic] = None, stock: Optional[StockVideo] = None) -> tuple[APIRouter, Callable]:
     r = APIRouter()
     beats = BeatCache(data)
     web = webmusic or WebMusic(data)
@@ -150,7 +162,8 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         _path, info = music_info(p)
         audio = ProjectAudio.model_validate(p.get("audio") or {})
         c1, c2, first = project_chars(p, edit)
-        return Composer(edit, script, c1, c2, beat_info=info, music_start=audio.music_start_s, first_speaker=first)
+        return Composer(edit, script, c1, c2, beat_info=info, music_start=audio.music_start_s, first_speaker=first,
+                        stock=stock)
 
     def layout(p: dict, script: Script, edit: ProjectEdit, comp: Optional[Composer]):
         """Длины сцен и голос: из последнего рендера, если сценарий не менялся, иначе оценка."""
@@ -295,6 +308,114 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
                 st += d
         png = composer_frame_png(comp, script, settings.load().brand, t, scale, durs, spans)
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    # ---------- стоковые вставки (B-roll) ----------
+    def need_stock() -> StockVideo:
+        if stock is None:
+            raise HTTPException(503, "Стоки недоступны")
+        return stock
+
+    def bad(e: BrollError) -> HTTPException:
+        return HTTPException(502 if "не ответил" in str(e) or "ошибка" in str(e) else 400, str(e))
+
+    def set_clip(p: dict, clip: Optional[BrollClip], scene: int) -> dict:
+        edit = edit_of(p)
+        rest = [c for c in edit.broll if c.scene != scene]
+        if clip is not None:
+            rest.append(clip)
+        rest.sort(key=lambda c: c.scene)
+        return store.update_project(p["id"], edit=edit.model_copy(update={"broll": rest}).model_dump())
+
+    @r.get("/api/broll/status")
+    def broll_status():
+        return need_stock().status()
+
+    @r.put("/api/broll/keys")
+    def broll_keys(body: dict):
+        st = need_stock()
+        for name in PROVIDERS:
+            if name in body:
+                v = body[name]
+                if v is not None and not isinstance(v, str):
+                    raise HTTPException(422, "Ключ должен быть строкой")
+                try:
+                    st.keys.set(name, v or "")
+                except ValueError as e:
+                    raise HTTPException(422, str(e)) from None
+        return st.status()
+
+    @r.get("/api/broll/search")
+    def broll_search(q: str, provider: Provider = "pexels", page: int = 1):
+        try:
+            items = need_stock().search(q, provider, max(1, min(20, page)))
+        except BrollError as e:
+            raise bad(e) from None
+        return {"provider": provider, "q": q, "items": [i.model_dump() for i in items]}
+
+    @r.get("/api/broll/thumb")
+    def broll_thumb(url: str):
+        try:
+            return Response(need_stock().thumb(url), media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=86400"})
+        except BrollError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @r.post("/api/projects/{pid}/broll")
+    def broll_add(pid: str, body: BrollIn):
+        p = must(pid)
+        script = must_script(p)
+        if body.scene >= len(script.scenes):
+            raise HTTPException(400, "Нет такой сцены")
+        try:
+            name = need_stock().download(body.item)
+        except BrollError as e:
+            raise bad(e) from None
+        clip = BrollClip(scene=body.scene, file=name, provider=body.item.provider,
+                         duration=max(0.5, body.item.duration or 10.0), author=body.item.author,
+                         page_url=body.item.page_url[:500])
+        return set_clip(p, clip, body.scene)
+
+    @r.delete("/api/projects/{pid}/broll/{scene}")
+    def broll_remove(pid: str, scene: int):
+        return set_clip(must(pid), None, scene)
+
+    @r.post("/api/projects/{pid}/broll/auto")
+    def broll_auto(pid: str, body: AutoIn):
+        """Подбирает по вставке на сцену: запрос из текста сцены, первый ролик от 3 секунд."""
+        st = need_stock()
+        p = must(pid)
+        script = must_script(p)
+        have = {c.scene for c in edit_of(p).broll}
+        targets = body.scenes if body.scenes is not None else list(range(len(script.scenes)))
+        targets = [i for i in dict.fromkeys(targets) if 0 <= i < len(script.scenes)
+                   and (body.overwrite or i not in have)]
+        added, missed = [], []
+        used: set[int] = {int(c.file.split("-")[1].split(".")[0]) for c in edit_of(p).broll}
+        for i in targets:
+            sc = script.scenes[i]
+            q = scene_query(sc.text, sc.subtext) or script.title
+            try:
+                items = st.search(q, body.provider, 1, per_page=8)
+            except BrollError as e:
+                if "ключ" in str(e) or "Лимит" in str(e):
+                    raise bad(e) from None
+                missed.append({"scene": i, "query": q, "reason": str(e)})
+                continue
+            fresh = [x for x in items if x.id not in used] or items
+            pick = next((x for x in fresh if x.duration >= 3), fresh[0] if fresh else None)
+            if pick is None:
+                missed.append({"scene": i, "query": q, "reason": "Ничего не нашлось"})
+                continue
+            try:
+                name = st.download(pick)
+            except BrollError as e:
+                missed.append({"scene": i, "query": q, "reason": str(e)})
+                continue
+            used.add(pick.id)
+            p = set_clip(p, BrollClip(scene=i, file=name, provider=pick.provider, duration=max(0.5, pick.duration or 10),
+                                      author=pick.author, page_url=pick.page_url[:500]), i)
+            added.append({"scene": i, "query": q})
+        return {"project": p, "added": added, "missed": missed}
 
     # ---------- обложка и пакетный экспорт ----------
     def cover_jpeg(p: dict, scale: float = 1.0) -> bytes:

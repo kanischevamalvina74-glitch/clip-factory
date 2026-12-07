@@ -12,6 +12,7 @@ Composer рисует кадр целиком вместо render.render_frame, 
 """
 from __future__ import annotations
 
+import logging
 import math
 from pathlib import Path
 from typing import Optional, Sequence
@@ -25,6 +26,8 @@ from .render import (FADE_IN, FADE_OUT, WIPE, Ctx, _a, clamp, composite_layer, d
 from .scenes_extra import INK, YELLOW, draw_arrow, draw_window, step_lines
 from .script import Scene, Script
 from .textlayout import fit_text, get_font, wrap
+
+log = logging.getLogger("clipfactory")
 
 SYSTEM_FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf",
                 "C:/Windows/Fonts/segoeuib.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
@@ -82,7 +85,8 @@ def hook_punch(img: Image.Image, t: float) -> Image.Image:
 
 class Composer:
     def __init__(self, edit: ProjectEdit, script: Script, character=None, character2=None,
-                 beat_info: Optional[dict] = None, music_start: float = 0.0, first_speaker: Optional[str] = None):
+                 beat_info: Optional[dict] = None, music_start: float = 0.0, first_speaker: Optional[str] = None,
+                 stock=None):
         """character — (Character, CharacterUse) из проекта или None; character2 — Character или None.
 
         Второй персонаж — один источник правды: CharacterUse.partner_id (подставлен в use.partner);
@@ -90,6 +94,10 @@ class Composer:
         first_speaker — кто начинает диалог ("main"/"partner"); по умолчанию берётся из CharacterUse."""
         self.edit, self.script = edit, script
         self.fmt = edit.format
+        # стоковые вставки: stock — broll.StockVideo; без него вставки не рисуются
+        self.stock = stock
+        self.broll = {c.scene: c for c in edit.broll if c.scene < len(script.scenes)} if stock is not None else {}
+        self.broll_frames: dict[int, tuple[Path, int]] = {}
         self.character = character
         use = character[1] if character else None
         partner = getattr(use, "partner", None) if use is not None else None
@@ -207,7 +215,9 @@ class Composer:
         if tr != "cut":
             ga = clamp(t / FADE_IN) if index > 0 else 1.0
             ga *= clamp((dur - t) / FADE_OUT) if index < len(self.durations) - 1 else 1.0
-        frame = self._background(ctx, global_t)
+        b = self._broll(ctx, index, t)
+        self._broll_on = b is not None  # split: верхняя половина показывает вставку вместо своего фона
+        frame = b if b is not None else self._background(ctx, global_t)
         draw = {"talking": self._talking, "split": self._split, "list": self._list, "dialog": self._dialog,
                 "tutorial": self._tutorial}[self.fmt]
         # векторная графика формата рисуется на отдельном слое: ImageDraw не смешивает полупрозрачное с фоном
@@ -241,6 +251,44 @@ class Composer:
         if self.edit.effects.hook_punch and global_t < PUNCH_S:
             out = hook_punch(out, global_t)
         return out
+
+    def prepare_broll(self, ctx: Ctx, fps: int, workdir: Path) -> None:
+        """Перед рендером: раскладывает вставки сцен на кадры (произвольный доступ из потоков рендера)."""
+        for i, clip in list(self.broll.items()):
+            dur = self.durations[i] if i < len(self.durations) else 0
+            if dur <= 0:
+                continue
+            d = workdir / f"broll_{i}"
+            try:
+                n = self.stock.prepare(clip, dur, ctx.w, ctx.h, fps, d)
+            except Exception as e:  # noqa: BLE001 — нет файла или ffmpeg не справился: сцена с обычным фоном
+                log.warning("broll scene %s skipped: %s", i, e)
+                n = 0
+            if n:
+                self.broll_frames[i] = (d, n)
+            else:
+                self.broll.pop(i, None)
+        self._fps = fps
+
+    def _broll(self, ctx: Ctx, index: int, t: float) -> Optional[Image.Image]:
+        clip = self.broll.get(index)
+        if clip is None:
+            return None
+        from .broll import BrollError, darken
+        try:
+            pre = self.broll_frames.get(index)
+            if pre is not None:
+                d, n = pre
+                k = min(n, max(1, int(t * getattr(self, "_fps", 30)) + 1))
+                img = Image.open(d / f"{k:05d}.jpg").convert("RGB")
+                if img.size != (ctx.w, ctx.h):
+                    img = img.resize((ctx.w, ctx.h))
+            else:
+                img = self.stock.frame(clip, t, ctx.w, ctx.h)
+        except (BrollError, OSError) as e:
+            log.warning("broll scene %s: %s", index, e)
+            return None
+        return darken(img, clip.dim)
 
     def _background(self, ctx: Ctx, global_t: float) -> Image.Image:
         frame = ctx.background().copy()
@@ -363,7 +411,8 @@ class Composer:
         ImageDraw.Draw(glow).ellipse((ctx.w * 0.15, -hh * 0.3, ctx.w * 1.05, hh * 0.8), fill=(26, 33, 64, 255))
         tb.alpha_composite(glow.filter(ImageFilter.GaussianBlur(ctx.u(80) or 1)))
         top.alpha_composite(tb)
-        frame.alpha_composite(top, (0, 0))
+        if not getattr(self, "_broll_on", False):
+            frame.alpha_composite(top, (0, 0))
         cap_h = int(ctx.h * 0.13) if self.words and self._cap_pos(ctx) < hh * 0.3 else ctx.u(40)
         self._paste_fit(frame, ctx, scene, index, t, ga, (ctx.u(30), cap_h, ctx.w - ctx.u(30), hh - ctx.u(30)), 0.8)
         # низ: неподвижная сцена с двумя персонажами за столом

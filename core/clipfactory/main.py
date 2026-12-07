@@ -32,6 +32,7 @@ from .tts import make_tts
 from .uploads import UPLOAD_CHUNK, read_upload, save_upload  # noqa: F401
 from .voices import VoiceManager, clamp_speed, length_scale
 from .character.animate import CharacterUse
+from .broll import StockVideo
 from .editor_api import make_router as editor_router, rendered_meta
 from .library_api import make_router as library_router, require_track, require_voice
 from .setup_api import make_router as setup_router
@@ -156,7 +157,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                music_lib: Optional[MusicLibrary] = None, myvoice: Optional[MyVoice] = None,
                keystore: Optional[SecretStore] = None, gpu: Optional[GpuCache] = None,
                live_models: Optional[LiveModels] = None, cloud_http: Optional[CloudHTTP] = None,
-               live_pipeline: Optional[LivePipeline] = None, webmusic=None,
+               live_pipeline: Optional[LivePipeline] = None, webmusic=None, stock=None,
                preview_scale: float = 0.34, ollama_pull=None, module_installer=None,
                local_whisper: Optional[LocalWhisper] = None) -> FastAPI:
     data = Path(data_dir or default_data_dir())
@@ -256,7 +257,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     ed_router, composer_for = editor_router(
         store=store, settings=settings, llm=llm, characters=characters, music_lib=music_lib, data=data,
         resolve_music=lambda audio, p: resolve_music(audio, p, music_lib), has_voice=has_voice,
-        webmusic=webmusic)
+        webmusic=webmusic, stock=stock or StockVideo(data, keystore))
     app.include_router(ed_router)
     app.state.composer_for = composer_for
 
