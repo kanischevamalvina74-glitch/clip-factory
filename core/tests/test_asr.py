@@ -62,7 +62,7 @@ def test_timer_prefers_local_and_caches(tmp_path, monkeypatch):
     wav = _wav(tmp_path / "a.wav")
     local = FakeWhisper(tmp_path / "m", rec(("привет", 0.1, 0.5), ("мир", 0.6, 0.9)))
     groq_calls = []
-    t = WordTimer(tmp_path / "c", local, True, "small", groq=lambda w: groq_calls.append(w) or [])
+    t = WordTimer(tmp_path / "c", local, True, "small", groq=lambda w, lang="ru": groq_calls.append(w) or [])
     assert t.scene(wav, ["Привет,", "мир"], 1.0) == [("Привет,", 0.1, 0.5), ("мир", 0.6, 0.9)]
     t.scene(wav, ["Привет,", "мир"], 1.0)
     assert local.calls == 1 and not groq_calls
@@ -72,7 +72,7 @@ def test_timer_falls_back_to_groq_when_module_missing(tmp_path, monkeypatch):
     monkeypatch.setattr("clipfactory.asr.available", lambda: False)
     wav = _wav(tmp_path / "a.wav")
     t = WordTimer(tmp_path / "c", FakeWhisper(tmp_path / "m", []), True, "small",
-                  groq=lambda w: rec(("привет", 0.2, 0.6)))
+                  groq=lambda w, lang="ru": rec(("привет", 0.2, 0.6)))
     assert t.scene(wav, ["привет"], 1.0) == [("привет", 0.2, 0.6)]
     assert any("не установлен" in n for n in t.notices)
 

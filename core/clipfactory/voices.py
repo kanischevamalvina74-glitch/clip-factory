@@ -1,4 +1,4 @@
-"""Каталог русских голосов (Piper и Silero), загрузка в папку данных, прослушивание с кэшем.
+"""Каталог голосов: русские (Piper и Silero) и по одному-два свободных голоса Piper для языков перевода, загрузка в папку данных, прослушивание с кэшем.
 
 Голоса Silero описаны в silero.py: несколько голосов делят один файл модели, поэтому
 скачивание/удаление одного такого голоса скачивает/удаляет модель для всех её голосов.
@@ -21,6 +21,20 @@ from .silero import SILERO_BASE, SileroTTS, SileroVoice, missing_hint, silero_ca
 
 HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 PREVIEW_TEXT = "Привет! Так звучит мой голос в ваших роликах."
+PREVIEW_TEXTS = {
+    "ru": PREVIEW_TEXT,
+    "en": "Hi! This is how my voice sounds in your videos.",
+    "es": "¡Hola! Así suena mi voz en tus vídeos.",
+    "de": "Hallo! So klingt meine Stimme in deinen Videos.",
+    "fr": "Salut ! Voici ma voix dans tes vidéos.",
+    "pt": "Olá! É assim que a minha voz soa nos seus vídeos.",
+    "it": "Ciao! Ecco come suona la mia voce nei tuoi video.",
+    "uk": "Привіт! Так звучить мій голос у ваших роликах.",
+}
+
+
+def preview_text(lang: str) -> str:
+    return PREVIEW_TEXTS.get(lang, PREVIEW_TEXT)
 SPEED_MIN, SPEED_MAX = 0.8, 1.3
 
 
@@ -43,8 +57,17 @@ class VoiceInfo:
     def speaker(self) -> str:
         return self.id.split("-")[1]
 
+    @property
+    def locale(self) -> str:
+        return self.id.split("-")[0]
+
+    @property
+    def lang(self) -> str:
+        return self.locale.split("_")[0]
+
     def files(self) -> list[AssetFile]:
-        rel = f"ru/ru_RU/{self.speaker}/medium/{self.id}"
+        quality = self.id.split("-")[-1]
+        rel = f"{self.lang}/{self.locale}/{self.speaker}/{quality}/{self.id}"
         return [
             AssetFile(rel + ".onnx.json", self.id + ".onnx.json", self.json_size, md5=self.md5_json, is_json=True),
             AssetFile(rel + ".onnx", self.id + ".onnx", self.size, md5=self.md5_onnx),
@@ -61,6 +84,28 @@ CATALOG: list[VoiceInfo] = [
     VoiceInfo("ru_RU-ruslan-medium", "Руслан", "мужской", 63201294, "731eb188e63b4c57320e38047ba2d850",
               4882, "ae6e273bd38d6ecb05c2d1969b24db0c", "датасет CC BY-NC-SA 4.0 (некоммерческое)",
               "только для личного использования", "noncommercial"),
+    # голоса для переводов: только датасеты, разрешающие коммерческое использование (MODEL_CARD, 2026-12-07)
+    VoiceInfo("en_US-joe-medium", "Joe (английский)", "мужской", 63221984, "8dd388e2a102cbde27ca3fba4e78f488",
+              6284, "52d70146e7b2340ff5fee410f2dc9041", "датасет CC0", "", "free"),
+    VoiceInfo("en_US-john-medium", "John (английский)", "мужской", 63531379, "70480857f21f2560f3a232722023b36d",
+              4965, "f2d04611b498e14d394385d1ec8a2d2d", "датасет LibriVox, общественное достояние", "", "free"),
+    VoiceInfo("en_GB-cori-medium", "Cori (британский английский)", "женский", 63221984,
+              "82937b3877db782440eecfe0b8cb204c", 6354, "01fe92fbeb956e4dec8c996e213cb085",
+              "датасет CC BY 4.0 (NVIDIA Hi-Fi TTS)", "CC BY: укажите датасет в описании", "free"),
+    VoiceInfo("es_ES-davefx-medium", "Davefx (испанский)", "мужской", 63221984, "0e0aa6d60c4cf692f86c27ee31801e01",
+              6175, "8e9cb5395dc87dea98b87406b407c963", "датасет CC0", "", "free"),
+    VoiceInfo("de_DE-thorsten-medium", "Thorsten (немецкий)", "мужской", 63221984,
+              "e2fe077168bfe802e951e717dfa85873", 6455, "dac4f7530c978753aeb40f214245659f", "датасет CC0", "", "free"),
+    VoiceInfo("fr_FR-siwis-medium", "Siwis (французский)", "женский", 63221984, "bb8456dcd54ce8143ee62c19bf2d4b41",
+              6369, "9b6d1fac88510aa90c0cfc5a74e224fe", "датасет CC BY 4.0 (SIWIS)",
+              "CC BY: укажите датасет в описании", "free"),
+    VoiceInfo("pt_BR-faber-medium", "Faber (португальский, Бразилия)", "мужской", 63221984,
+              "9bf6f0670e3651512a786434bd0a6efe", 6257, "ab7990a354da6eca95f2f259f8f6464a", "датасет CC0", "", "free"),
+    VoiceInfo("it_IT-paola-medium", "Paola (итальянский)", "женский", 63221984, "a30ce2075673dad72e1b80847ba47543",
+              6114, "f1cd952cef30216fe657e162f3404512", "датасет CC0", "", "free"),
+    VoiceInfo("uk_UA-ukrainian_tts-medium", "Лада (украинский)", "женский", 76735663,
+              "3366c3d4f31cb77966fb14d042956b4f", 2002, "3bf9b2b1fcc8e599947cdda4af130498", "датасет CC0",
+              "в модели три диктора, используется первый", "free"),
 ]
 
 
@@ -127,6 +172,7 @@ class VoiceManager:
                         "engine": v.engine, "license_kind": v.license_kind,
                         "personal_only": v.license_kind != "free",
                         "accent": bool(getattr(v, "accent_lang", "")),
+                        "lang": getattr(v, "lang", "ru"),
                         "model": getattr(v, "model", v.id),
                         "needs": self.needs(v),
                         "installed": self.installed(v.id), "download": st.public()})
@@ -193,7 +239,8 @@ class VoiceManager:
         if not model:
             raise FileNotFoundError(voice_id)
         sp = clamp_speed(speed)
-        tag = hashlib.sha1(f"{PREVIEW_TEXT}|{model.stat().st_size}".encode()).hexdigest()[:8]
+        text = preview_text(getattr(self.get(voice_id), "lang", "ru"))
+        tag = hashlib.sha1(f"{text}|{model.stat().st_size}".encode()).hexdigest()[:8]
         out = self.cache_dir / f"{voice_id}_{sp:.2f}_{tag}.wav"
         with self._preview_lock:
             if out.is_file() and out.stat().st_size > 44:
@@ -201,6 +248,6 @@ class VoiceManager:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
             tts = self.engine(voice_id, sp, tts_factory)
             tmp = out.with_suffix(".tmp.wav")
-            tts.synthesize(PREVIEW_TEXT, tmp)
+            tts.synthesize(text, tmp)
             tmp.replace(out)
         return out

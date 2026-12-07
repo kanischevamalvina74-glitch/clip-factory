@@ -153,6 +153,8 @@ class ProjectEdit(BaseModel):
     platform: Optional[Literal["tiktok", "reels", "shorts", "all"]] = None  # безопасные зоны; None — не учитывать
     cover: CoverSettings = Field(default_factory=CoverSettings)  # обложка ролика
     broll: list[BrollClip] = Field(default_factory=list, max_length=100)  # стоковые вставки фоном сцен
+    lang: str = Field("ru", pattern=r"^[a-z]{2}$")  # язык текста ролика: распознавание слов субтитров
+    source_id: Optional[str] = None              # из какого ролика переведён
     rendered: Optional[dict] = None              # раскладка последнего рендера (длины сцен, голос)
 
 

@@ -192,8 +192,9 @@ class WordTimer:
     """
 
     def __init__(self, cache_dir: Path, local: Optional[LocalWhisper], use_local: bool, model: str,
-                 groq: Optional[Callable[[Path], list[dict]]] = None):
+                 groq: Optional[Callable[..., list[dict]]] = None, language: str = "ru"):
         self.cache_dir = Path(cache_dir)
+        self.language = language
         self.local, self.use_local, self.model, self.groq = local, use_local, model, groq
         self.notices: list[str] = []
 
@@ -204,7 +205,8 @@ class WordTimer:
     def _cache(self, wav: Path, src: str) -> Path:
         import hashlib
         h = hashlib.sha256(Path(wav).read_bytes()).hexdigest()[:24]
-        return self.cache_dir / f"{h}-{src}.json"
+        lang = "" if self.language == "ru" else f"-{self.language}"  # старый кэш русских роликов остаётся
+        return self.cache_dir / f"{h}-{src}{lang}.json"
 
     def raw(self, wav: Path, prompt: str = "") -> list[dict]:
         import json
@@ -217,7 +219,7 @@ class WordTimer:
                     except Exception:  # noqa: BLE001
                         pass
                 try:
-                    words = self.local.words(wav, self.model, prompt=prompt)
+                    words = self.local.words(wav, self.model, language=self.language, prompt=prompt)
                     if words:
                         c.parent.mkdir(parents=True, exist_ok=True)
                         c.write_text(json.dumps(words, ensure_ascii=False), "utf-8")
@@ -235,7 +237,7 @@ class WordTimer:
                 except Exception:  # noqa: BLE001
                     pass
             try:
-                words = self.groq(wav)
+                words = self.groq(wav, self.language)
                 if words:
                     c.parent.mkdir(parents=True, exist_ok=True)
                     c.write_text(json.dumps(words, ensure_ascii=False), "utf-8")
