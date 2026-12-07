@@ -20,6 +20,7 @@ import { Player } from "./studio/Player";
 import { RightPanel } from "./studio/RightPanel";
 import { TimelineView } from "./studio/Timeline";
 import { ExportDialog } from "./studio/ExportDialog";
+import { TranslateDialog } from "./TranslateDialog";
 import { HookPanel } from "./studio/HookPanel";
 import { PlatformPanel } from "./studio/safezones";
 import { CoverPanel } from "./studio/CoverPanel";
@@ -65,6 +66,7 @@ export default function StudioPage({
   const [locked, setLocked] = useState<Record<TrackId, boolean>>({} as Record<TrackId, boolean>);
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   const [exportOpen, setExportOpen] = useState(false);
+  const [translateOpen, setTranslateOpen] = useState(false);
   const [showSafe, setShowSafe] = useState(true);
   const [fmtOpen, setFmtOpen] = useState(false);
   const [aiReply, setAiReply] = useState<string | null>(null);
@@ -501,6 +503,19 @@ export default function StudioPage({
             </>
           )}
         </span>
+        <button
+          className="st-btn"
+          title="Копия ролика на другом языке появится в той же серии"
+          onClick={() =>
+            // перевод берёт сценарий из ядра — сначала сохраняем несохранённые правки
+            void flush()
+              .then(() => setTranslateOpen(true))
+              .catch((e: Error) => setErr(e.message))
+          }
+        >
+          <I n="type" />
+          Перевести
+        </button>
         <button className="st-btn pr" onClick={() => setExportOpen(true)}>
           <I n="dl" />
           Экспорт
@@ -775,6 +790,9 @@ export default function StudioPage({
         }}
       />
 
+      {translateOpen && (
+        <TranslateDialog id={id} title={project.title} onDone={onBack} onClose={() => setTranslateOpen(false)} />
+      )}
       {exportOpen && (
         <ExportDialog
           id={id}

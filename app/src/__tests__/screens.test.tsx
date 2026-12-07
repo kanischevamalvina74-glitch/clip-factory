@@ -254,4 +254,23 @@ describe("Монтаж", () => {
     );
     healthy();
   });
+
+  it("переводит ролик прямо из монтажа и возвращает к сериям", async () => {
+    const sent: unknown[] = [];
+    core.on("POST /api/projects/p1/translate", (c) => {
+      sent.push(c.body);
+      return { ...fix<object>("GET /api/projects/p1"), id: "p3" };
+    });
+    open("editor/p1");
+    await screen.findByRole("tablist", { name: "Панели" });
+    fireEvent.click(screen.getByRole("button", { name: /^Перевести$/ }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Язык перевода"), {
+      target: { value: "de" },
+    });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Перевести" }));
+    await waitFor(() => expect(sent).toEqual([{ lang: "de" }]));
+    expect(await screen.findByRole("heading", { name: "Серии" })).toBeTruthy();
+    healthy();
+  });
 });
