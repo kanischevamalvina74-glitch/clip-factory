@@ -148,7 +148,7 @@ export function GenPanel({
 
   const variants = [...(portraits?.variants ?? [])].reverse();
   return (
-    <aside className="cc-right" aria-label="Генерация персонажа">
+    <aside className="ce-genpanel" aria-label="Генерация персонажа">
       <div className="cc-ph">
         <I n="wand" className="cc-ac" />
         <span className="cc-b cc-f1 cc-ell">Генерация</span>

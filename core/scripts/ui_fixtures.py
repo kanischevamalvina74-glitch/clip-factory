@@ -4,8 +4,9 @@
 экранные тесты получают ровно то, что отдаёт ядро, а не написанные от руки заглушки.
 Ядро поднимается на пустой временной папке без сети: серия «Сон» из двух роликов (один со сценарием), id
 заменены на стабильные p1, p2, s1. Ответы, которые ходят в сеть или отдают картинки и звук, не записываются;
-каталог персонажей (≈200 КБ) — тоже: экран «Персонаж» целиком здесь не проверяется. Для панели «Генерация»
-записываются её ответы: персонаж c1 с одним готовым вариантом v1 (картинка-заглушка, без генерации).
+полный каталог персонажей (≈100 КБ) тоже: для экрана «Персонаж» пишется урезанный каталог (только виды «Человек»
+и «Лиса» и их части) и персонаж c1. Для панели «Генерация» записываются её ответы: у c1 один готовый вариант v1
+(картинка-заглушка, без генерации).
 """
 from __future__ import annotations
 
@@ -81,7 +82,28 @@ def build() -> dict:
         for row in data_.get("variants", []):
             row["created"] = 1765000000.0
         out["GET " + tpl.replace("{", "").replace("}", "")] = data_
+    # экран «Персонаж»: персонаж c1 и каталог, урезанный до двух видов
+    ch = c.get("/api/characters/c1").json()
+    ch["created"] = ch["updated"] = 1765000000.0
+    out["GET /api/characters/c1"] = ch
+    out["GET /api/character/v2"] = trim_catalog(c.get("/api/character/v2").json(), ["person", "fox"])
     return out
+
+
+def trim_catalog(cat: dict, keep: list[str]) -> dict:
+    """Каталог только с нужными видами: их типы, части и значки (остальное без изменений)."""
+    species = {k: v for k, v in cat["species"].items() if k in keep}
+    kinds = {v["kind"] for v in species.values()}
+    parts = {p for v in species.values() for p in v["parts"]}
+    return {
+        **cat,
+        "kinds": [k for k in cat["kinds"] if k["id"] in kinds],
+        "species": species,
+        "kind_species": {k: [s for s in v if s in species] for k, v in cat["kind_species"].items() if k in kinds},
+        "default_species": {k: v for k, v in cat["default_species"].items() if k in kinds},
+        "parts": {k: v for k, v in cat["parts"].items() if k in parts},
+        "badges": {k: v for k, v in cat["badges"].items() if k in kinds},
+    }
 
 
 def main() -> None:
