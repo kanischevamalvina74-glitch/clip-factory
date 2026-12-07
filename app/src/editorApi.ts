@@ -44,6 +44,19 @@ export interface ProjectEdit {
   effects: { transition: "wipe" | "fade" | "cut"; progress_bar: boolean; beat_pulse: boolean; hook_punch?: boolean };
   character2_id: string | null;
   voice2_id: string | null;
+  platform?: PlatformId | null;
+}
+
+export type PlatformId = "tiktok" | "reels" | "shorts" | "all";
+/** Безопасная зона площадки: отступы интерфейса в пикселях кадра 1080×1920. */
+export interface PlatformZone {
+  id: PlatformId;
+  label: string;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  note: string;
 }
 
 export interface TLWord {
@@ -100,6 +113,7 @@ export interface EditorMeta {
     new: boolean;
   }[];
   categories: Record<string, string>;
+  platforms?: PlatformZone[];
 }
 
 export interface WebTrack {

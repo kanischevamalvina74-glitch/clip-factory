@@ -18,6 +18,7 @@ from typing import Optional, Sequence
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from . import safezones
 from .edit import ProjectEdit, scene_roles, scene_speech, word_timeline
 from .render import (FADE_IN, FADE_OUT, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back,
                      ease_out, prog, rgb, template_layer)
@@ -222,7 +223,8 @@ class Composer:
             d.rectangle((0, 0, int(ctx.w * clamp(global_t / self.total if self.total else 0)), ctx.u(10)),
                         fill=ctx.accent + (200,))
         if ctx._logo is not None:
-            ov.alpha_composite(ctx._logo, (ctx.w - ctx._logo.width - ctx.u(50), ctx.u(60)))
+            ov.alpha_composite(ctx._logo, safezones.logo_xy(self.edit.platform, ctx.w, ctx.h, ctx._logo.width,
+                                                            ctx._logo.height, ctx.u(50), ctx.u(60)))
         composite_layer(frame, ov)
         if tr == "wipe" and index > 0 and t < WIPE:
             p = t / WIPE
@@ -515,8 +517,17 @@ class Composer:
         if pos == "auto":
             pos = {"split": "top_split", "talking": "talk", "tutorial": "bottom", "list": "bottom"}.get(self.fmt,
                                                                                                          "bottom")
-        return {"top": 0.16, "center": 0.5, "bottom": 0.8, "seam": 0.5, "top_split": 0.075,
-                "talk": 0.465}[pos] * ctx.h
+        y = {"top": 0.16, "center": 0.5, "bottom": 0.8, "seam": 0.5, "top_split": 0.075,
+             "talk": 0.465}[pos] * ctx.h
+        if self.edit.platform:
+            c = self.edit.captions
+            base = ctx.u(96) * c.size
+            down = base * (1.5 if c.style in ("two_lines", "plate") else 0.95)
+            y = safezones.clamp_caption_y(self.edit.platform, y, ctx.w, ctx.h, base * 0.95, down)
+        return y
+
+    def _cap_maxw(self, ctx: Ctx) -> float:
+        return safezones.caption_max_width(self.edit.platform, ctx.w, ctx.h, ctx.w * 0.86)
 
     def _captions(self, d, ctx: Ctx, gt: float):
         c = self.edit.captions
@@ -545,7 +556,7 @@ class Composer:
             w = _text_case(cur["text"].rstrip(".,;:…"), c.case)
             size = max(8, int(base * 1.25 * sc))
             f = caption_font(self.edit, size, ctx)
-            while f.getlength(w) > ctx.w * 0.86 and size > ctx.u(40):
+            while f.getlength(w) > self._cap_maxw(ctx) and size > ctx.u(40):
                 size = int(size * 0.9)
                 f = caption_font(self.edit, size, ctx)
             tw = f.getlength(w)
@@ -569,7 +580,7 @@ class Composer:
         group = self._group(k, limit)
         f = caption_font(self.edit, int(base * (0.8 if c.style == "two_lines" else 0.9)), ctx)
         words = [_text_case(w["text"], c.case) for w in group]
-        maxw = ctx.w * 0.86
+        maxw = self._cap_maxw(ctx)
         lines, cur_line, widths = [], [], []
         space = f.getlength(" ")
         for i, w in enumerate(words):

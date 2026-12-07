@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import director, templates_lib
+from . import director, safezones, templates_lib
 from .beats import BeatCache, video_grid
 from .config import ProjectAudio
 from .edit import (FORMATS, STICKER_PRESETS, ProjectEdit, auto_keywords, auto_stickers, estimate_layout,
@@ -153,7 +153,7 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
                 "roles": [{"id": k, "name": v} for k, v in ROLES.items()],
                 "director": [{"id": k, "label": v["label"]} for k, v in director.ACTIONS.items()],
                 "stickers": STICKER_PRESETS, "templates": templates_lib.public(),
-                "categories": templates_lib.CATEGORIES}
+                "categories": templates_lib.CATEGORIES, "platforms": safezones.catalog()}
 
     @r.get("/api/edit-templates/{tid}/preview.png")
     def template_preview(tid: str, scale: float = 0.3):
@@ -173,6 +173,15 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=600"})
 
     # ---------- монтаж проекта ----------
+    @r.get("/api/projects/{pid}/safe")
+    def safe_check(pid: str):
+        """Что в ролике попадает под интерфейс выбранной площадки."""
+        e = edit_of(must(pid))
+        logo = settings.load().brand.logo_path
+        return {"platform": e.platform,
+                "issues": safezones.check(e.platform, e.stickers, e.captions.enabled, e.captions.position,
+                                          bool(logo and Path(logo).exists()))}
+
     @r.get("/api/projects/{pid}/edit")
     def get_edit(pid: str):
         return edit_of(must(pid)).model_dump(exclude={"rendered"})

@@ -254,6 +254,7 @@ export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
     effects: { transition: "wipe", progress_bar: true, beat_pulse: false, hook_punch: false, ...(e?.effects ?? {}) },
     character2_id: e?.character2_id ?? null,
     voice2_id: e?.voice2_id ?? null,
+    platform: e?.platform ?? null,
   };
 }
 

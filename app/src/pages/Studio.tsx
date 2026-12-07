@@ -21,6 +21,7 @@ import { RightPanel } from "./studio/RightPanel";
 import { TimelineView } from "./studio/Timeline";
 import { ExportDialog } from "./studio/ExportDialog";
 import { HookPanel } from "./studio/HookPanel";
+import { PlatformPanel } from "./studio/safezones";
 import "../studio.css";
 
 
@@ -62,6 +63,7 @@ export default function StudioPage({
   const [locked, setLocked] = useState<Record<TrackId, boolean>>({} as Record<TrackId, boolean>);
   const [muted, setMuted] = useState<Record<string, boolean>>({});
   const [exportOpen, setExportOpen] = useState(false);
+  const [showSafe, setShowSafe] = useState(true);
   const [fmtOpen, setFmtOpen] = useState(false);
   const [aiReply, setAiReply] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
@@ -534,6 +536,18 @@ export default function StudioPage({
                 onDirector={runDirector}
               />
             )}
+            {panel === "format" && (meta.platforms?.length ?? 0) > 0 && (
+              <PlatformPanel
+                zones={meta.platforms ?? []}
+                value={edit.platform ?? null}
+                show={showSafe}
+                stickers={edit.stickers}
+                captionsBottom={edit.captions.enabled && edit.captions.position === "bottom"}
+                onChange={(p) => setEdit({ platform: p })}
+                onShow={setShowSafe}
+                onStickers={(st) => setEdit({ stickers: st })}
+              />
+            )}
             {panel === "hook" && doc && (
               <HookPanel
                 id={id}
@@ -668,6 +682,7 @@ export default function StudioPage({
           onRate={setRate}
           onVolume={setVolume}
           onBuildPreview={buildPreview}
+          safeZone={showSafe ? (meta.platforms?.find((z) => z.id === edit.platform) ?? null) : null}
         />
 
         {/* ---------- справа: свойства ---------- */}
