@@ -1,13 +1,15 @@
-"""SQLite: серии, проекты (ролики) и очередь рендера."""
+"""База: серии, проекты (ролики) и очередь рендера. SQLite на компьютере или PostgreSQL на сервере (db.py)."""
 from __future__ import annotations
 
 import json
-import sqlite3
+import os
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Optional
+
+from .db import Db, connect
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS series (
@@ -48,23 +50,23 @@ CREATE TABLE IF NOT EXISTS workers (
 
 
 class Store:
-    """SQLite-хранилище. Одну базу могут открывать несколько процессов: сервер API и отдельные воркеры
+    """Хранилище. Одну базу могут открывать несколько процессов: сервер API и отдельные воркеры
     рендера (`python -m clipfactory worker`). Задачи разбираются атомарно (claim), держатся арендой с пульсом.
 
     recover=True (процесс API): «Генерация прервана перезапуском» для незавершённых генераций — их ведёт
     только процесс API. Воркеры открывают базу с recover=False."""
 
-    def __init__(self, path: Path, recover: bool = True):
+    def __init__(self, path: Path, recover: bool = True, url: Optional[str] = None):
+        """path — файл SQLite; рядом с ним лежат рендеры (renders/). url — адрес PostgreSQL, по умолчанию
+        из CLIPFACTORY_DATABASE_URL; с ним база общая для всех серверов и воркеров, а path задаёт только папку."""
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(str(self.path), check_same_thread=False, timeout=15)
-        self._db.row_factory = sqlite3.Row
+        self._db: Db = connect(self.path, url if url is not None else os.environ.get("CLIPFACTORY_DATABASE_URL"))
+        self.transient = self._db.transient
         with self._lock:
-            self._db.execute("PRAGMA journal_mode=WAL")   # чтение не ждёт записи другого процесса
-            self._db.execute("PRAGMA busy_timeout=15000")
-            self._db.executescript(SCHEMA + WORKERS_SCHEMA)
-            cols = {r[1] for r in self._db.execute("PRAGMA table_info(projects)").fetchall()}
+            self._db.script(SCHEMA + WORKERS_SCHEMA)
+            cols = self._db.columns("projects")
             if "audio" not in cols:  # миграция: настройки голоса и музыки проекта (JSON)
                 self._db.execute("ALTER TABLE projects ADD COLUMN audio TEXT")
             if "character" not in cols:  # миграция: персонаж проекта (JSON CharacterUse)
@@ -75,7 +77,7 @@ class Store:
                 self._db.execute("ALTER TABLE projects ADD COLUMN length_s INTEGER")
             if "edit" not in cols:  # миграция: монтаж редактора (формат, субтитры, стикеры, бит) — JSON ProjectEdit
                 self._db.execute("ALTER TABLE projects ADD COLUMN edit TEXT")
-            jcols = {r[1] for r in self._db.execute("PRAGMA table_info(jobs)").fetchall()}
+            jcols = self._db.columns("jobs")
             for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0"),
                              ("kind", "TEXT DEFAULT 'full'"), ("worker", "TEXT"), ("lease_until", "REAL"),
                              ("attempts", "INTEGER DEFAULT 0")):
@@ -90,7 +92,7 @@ class Store:
 
     def _q(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
-            return [dict(r) for r in self._db.execute(sql, args).fetchall()]
+            return self._db.execute(sql, args).fetchall()
 
     def _x(self, sql: str, args: tuple = ()) -> None:
         with self._lock:
@@ -231,9 +233,11 @@ class Store:
         if kinds:
             where += f" AND COALESCE(kind,'full') IN ({','.join('?' * len(kinds))})"
             args = list(kinds)
+        # PostgreSQL: строку, которую уже берёт другой воркер, пропускаем, а не ждём (иначе второй получит None)
+        skip = " FOR UPDATE SKIP LOCKED" if self._db.kind == "postgres" else ""
         sql = (f"UPDATE jobs SET status='rendering', worker=?, lease_until=?, attempts=COALESCE(attempts,0)+1, "
                f"progress=0, stage=NULL, eta_s=NULL, updated=? WHERE id=(SELECT id FROM jobs WHERE {where} "
-               f"ORDER BY CASE COALESCE(kind,'full') WHEN 'preview' THEN 0 ELSE 1 END, created LIMIT 1) "
+               f"ORDER BY CASE COALESCE(kind,'full') WHEN 'preview' THEN 0 ELSE 1 END, created LIMIT 1{skip}) "
                f"AND status='queued' RETURNING *")
         with self._lock:
             row = self._db.execute(sql, (worker, now + lease_s, now, *args)).fetchone()
