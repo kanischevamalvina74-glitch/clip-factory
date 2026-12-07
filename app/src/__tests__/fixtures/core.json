@@ -3893,7 +3893,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796666590.3327456,
+   "created": 1796682824.85075,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -3912,13 +3912,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796666590.3327456,
+   "updated": 1796682824.85075,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796666590.332211,
+   "created": 1796682824.8502302,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -3956,14 +3956,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796666590.332211,
+   "updated": 1796682824.8502302,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796666590.332211,
+  "created": 1796682824.8502302,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4001,7 +4001,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796666590.332211,
+  "updated": 1796682824.8502302,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4119,7 +4119,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796666590.332211
+   "updated": 1796682824.8502302
   },
   "voice": [],
   "words": [
@@ -4192,7 +4192,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796666590.3327456,
+  "created": 1796682824.85075,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4211,13 +4211,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796666590.3327456,
+  "updated": 1796682824.85075,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796666590.3319387,
+   "created": 1796682824.8499408,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4225,7 +4225,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796666590.332211,
+     "created": 1796682824.8502302,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4263,13 +4263,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796666590.332211,
+     "updated": 1796682824.8502302,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796666590.3327456,
+     "created": 1796682824.85075,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4288,7 +4288,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796666590.3327456,
+     "updated": 1796682824.85075,
      "video_mtime": null
     }
    ],
@@ -4298,7 +4298,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796666590.3319387,
+  "created": 1796682824.8499408,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4306,7 +4306,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796666590.332211,
+    "created": 1796682824.8502302,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4344,13 +4344,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796666590.332211,
+    "updated": 1796682824.8502302,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796666590.3327456,
+    "created": 1796682824.85075,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4369,7 +4369,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796666590.3327456,
+    "updated": 1796682824.85075,
     "video_mtime": null
    }
   ],
