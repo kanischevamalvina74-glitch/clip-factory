@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { voiceLang } from "../lib/langs";
 import { modelBadge, modelName } from "../lib/modelLabel";
-import type { Job, Project, Series, Settings } from "../types";
+import type { Job, Project, RenderWorker, Series, Settings, WorkersInfo } from "../types";
 import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
 import { useVoices } from "../audio";
 import { Icon } from "../icons";
@@ -58,9 +58,11 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const [workers, setWorkers] = useState<WorkersInfo | null>(null);
   const load = useCallback(() => {
     api.series().then(setSeries).catch(() => undefined);
     api.jobs().then(setJobs).catch(() => undefined);
+    api.workers().then(setWorkers).catch(() => setWorkers(null));
   }, []);
 
   useEffect(() => {
@@ -219,6 +221,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
         {recent.map((j) => (
           <QueueRow key={j.id} j={j} onOpen={onOpen} />
         ))}
+        {workers && <WorkersBlock info={workers} jobs={jobs} />}
       </aside>
       {dialog?.kind === "regen" && (
         <RegenerateDialog title={dialog.p.title} onRun={(hint) => regenerate(dialog.p, hint)} onClose={() => setDialog(null)} />
@@ -417,6 +420,49 @@ function Card({
             Открыть
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Кто рендерит очередь: встроенный воркер ядра и отдельные `python -m clipfactory worker`. */
+export function WorkersBlock({ info, jobs, now = Date.now() / 1000 }: { info: WorkersInfo; jobs: Job[]; now?: number }) {
+  const title = (jid: string | null) => (jid ? (jobs.find((j) => j.id === jid)?.title ?? "ролик") : null);
+  const stuck = info.queued > 0 && info.alive === 0;
+  return (
+    <section className="workers" aria-label="Воркеры рендера">
+      <h4>Воркеры · {info.alive} из {info.workers.length}</h4>
+      {stuck && (
+        <div className="form-error small">
+          {info.queued} в очереди, но ни один воркер не отвечает. Запустите ядро без CLIPFACTORY_EXTERNAL_WORKERS или отдельный
+          воркер: python -m clipfactory worker
+        </div>
+      )}
+      {info.workers.length === 0 && !stuck && <div className="muted small">Воркеры ещё не отмечались</div>}
+      {info.workers.map((w) => (
+        <WorkerRow key={w.id} w={w} job={title(w.job)} now={now} />
+      ))}
+    </section>
+  );
+}
+
+function ago(s: number): string {
+  if (s < 60) return "только что";
+  if (s < 3600) return `${Math.round(s / 60)} мин назад`;
+  return `${Math.round(s / 3600)} ч назад`;
+}
+
+function WorkerRow({ w, job, now }: { w: RenderWorker; job: string | null; now: number }) {
+  const name = w.id.startsWith("local-") ? "Встроенный в ядро" : w.host || w.id;
+  return (
+    <div className="worker-row" title={`${w.id} · pid ${w.pid}`}>
+      <div className="row gap-s">
+        <span className={"status-dot" + (w.alive ? "" : " off")} />
+        <span className="queue-title">{name}</span>
+      </div>
+      <div className="faint small">
+        {w.alive ? (job ? `рендерит «${job}»` : "свободен") : `не отвечает · ${ago(now - w.seen)}`} · потоков {w.threads} · готово{" "}
+        {w.jobs_done}
       </div>
     </div>
   );

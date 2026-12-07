@@ -112,6 +112,52 @@ describe("Серии", () => {
     healthy();
   });
 
+  it("показывает воркеров рендера и предупреждает, когда очередь некому брать", async () => {
+    const now = Date.now() / 1000;
+    const w = { pid: 1, threads: 2, started: now - 600, jobs_done: 3 };
+    core.on("GET /api/jobs", [
+      {
+        id: "j1",
+        project_id: "p1",
+        status: "rendering",
+        progress: 0.4,
+        title: "Три факта о сне",
+      },
+    ]);
+    core.on("GET /api/workers", {
+      alive: 1,
+      queued: 0,
+      workers: [
+        { ...w, id: "local-pc", host: "pc", seen: now, alive: true, job: "j1" },
+        {
+          ...w,
+          id: "gpu-1",
+          host: "gpu-box",
+          seen: now - 7200,
+          alive: false,
+          job: null,
+        },
+      ],
+    });
+    open("series");
+    const block = await screen.findByRole("region", {
+      name: "Воркеры рендера",
+    });
+    expect(within(block).getByText("Воркеры · 1 из 2")).toBeTruthy();
+    expect(within(block).getByText("Встроенный в ядро")).toBeTruthy();
+    expect(within(block).getByText(/рендерит «Три факта о сне»/)).toBeTruthy();
+    expect(within(block).getByText(/не отвечает · 2 ч назад/)).toBeTruthy();
+    healthy();
+  });
+
+  it("очередь без живых воркеров — подсказка запустить воркер", async () => {
+    core.on("GET /api/workers", { alive: 0, queued: 2, workers: [] });
+    open("series");
+    expect(
+      await screen.findByText(/2 в очереди, но ни один воркер не отвечает/),
+    ).toBeTruthy();
+  });
+
   it("ошибка ядра при создании видна пользователю", async () => {
     core.on("POST /api/series", fail(502, "Модель не ответила"));
     open("series");

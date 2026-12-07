@@ -411,3 +411,5 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
 .series-head .series-title { flex: 1; min-width: 0; }
 .series-title .theme { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .series-title .faint { flex: none; font-weight: 400; }
+.workers { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.worker-row { border: 1px solid var(--line-soft); border-radius: var(--r); padding: 8px; display: flex; flex-direction: column; gap: 4px; }

@@ -20,6 +20,7 @@ import type {
   Settings,
   VoiceProfile,
   VoicesInfo,
+  WorkersInfo,
 } from "./types";
 
 export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
@@ -95,6 +96,7 @@ export const api = {
     req<{ reply: string; project: Project }>(`/api/projects/${id}/chat`, { method: "POST", body: json({ message }) }),
   render: (id: string) => req<Job>(`/api/projects/${id}/render`, { method: "POST" }),
   jobs: () => req<Job[]>("/api/jobs"),
+  workers: () => req<WorkersInfo>("/api/workers"),
   uploadMusic: (id: string, f: File) => {
     const fd = new FormData();
     fd.append("file", f);
