@@ -135,6 +135,7 @@ class Effects(BaseModel):
     transition: Literal["wipe", "fade", "cut"] = "wipe"
     progress_bar: bool = True
     beat_pulse: bool = False   # лёгкий «толчок» кадра на долях музыки
+    hook_punch: bool = False   # «удар» в первые 0,6 с: вспышка и наезд камеры к обычному кадру
 
 
 class ProjectEdit(BaseModel):

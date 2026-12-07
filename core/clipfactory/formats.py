@@ -60,6 +60,25 @@ def _text_case(w: str, case: str) -> str:
     return w[:1].upper() + w[1:].lower() if w else w
 
 
+PUNCH_S = 0.6
+
+
+def hook_punch(img: Image.Image, t: float) -> Image.Image:
+    """Первые 0,6 с ролика: кадр «въезжает» с 115 % до 100 % и гаснет белая вспышка."""
+    p = clamp(t / PUNCH_S)
+    k = 1 + 0.15 * (1 - ease_out(p))
+    w, h = img.size
+    if k > 1.002:
+        nw, nh = int(w * k) // 2 * 2, int(h * k) // 2 * 2
+        big = img.resize((nw, nh), Image.BILINEAR)
+        x, y = (nw - w) // 2, (nh - h) // 2
+        img = big.crop((x, y, x + w, y + h))
+    flash = 0.55 * max(0.0, 1 - t / 0.15)
+    if flash > 0.01:
+        img = Image.blend(img, Image.new("RGB", (w, h), (255, 255, 255)), flash)
+    return img
+
+
 class Composer:
     def __init__(self, edit: ProjectEdit, script: Script, character=None, character2=None,
                  beat_info: Optional[dict] = None, music_start: float = 0.0, first_speaker: Optional[str] = None):
@@ -217,6 +236,8 @@ class Composer:
         out = frame.convert("RGB")
         if self.edit.effects.beat_pulse and self.grid:
             out = self._pulse(out, global_t)
+        if self.edit.effects.hook_punch and global_t < PUNCH_S:
+            out = hook_punch(out, global_t)
         return out
 
     def _background(self, ctx: Ctx, global_t: float) -> Image.Image:

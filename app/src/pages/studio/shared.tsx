@@ -25,6 +25,7 @@ export const IP: Record<string, JSX.Element> = {
   user: <path d="M8 8a2.8 2.8 0 1 0 0-5.6A2.8 2.8 0 0 0 8 8zM2.8 14c.6-2.9 2.6-4.4 5.2-4.4s4.6 1.5 5.2 4.4" />,
   sticker: <path d="M3 3h10v6l-4 4H3zM9 13V9h4" />,
   trans: <path d="M2.5 3.5h5v9h-5zM8.5 3.5h5v9h-5zM6 6l2 2-2 2" />,
+  bolt: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
   fx: <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12" />,
   spark: <path d="M8 2.5c.5 2.6 1.9 4 4.5 4.5-2.6.5-4 1.9-4.5 4.5-.5-2.6-1.9-4-4.5-4.5 2.6-.5 4-1.9 4.5-4.5zM12.5 11v3M11 12.5h3" />,
   cap: <path d="M2.5 3.5h11v9h-11zM5 8.5h2M8.5 8.5h2.5M5 10.5h4.5" />,
@@ -175,9 +176,19 @@ export const POSITION_LABEL: [CaptionStyle["position"], string][] = [
   ["bottom", "Снизу"],
 ];
 
-export type PanelId = "format" | "templates" | "text" | "music" | "character" | "stickers" | "transitions" | "effects";
+export type PanelId =
+  | "format"
+  | "hook"
+  | "templates"
+  | "text"
+  | "music"
+  | "character"
+  | "stickers"
+  | "transitions"
+  | "effects";
 export const RAIL: [PanelId, string, string][] = [
   ["format", "Формат", "layers"],
+  ["hook", "Хук", "bolt"],
   ["templates", "Шаблоны", "tpl"],
   ["text", "Текст", "type"],
   ["music", "Музыка", "music"],
@@ -240,7 +251,7 @@ export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
     words: e?.words ?? null,
     stickers: e?.stickers ?? [],
     beat: { enabled: false, strength: 0.6, unit: "beat", ...(e?.beat ?? {}) },
-    effects: { transition: "wipe", progress_bar: true, beat_pulse: false, ...(e?.effects ?? {}) },
+    effects: { transition: "wipe", progress_bar: true, beat_pulse: false, hook_punch: false, ...(e?.effects ?? {}) },
     character2_id: e?.character2_id ?? null,
     voice2_id: e?.voice2_id ?? null,
   };
