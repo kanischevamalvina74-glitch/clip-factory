@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
@@ -25,8 +25,9 @@ from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
 from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
 from .hook import apply_hook, check_hook, check_script, suggest_hooks
+from . import accounts as acc
 from .blobs import is_ref as is_blob_ref
-from .store import LEASE_S, Store
+from .store import LEASE_S, OWNER, Store
 from .music import MusicLibrary
 from .modules import ensure_on_path, make_router as modules_router
 from .asr import LocalWhisper, WordTimer, make_router as asr_router
@@ -174,6 +175,12 @@ def render_threads() -> int:
         return max(1, min(8, int(os.environ.get("CLIPFACTORY_RENDER_THREADS", "1"))))
     except ValueError:
         return 1
+
+
+class AuthIn(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+    name: str = Field("", max_length=100)
 
 
 def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[], LLMClient]] = None,
@@ -536,6 +543,75 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(404, "Проект не найден")
         return p
 
+    # ---------- аккаунты (веб-версия, CLIPFACTORY_AUTH=1) ----------
+    auth_on = acc.enabled() and not worker_mode
+    accounts = acc.Accounts(store) if auth_on else None
+    app.state.accounts = accounts
+    open_paths = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/register", "/api/auth/logout"}
+
+    def session_token(request: Request) -> Optional[str]:
+        h = request.headers.get("authorization", "")
+        return h[7:].strip() if h.lower().startswith("bearer ") else request.cookies.get(acc.COOKIE)
+
+    if accounts is not None:
+        @app.middleware("http")
+        async def require_login(request: Request, call_next):
+            path = request.url.path
+            user = accounts.user_by_token(session_token(request))
+            if user is None and request.method != "OPTIONS" and path.startswith("/api/") and path not in open_paths:
+                return JSONResponse({"detail": "Войдите в аккаунт"}, status_code=401)
+            t_owner = OWNER.set(user["id"] if user else None)
+            t_user = acc.CURRENT.set(user)
+            try:
+                return await call_next(request)
+            finally:
+                acc.CURRENT.reset(t_user)
+                OWNER.reset(t_owner)
+
+    def admin_only() -> None:
+        """Общие настройки сервера (модель, ключи API) меняет только администратор."""
+        user = acc.CURRENT.get()
+        if accounts is not None and not (user and user["admin"]):
+            raise HTTPException(403, "Общие настройки меняет администратор")
+
+    def with_session(user: dict) -> JSONResponse:
+        assert accounts is not None
+        token = accounts.new_session(user["id"])
+        r = JSONResponse({"user": acc.public(user), "token": token})
+        r.set_cookie(acc.COOKIE, token, max_age=acc.SESSION_TTL_S, httponly=True, samesite="lax",
+                     secure=os.environ.get("CLIPFACTORY_COOKIE_SECURE") == "1")
+        return r
+
+    def auth_call(fn, *args):
+        if accounts is None:
+            raise HTTPException(404, "Вход выключен: это настольная версия")
+        try:
+            return fn(*args)
+        except acc.AuthError as e:
+            raise HTTPException(e.status, str(e)) from None
+
+    @app.get("/api/auth/me")
+    def auth_me():
+        user = acc.CURRENT.get()
+        return {"enabled": accounts is not None, "user": acc.public(user) if user else None,
+                "signup": accounts is not None and (acc.signup_open() or accounts.count() == 0)}
+
+    @app.post("/api/auth/register")
+    def auth_register(body: AuthIn):
+        return with_session(auth_call(lambda: accounts.register(body.email, body.password, body.name)))  # type: ignore[union-attr]
+
+    @app.post("/api/auth/login")
+    def auth_login(body: AuthIn):
+        return with_session(auth_call(lambda: accounts.login(body.email, body.password)))  # type: ignore[union-attr]
+
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request):
+        if accounts is not None:
+            accounts.end_session(session_token(request))
+        r = JSONResponse({"ok": True})
+        r.delete_cookie(acc.COOKIE)
+        return r
+
     # ---------- system ----------
     @app.get("/api/health")
     def health():
@@ -550,6 +626,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     @app.put("/api/settings")
     def put_settings(patch: dict):
+        admin_only()
         try:
             return settings.public(settings.update(patch))
         except ValidationError as e:
