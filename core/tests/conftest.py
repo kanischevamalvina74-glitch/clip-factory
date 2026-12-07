@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -28,3 +29,21 @@ class FakeLLM:
 @pytest.fixture
 def good_script():
     return json.loads(json.dumps(GOOD))
+
+
+# Прогон всего набора на PostgreSQL: CLIPFACTORY_TEST_DATABASE_URL=postgresql://… python -m pytest
+# (в CI — отдельная задача с сервисом postgres). Каждый тест получает пустую базу.
+PG_TEST_URL = os.environ.get("CLIPFACTORY_TEST_DATABASE_URL")
+
+
+@pytest.fixture(autouse=True)
+def _postgres_db(monkeypatch):
+    if not PG_TEST_URL:
+        yield
+        return
+    import psycopg
+
+    with psycopg.connect(PG_TEST_URL, autocommit=True) as c:
+        c.execute("DROP TABLE IF EXISTS jobs, projects, series, workers")
+    monkeypatch.setenv("CLIPFACTORY_DATABASE_URL", PG_TEST_URL)
+    yield

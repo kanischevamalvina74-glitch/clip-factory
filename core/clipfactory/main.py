@@ -6,7 +6,6 @@ import logging
 import os
 import shutil
 import socket
-import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -428,7 +427,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             while not stop.is_set():
                 try:
                     job = store.claim(wid, lease_s, kinds)
-                except sqlite3.OperationalError as e:  # база занята другим процессом дольше busy_timeout
+                except store.transient as e:  # база занята другим процессом дольше busy_timeout
                     log.warning("claim failed: %s", e)
                     job = None
                 if job:
@@ -443,7 +442,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 try:
                     store.worker_seen(wid, host, ppid, threads)
                     store.reap()
-                except sqlite3.OperationalError as e:
+                except store.transient as e:
                     log.warning("worker keeper: %s", e)
 
         ts = [threading.Thread(target=loop, name=f"cf-render-{i}", daemon=True) for i in range(max(1, threads))]
