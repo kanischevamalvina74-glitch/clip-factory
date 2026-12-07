@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   editorApi,
   fmtTime,
+  type PlatformZone,
   type StudioProject,
 } from "../../editorApi";
+import { SafeOverlay } from "./safezones";
 import { I, clamp } from "./shared";
 
 // ======================================================================
@@ -25,6 +27,7 @@ export function Player({
   onRate,
   onVolume,
   onBuildPreview,
+  safeZone = null,
 }: {
   id: string;
   t: number;
@@ -42,6 +45,7 @@ export function Player({
   onRate: (r: number) => void;
   onVolume: (v: number) => void;
   onBuildPreview: () => void;
+  safeZone?: PlatformZone | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -199,6 +203,7 @@ export function Player({
               Рисую кадр…
             </div>
           )}
+          {safeZone && <SafeOverlay zone={safeZone} />}
         </div>
       </div>
       <div className="st-ctl">

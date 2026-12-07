@@ -148,6 +148,7 @@ class ProjectEdit(BaseModel):
     effects: Effects = Field(default_factory=Effects)
     character2_id: Optional[str] = None          # второй персонаж (сплит/диалог); None — встроенный
     voice2_id: Optional[str] = None              # второй голос в диалоге; None — тот же голос
+    platform: Optional[Literal["tiktok", "reels", "shorts", "all"]] = None  # безопасные зоны; None — не учитывать
     rendered: Optional[dict] = None              # раскладка последнего рендера (длины сцен, голос)
 
 

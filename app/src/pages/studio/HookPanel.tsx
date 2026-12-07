@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { editorApi, type HookCheck, type HookVariant } from "../../editorApi";
 import { Toggle } from "./shared";
 
-const PILL: Record<HookCheck["verdict"], string> = { сильный: "#2fb171", средний: "#e0a526", слабый: "#e5534b" };
+const PILL: Record<HookCheck["verdict"], string> = {
+  сильный: "#2fb171",
+  средний: "#e0a526",
+  слабый: "#e5534b",
+};
 
 function Score({ c }: { c: HookCheck }) {
   return (
@@ -62,7 +66,10 @@ export function HookPanel({
   return (
     <div className="st-col st-g12">
       <span className="st-b">Хук первых 3 секунд</span>
-      <span className="st-xs st-mu">За первые секунды зритель решает, листать ли дальше. Здесь — первая сцена.</span>
+      <span className="st-xs st-mu">
+        За первые секунды зритель решает, листать ли дальше. Здесь — первая
+        сцена.
+      </span>
       <div className="st-card st-col st-g4">
         <div className="st-row st-g8">
           <span className="st-m st-f1">{text || "—"}</span>
@@ -80,10 +87,22 @@ export function HookPanel({
           </span>
         ))}
       </div>
-      <button className="st-btn s pr" disabled={busy} onClick={() => void suggest()}>
-        {busy ? "Пишу варианты…" : variants.length ? "Ещё варианты от ИИ" : "Варианты хука от ИИ"}
+      <button
+        className="st-btn s pr"
+        disabled={busy}
+        onClick={() => void suggest()}
+      >
+        {busy
+          ? "Пишу варианты…"
+          : variants.length
+            ? "Ещё варианты от ИИ"
+            : "Варианты хука от ИИ"}
       </button>
-      {err && <span className="st-xs" style={{ color: PILL["слабый"] }}>{err}</span>}
+      {err && (
+        <span className="st-xs" style={{ color: PILL["слабый"] }}>
+          {err}
+        </span>
+      )}
       {variants.map((v) => (
         <div key={v.text} className="st-card st-col st-g4">
           <div className="st-row st-g8">
@@ -93,14 +112,19 @@ export function HookPanel({
           <span className="st-m">{v.text}</span>
           <span className="st-xs st-mu">Голос: {v.voiceover}</span>
           <div className="st-row">
-            <button className="st-btn s" onClick={() => onApply(v.text, v.voiceover)}>
+            <button
+              className="st-btn s"
+              onClick={() => onApply(v.text, v.voiceover)}
+            >
               Взять
             </button>
           </div>
         </div>
       ))}
       <label className="st-row st-g8">
-        <span className="st-sm st-f1">«Удар» в начале: вспышка и наезд камеры</span>
+        <span className="st-sm st-f1">
+          «Удар» в начале: вспышка и наезд камеры
+        </span>
         <Toggle label="Удар в начале" on={punch} onChange={onPunch} />
       </label>
     </div>

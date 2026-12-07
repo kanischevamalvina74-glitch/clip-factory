@@ -1,8 +1,21 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HookPanel } from "../pages/studio/HookPanel";
 
-const weak = { score: 30, verdict: "слабый", speech_s: 4.2, phrase: "Привет", tips: ["Начало «Привет…» не цепляет"], good: [] };
+const weak = {
+  score: 30,
+  verdict: "слабый",
+  speech_s: 4.2,
+  phrase: "Привет",
+  tips: ["Начало «Привет…» не цепляет"],
+  good: [],
+};
 const variant = {
   score: 90,
   verdict: "сильный",
@@ -51,7 +64,10 @@ describe("Хук первых 3 секунд", () => {
     fireEvent.click(screen.getByText("Варианты хука от ИИ"));
     await screen.findByText("Почему ты не высыпаешься?");
     expect(before).toHaveBeenCalled();
-    expect(f).toHaveBeenCalledWith(expect.stringContaining("/api/projects/p1/hook/suggest"), expect.anything());
+    expect(f).toHaveBeenCalledWith(
+      expect.stringContaining("/api/projects/p1/hook/suggest"),
+      expect.anything(),
+    );
     fireEvent.click(screen.getByText("Взять"));
     expect(onApply).toHaveBeenCalledWith(variant.text, variant.voiceover);
   });
@@ -61,14 +77,27 @@ describe("Хук первых 3 секунд", () => {
       "fetch",
       vi.fn(async (url: string) =>
         url.endsWith("/suggest")
-          ? new Response(JSON.stringify({ detail: "Модель не прислала варианты хука" }), { status: 502 })
+          ? new Response(
+              JSON.stringify({ detail: "Модель не прислала варианты хука" }),
+              { status: 502 },
+            )
           : new Response(JSON.stringify(weak), { status: 200 }),
       ),
     );
     render(
-      <HookPanel id="p1" text="Сон" voiceover="" punch onPunch={() => undefined} beforeSuggest={async () => undefined} onApply={() => undefined} />,
+      <HookPanel
+        id="p1"
+        text="Сон"
+        voiceover=""
+        punch
+        onPunch={() => undefined}
+        beforeSuggest={async () => undefined}
+        onApply={() => undefined}
+      />,
     );
     fireEvent.click(screen.getByText("Варианты хука от ИИ"));
-    await waitFor(() => expect(screen.getByText(/не прислала варианты/)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/не прислала варианты/)).toBeTruthy(),
+    );
   });
 });
