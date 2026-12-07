@@ -22,6 +22,7 @@ import { TimelineView } from "./studio/Timeline";
 import { ExportDialog } from "./studio/ExportDialog";
 import { HookPanel } from "./studio/HookPanel";
 import { PlatformPanel } from "./studio/safezones";
+import { CoverPanel } from "./studio/CoverPanel";
 import "../studio.css";
 
 
@@ -546,6 +547,16 @@ export default function StudioPage({
                 onChange={(p) => setEdit({ platform: p })}
                 onShow={setShowSafe}
                 onStickers={(st) => setEdit({ stickers: st })}
+              />
+            )}
+            {panel === "cover" && doc && (
+              <CoverPanel
+                id={id}
+                cover={edit.cover}
+                defaultTitle={doc.script.title}
+                t={tClamped}
+                bust={`${project.updated}-${saveState}`}
+                onCover={(cv) => setEdit({ cover: cv })}
               />
             )}
             {panel === "hook" && doc && (

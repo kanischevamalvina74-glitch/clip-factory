@@ -532,6 +532,21 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(404, "Серия не найдена")
         return {**s, "projects": store.list_projects(sid)}
 
+    @app.post("/api/series/{sid}/render")
+    def render_series(sid: str, only_missing: bool = True):
+        """Пакетный рендер серии: ставит в очередь все ролики со сценарием (по умолчанию — ещё не готовые)."""
+        if not store.get_series(sid):
+            raise HTTPException(404, "Серия не найдена")
+        queued, skipped = [], []
+        for p in store.list_projects(sid):
+            path = store.video_path(p["id"])
+            ready = bool(path and Path(path).is_file())
+            if not p.get("script") or (only_missing and ready):
+                skipped.append(p["id"])
+                continue
+            queued.append(enqueue(p["id"])["id"])
+        return {"queued": len(queued), "skipped": len(skipped), "jobs": queued}
+
     @app.delete("/api/series/{sid}")
     def delete_series(sid: str):
         if not store.get_series(sid):

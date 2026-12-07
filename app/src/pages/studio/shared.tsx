@@ -25,6 +25,12 @@ export const IP: Record<string, JSX.Element> = {
   user: <path d="M8 8a2.8 2.8 0 1 0 0-5.6A2.8 2.8 0 0 0 8 8zM2.8 14c.6-2.9 2.6-4.4 5.2-4.4s4.6 1.5 5.2 4.4" />,
   sticker: <path d="M3 3h10v6l-4 4H3zM9 13V9h4" />,
   trans: <path d="M2.5 3.5h5v9h-5zM8.5 3.5h5v9h-5zM6 6l2 2-2 2" />,
+  image: (
+    <>
+      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+      <path d="m2.5 11 3.5-3.5 3 3 2-2 2.5 2.5" />
+    </>
+  ),
   bolt: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
   fx: <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12" />,
   spark: <path d="M8 2.5c.5 2.6 1.9 4 4.5 4.5-2.6.5-4 1.9-4.5 4.5-.5-2.6-1.9-4-4.5-4.5 2.6-.5 4-1.9 4.5-4.5zM12.5 11v3M11 12.5h3" />,
@@ -179,6 +185,7 @@ export const POSITION_LABEL: [CaptionStyle["position"], string][] = [
 export type PanelId =
   | "format"
   | "hook"
+  | "cover"
   | "templates"
   | "text"
   | "music"
@@ -189,6 +196,7 @@ export type PanelId =
 export const RAIL: [PanelId, string, string][] = [
   ["format", "Формат", "layers"],
   ["hook", "Хук", "bolt"],
+  ["cover", "Обложка", "image"],
   ["templates", "Шаблоны", "tpl"],
   ["text", "Текст", "type"],
   ["music", "Музыка", "music"],
@@ -255,6 +263,7 @@ export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
     character2_id: e?.character2_id ?? null,
     voice2_id: e?.voice2_id ?? null,
     platform: e?.platform ?? null,
+    cover: { title: null, t: null, style: "plate", position: "center", ...(e?.cover ?? {}) },
   };
 }
 

@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
+import re
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import Callable, Optional
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
+from starlette.background import BackgroundTask
 
 from . import director, safezones, templates_lib
+from .cover import compose_cover, to_jpeg
 from .beats import BeatCache, video_grid
 from .config import ProjectAudio
 from .edit import (FORMATS, STICKER_PRESETS, ProjectEdit, auto_keywords, auto_stickers, estimate_layout,
@@ -55,6 +62,26 @@ def script_key(script: Script, audio: dict) -> str:
                      + [audio.get("voice_id"), audio.get("voice_speed"), audio.get("recording_mode")],
                      ensure_ascii=False)
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+
+def safe_name(title: str) -> str:
+    """Название для имени файла: без запрещённых в Windows символов, не длиннее 60."""
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", title or "")
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    return s[:60].rstrip(" .")
+
+
+def describe(p: dict, name: str) -> str:
+    """Подпись к публикации: название, первая фраза (хук) и тезисы сцен."""
+    sc = (p.get("script") or {}).get("scenes") or []
+    hook = (sc[0].get("voiceover") or sc[0].get("text") or "") if sc else ""
+    points = [s.get("text", "") for s in sc[1:-1] if s.get("text")]
+    lines = [f"{name}", f"Название: {p.get('title') or ''}"]
+    if hook:
+        lines.append(f"Описание: {hook}")
+    if points:
+        lines.append("Тезисы: " + "; ".join(points))
+    return "\n".join(lines)
 
 
 def make_router(*, store, settings, llm: Callable, characters, music_lib, data: Path,
@@ -191,7 +218,7 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
         p = must(pid)
         cur = edit_of(p).model_dump()
         patch = {k: v for k, v in patch.items() if k != "rendered"}
-        for k in ("captions", "beat", "effects"):
+        for k in ("captions", "beat", "effects", "cover"):
             if isinstance(patch.get(k), dict):
                 patch[k] = {**cur[k], **patch[k]}
         try:
@@ -268,6 +295,85 @@ def make_router(*, store, settings, llm: Callable, characters, music_lib, data: 
                 st += d
         png = composer_frame_png(comp, script, settings.load().brand, t, scale, durs, spans)
         return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    # ---------- обложка и пакетный экспорт ----------
+    def cover_jpeg(p: dict, scale: float = 1.0) -> bytes:
+        """Обложка: кадр ролика без субтитров, стикеров и полосы прогресса + заголовок."""
+        script = must_script(p)
+        edit = edit_of(p)
+        clean = edit.model_copy(update={
+            "captions": edit.captions.model_copy(update={"enabled": False}), "stickers": [],
+            "effects": edit.effects.model_copy(update={"progress_bar": False, "hook_punch": False})})
+        p2 = {**p, "edit": clean.model_dump()}
+        comp = composer_for(p2, script)
+        durs, spans, _ = layout(p2, script, clean, comp)
+        t = edit.cover.t if edit.cover.t is not None else min(durs[0] * 0.7, max(0.0, durs[0] - 0.1))
+        t = max(0.0, min(sum(durs) - 0.01, t))
+        brand = settings.load().brand
+        if comp is None:
+            st, png = 0.0, b""
+            for i, d in enumerate(durs):
+                if t < st + d or i == len(durs) - 1:
+                    sc = script.scenes[i].model_copy(update={"duration_s": max(1.5, min(15.0, d))})
+                    png = preview_png(sc, brand, scale=scale, at=max(0.0, min(d - 0.01, t - st)))
+                    break
+                st += d
+        else:
+            png = composer_frame_png(comp, script, brand, t, scale, durs, spans)
+        bg = Image.open(io.BytesIO(png))
+        img = compose_cover(bg, edit.cover.title or script.title, edit.cover, brand.accent, platform=edit.platform)
+        return to_jpeg(img)
+
+    @r.get("/api/projects/{pid}/cover.jpg")
+    def cover(pid: str, scale: float = 1.0, download: bool = False):
+        p = must(pid)
+        jpg = cover_jpeg(p, max(0.2, min(1.0, scale)))
+        headers = {"Cache-Control": "no-store"}
+        if download:
+            headers["Content-Disposition"] = f'attachment; filename="cover-{pid}.jpg"'
+        return Response(jpg, media_type="image/jpeg", headers=headers)
+
+    @r.get("/api/series/{sid}/export")
+    def series_export_info(sid: str):
+        """Что войдёт в архив серии: готовые ролики и те, что ещё нужно отрендерить."""
+        s = store.get_series(sid)
+        if not s:
+            raise HTTPException(404, "Серия не найдена")
+        items = []
+        for i, p in enumerate(store.list_projects(sid), 1):
+            path = store.video_path(p["id"])
+            items.append({"n": i, "id": p["id"], "title": p.get("title") or "", "ready": bool(
+                path and Path(path).is_file()), "has_script": bool(p.get("script"))})
+        return {"series": s.get("theme") or s.get("title") or "", "items": items,
+                "ready": sum(x["ready"] for x in items), "total": len(items)}
+
+    @r.get("/api/series/{sid}/export.zip")
+    def series_export(sid: str):
+        """Архив серии: «01 Название.mp4», обложка «01 Название.jpg» и описания в «описания.txt»."""
+        info = series_export_info(sid)
+        ready = [x for x in info["items"] if x["ready"]]
+        if not ready:
+            raise HTTPException(409, "В серии ещё нет готовых роликов: сначала отрендерите их")
+        tmp = tempfile.NamedTemporaryFile(prefix="series-", suffix=".zip", delete=False, dir=data)
+        tmp.close()
+        notes = []
+        with zipfile.ZipFile(tmp.name, "w") as z:
+            for x in ready:
+                p = must(x["id"])
+                name = f"{x['n']:02d} {safe_name(x['title']) or 'ролик'}"
+                z.write(store.video_path(x["id"]), f"{name}.mp4", compress_type=zipfile.ZIP_STORED)
+                try:
+                    z.writestr(f"{name}.jpg", cover_jpeg(p), compress_type=zipfile.ZIP_STORED)
+                except Exception as e:  # noqa: BLE001 — архив важнее обложки
+                    log.warning("cover failed for %s: %s", x["id"], e)
+                notes.append(describe(p, name))
+            missing = [x for x in info["items"] if not x["ready"]]
+            if missing:
+                notes.append("Ещё не отрендерены: " + ", ".join(f"{x['n']:02d} {x['title']}" for x in missing))
+            z.writestr("описания.txt", "\n\n".join(notes) + "\n", compress_type=zipfile.ZIP_DEFLATED)
+        fname = f"series-{sid}.zip"
+        return FileResponse(tmp.name, media_type="application/zip", filename=fname,
+                            background=BackgroundTask(lambda: Path(tmp.name).unlink(missing_ok=True)))
 
     @r.post("/api/projects/{pid}/director")
     def run_director(pid: str, body: DirectorIn):
