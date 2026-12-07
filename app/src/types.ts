@@ -26,6 +26,25 @@ export interface Job {
   title?: string;
 }
 
+/** Воркер рендера (GET /api/workers): встроенный в ядро или отдельный процесс `python -m clipfactory worker`. */
+export interface RenderWorker {
+  id: string;
+  host: string;
+  pid: number;
+  threads: number;
+  started: number;
+  seen: number;
+  jobs_done: number;
+  alive: boolean;
+  job: string | null;
+}
+
+export interface WorkersInfo {
+  workers: RenderWorker[];
+  alive: number;
+  queued: number;
+}
+
 export interface Project {
   id: string;
   series_id?: string | null;
