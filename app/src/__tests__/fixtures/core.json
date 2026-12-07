@@ -1,0 +1,2876 @@
+{
+ "GET /api/asr": {
+  "installed": false,
+  "local": false,
+  "model": "small",
+  "models": [
+   {
+    "downloaded": false,
+    "id": "base",
+    "size": "≈145 МБ"
+   },
+   {
+    "downloaded": false,
+    "id": "small",
+    "size": "≈465 МБ"
+   }
+  ]
+ },
+ "GET /api/broll/status": {
+  "providers": [
+   {
+    "id": "pexels",
+    "key_page": "https://www.pexels.com/api/",
+    "key_set": false,
+    "name": "Pexels"
+   },
+   {
+    "id": "pixabay",
+    "key_page": "https://pixabay.com/api/docs/",
+    "key_set": false,
+    "name": "Pixabay"
+   }
+  ]
+ },
+ "GET /api/characters": [],
+ "GET /api/cloud": {
+  "groq": {
+   "key_set": false,
+   "terms": {
+    "license": "Groq Services Agreement",
+    "license_url": "https://console.groq.com/docs/legal",
+    "name": "Groq (GroqCloud), бесплатный уровень",
+    "note": "Лимиты бесплатного уровня маленькие; для платной веб-версии проверить условия и тариф.",
+    "web_ok": "check"
+   }
+  },
+  "nvidia": {
+   "image_model": "",
+   "image_models": [
+    {
+     "available": null,
+     "error": null,
+     "id": "black-forest-labs/flux.1-schnell",
+     "name": "FLUX.1 [schnell]"
+    },
+    {
+     "available": null,
+     "error": null,
+     "id": "black-forest-labs/flux.2-klein-4b",
+     "name": "FLUX.2 [klein] 4B"
+    },
+    {
+     "available": null,
+     "error": null,
+     "id": "stabilityai/sdxl-turbo",
+     "name": "SDXL Turbo"
+    }
+   ],
+   "key_set": false,
+   "terms": {
+    "license": "NVIDIA API Trial Terms of Service",
+    "license_url": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf",
+    "name": "NVIDIA API Catalog (build.nvidia.com), бесплатный ключ",
+    "note": "Только пробное использование, тестирование и оценка — не «production». Для личных экспериментов в настольной программе — на ваше усмотрение; для платной веб-версии — нельзя без подписки NVIDIA AI Enterprise. NVIDIA может сохранять запросы.",
+    "web_ok": "no"
+   }
+  },
+  "storage": "local-file",
+  "whisper_captions": false
+ },
+ "GET /api/editor/meta": {
+  "categories": {
+   "character": "С персонажем",
+   "compare": "Сравнения",
+   "dialogs": "Диалоги",
+   "kinetic": "Кинетические титры",
+   "lists": "Списки",
+   "memes": "Мемы",
+   "polls": "Опросы",
+   "quotes": "Цитаты",
+   "split": "Сплит-экран",
+   "stats": "Статистика",
+   "tutorials": "Туториалы"
+  },
+  "director": [
+   {
+    "id": "hook",
+    "label": "Хук острее"
+   },
+   {
+    "id": "shorter",
+    "label": "Короче"
+   },
+   {
+    "id": "funnier",
+    "label": "Смешнее"
+   },
+   {
+    "id": "numbers",
+    "label": "+ сцена с цифрами"
+   },
+   {
+    "id": "minus10",
+    "label": "Короче на 10 с"
+   },
+   {
+    "id": "variant",
+    "label": "Ещё вариант"
+   },
+   {
+    "id": "format",
+    "label": "Разбить под формат"
+   }
+  ],
+  "formats": [
+   {
+    "id": "talking",
+    "name": "Разговорный с персонажем",
+    "short": "Персонаж в кадре, титры по голосу"
+   },
+   {
+    "id": "split",
+    "name": "Сплит-экран",
+    "short": "Сверху графика, снизу два персонажа"
+   },
+   {
+    "id": "list",
+    "name": "Список",
+    "short": "Топ‑N, пункты появляются по одному"
+   },
+   {
+    "id": "dialog",
+    "name": "Диалог двух персонажей",
+    "short": "Реплики по очереди, два голоса"
+   },
+   {
+    "id": "tutorial",
+    "name": "Туториал",
+    "short": "Шаги, скриншоты, стрелки"
+   }
+  ],
+  "platforms": [
+   {
+    "bottom": 480,
+    "id": "tiktok",
+    "label": "TikTok",
+    "left": 60,
+    "note": "Сверху вкладки, справа кнопки, снизу ник, описание и музыка.",
+    "right": 150,
+    "top": 160
+   },
+   {
+    "bottom": 420,
+    "id": "reels",
+    "label": "Instagram Reels",
+    "left": 60,
+    "note": "Сверху заголовок и камера, справа кнопки, снизу ник и подпись.",
+    "right": 130,
+    "top": 220
+   },
+   {
+    "bottom": 380,
+    "id": "shorts",
+    "label": "YouTube Shorts",
+    "left": 60,
+    "note": "Сверху поиск, справа кнопки, снизу название и канал.",
+    "right": 140,
+    "top": 150
+   },
+   {
+    "bottom": 480,
+    "id": "all",
+    "label": "Все сразу",
+    "left": 60,
+    "note": "Самые строгие границы всех трёх площадок — для публикации везде одним файлом.",
+    "right": 150,
+    "top": 220
+   }
+  ],
+  "roles": [
+   {
+    "id": "hook",
+    "name": "Хук"
+   },
+   {
+    "id": "problem",
+    "name": "Проблема"
+   },
+   {
+    "id": "demo",
+    "name": "Демонстрация"
+   },
+   {
+    "id": "twist",
+    "name": "Поворот"
+   },
+   {
+    "id": "cta",
+    "name": "Призыв"
+   }
+  ],
+  "stickers": [
+   {
+    "color": "#5BE38E",
+    "fg": "#0B2414",
+    "text": "ДА"
+   },
+   {
+    "color": "#5BE38E",
+    "fg": "#0B2414",
+    "text": "LIVE"
+   },
+   {
+    "color": "#FF5B6B",
+    "fg": "#FFFFFF",
+    "text": "ВОН!"
+   },
+   {
+    "color": "#FF5B6B",
+    "fg": "#FFFFFF",
+    "text": "0 %"
+   },
+   {
+    "color": "#FFD43B",
+    "fg": "#111111",
+    "text": "$ ?"
+   },
+   {
+    "color": "#FFD43B",
+    "fg": "#111111",
+    "text": "WOW"
+   },
+   {
+    "color": "#4C7DFF",
+    "fg": "#FFFFFF",
+    "text": "?!"
+   },
+   {
+    "color": "#FFFFFF",
+    "fg": "#111111",
+    "text": "НОВОЕ"
+   }
+  ],
+  "templates": [
+   {
+    "category": "kinetic",
+    "category_name": "Кинетические титры",
+    "format": "talking",
+    "id": "kinetic",
+    "name": "Кинетические титры",
+    "new": false,
+    "short": "По слову · 10–30 с"
+   },
+   {
+    "category": "split",
+    "category_name": "Сплит-экран",
+    "format": "split",
+    "id": "screen_chars",
+    "name": "Экран + персонажи",
+    "new": true,
+    "short": "Сплит · 2 персонажа · 15–40 с"
+   },
+   {
+    "category": "lists",
+    "category_name": "Списки",
+    "format": "list",
+    "id": "top_list",
+    "name": "Топ-N список",
+    "new": false,
+    "short": "Пункты по одному · 20–45 с"
+   },
+   {
+    "category": "quotes",
+    "category_name": "Цитаты",
+    "format": null,
+    "id": "quote",
+    "name": "Цитата",
+    "new": false,
+    "short": "Плавный текст · 8–15 с"
+   },
+   {
+    "category": "compare",
+    "category_name": "Сравнения",
+    "format": null,
+    "id": "compare",
+    "name": "Сравнение",
+    "new": false,
+    "short": "Две колонки · 15–30 с"
+   },
+   {
+    "category": "compare",
+    "category_name": "Сравнения",
+    "format": null,
+    "id": "before_after",
+    "name": "До / После",
+    "new": false,
+    "short": "Шторка · 8–20 с"
+   },
+   {
+    "category": "stats",
+    "category_name": "Статистика",
+    "format": null,
+    "id": "stats",
+    "name": "Статистика",
+    "new": false,
+    "short": "Счётчик + график · 10–20 с"
+   },
+   {
+    "category": "tutorials",
+    "category_name": "Туториалы",
+    "format": "tutorial",
+    "id": "tutorial_step",
+    "name": "Шаг туториала",
+    "new": false,
+    "short": "Скриншот + стрелки · 20–60 с"
+   },
+   {
+    "category": "memes",
+    "category_name": "Мемы",
+    "format": null,
+    "id": "meme",
+    "name": "Мем",
+    "new": false,
+    "short": "Подпись сверху/снизу · 5–12 с"
+   },
+   {
+    "category": "character",
+    "category_name": "С персонажем",
+    "format": "talking",
+    "id": "talking",
+    "name": "Говорящий персонаж",
+    "new": false,
+    "short": "Губы под голос · 15–60 с"
+   },
+   {
+    "category": "dialogs",
+    "category_name": "Диалоги",
+    "format": "dialog",
+    "id": "dialog",
+    "name": "Диалог двоих",
+    "new": false,
+    "short": "Два голоса · 20–45 с"
+   },
+   {
+    "category": "stats",
+    "category_name": "Статистика",
+    "format": null,
+    "id": "fact",
+    "name": "Факт дня",
+    "new": false,
+    "short": "Карточка + маскот · 8–15 с"
+   },
+   {
+    "category": "lists",
+    "category_name": "Списки",
+    "format": null,
+    "id": "timeline",
+    "name": "Таймлайн",
+    "new": false,
+    "short": "Даты по очереди · 20–40 с"
+   },
+   {
+    "category": "polls",
+    "category_name": "Опросы",
+    "format": null,
+    "id": "quiz",
+    "name": "Опрос / Викторина",
+    "new": false,
+    "short": "Таймер ответа · 10–20 с"
+   }
+  ]
+ },
+ "GET /api/gpu": {
+  "gpu": {
+   "cuda_torch": null,
+   "driver": "",
+   "error": "",
+   "fp16_risky": false,
+   "name": "",
+   "source": "",
+   "vendor": "",
+   "vram_mb": 0
+  },
+  "id": "none",
+  "limits": [
+   "Локальная генерация кадров и липсинк MuseTalk на этом компьютере недоступны"
+  ],
+  "local_ok": false,
+  "speed": [],
+  "title": "Видеокарта NVIDIA не найдена",
+  "warnings": [],
+  "works": [
+   "Обычные ролики (2D-графика, персонаж, голос, музыка) — как раньше",
+   "«Живые сцены» с кадрами из «Облака NVIDIA» (нужен ключ), без движения губ"
+  ]
+ },
+ "GET /api/health": {
+  "model": "qwen2.5:7b",
+  "ok": true,
+  "product": {
+   "editions": {
+    "desktop": {
+     "free": true,
+     "limit_videos": null
+    },
+    "web": {
+     "currency": null,
+     "payments_enabled": false,
+     "price": null,
+     "trial_videos": 2
+    }
+   },
+   "name": "Clip Factory"
+  },
+  "provider": "ollama",
+  "version": "0.1.0"
+ },
+ "GET /api/jobs": [],
+ "GET /api/live/status": {
+  "available": false,
+  "cloud_images": false,
+  "cloud_model": null,
+  "cloud_reason": "Ключ NVIDIA не введён («Настройки» → «Облачные сервисы»).",
+  "cloud_terms": [
+   {
+    "license": "NVIDIA API Trial Terms of Service",
+    "license_url": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf",
+    "name": "NVIDIA API Catalog (build.nvidia.com), бесплатный ключ",
+    "note": "Только пробное использование, тестирование и оценка — не «production». Для личных экспериментов в настольной программе — на ваше усмотрение; для платной веб-версии — нельзя без подписки NVIDIA AI Enterprise. NVIDIA может сохранять запросы.",
+    "web_ok": "no"
+   },
+   {
+    "license": "Groq Services Agreement",
+    "license_url": "https://console.groq.com/docs/legal",
+    "name": "Groq (GroqCloud), бесплатный уровень",
+    "note": "Лимиты бесплатного уровня маленькие; для платной веб-версии проверить условия и тариф.",
+    "web_ok": "check"
+   }
+  ],
+  "deps": false,
+  "engines": [
+   {
+    "available": false,
+    "id": "sd15",
+    "installed": false,
+    "name": "Быстро — SD 1.5",
+    "pack": "images",
+    "quality": "Хорошо для стилизации; персонаж держится через IP-Adapter",
+    "reason": "",
+    "size_bytes": 4895374044,
+    "speed": "Оценка: кадр ≈20–60 с на 4 ГБ (fp32-режим GTX 16xx ≈1–3 мин), ≈5–20 с на 6 ГБ+"
+   },
+   {
+    "available": false,
+    "id": "flux2_klein",
+    "installed": false,
+    "memory": "Оценка: ≈3–3,7 ГБ видеопамяти и ≈6–8 ГБ ОЗУ во время работы",
+    "name": "Высокое качество — FLUX.2 klein",
+    "pack": "flux",
+    "quality": "Детальнее и точнее по описанию; персонаж — по его картинке (референс)",
+    "reason": "Видеокарта NVIDIA не найдена — для FLUX.2 klein нужна NVIDIA от 4 ГБ.",
+    "size_bytes": 4832199121,
+    "speed": "Оценка: кадр ≈40–90 с на 4 ГБ (fp32-режим GTX 16xx ≈2–4 мин), ≈10–25 с на 6 ГБ+; ролик из 6 сцен на 4 ГБ — на 5–15 мин дольше, чем «Быстро»"
+   }
+  ],
+  "flux": {
+   "available": false,
+   "pack": false,
+   "ram_mb": 7945,
+   "reason": "Видеокарта NVIDIA не найдена — для FLUX.2 klein нужна NVIDIA от 4 ГБ."
+  },
+  "gpu": "",
+  "gpu_profile": {
+   "gpu": {
+    "cuda_torch": null,
+    "driver": "",
+    "error": "",
+    "fp16_risky": false,
+    "name": "",
+    "source": "",
+    "vendor": "",
+    "vram_mb": 0
+   },
+   "id": "none",
+   "limits": [
+    "Локальная генерация кадров и липсинк MuseTalk на этом компьютере недоступны"
+   ],
+   "local_ok": false,
+   "speed": [],
+   "title": "Видеокарта NVIDIA не найдена",
+   "warnings": [],
+   "works": [
+    "Обычные ролики (2D-графика, персонаж, голос, музыка) — как раньше",
+    "«Живые сцены» с кадрами из «Облака NVIDIA» (нужен ключ), без движения губ"
+   ]
+  },
+  "lipsync_reason": "Губы под голос работают только на своей видеокарте NVIDIA от 4 ГБ с набором «Губы под голос».",
+  "local_images": false,
+  "local_lipsync": false,
+  "local_reason": "Видеокарта NVIDIA не найдена — локально «Живые сцены» не работают.",
+  "models_dir": "/data/live/models",
+  "packs": {
+   "flux": false,
+   "images": false,
+   "lipsync": false
+  },
+  "packs_detail": [
+   {
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "have_bytes": 0,
+    "id": "images",
+    "installed": false,
+    "models": [
+     {
+      "id": "dreamshaper-8",
+      "installed": false,
+      "license": "CreativeML OpenRAIL-M",
+      "license_url": "https://huggingface.co/Lykon/dreamshaper-8",
+      "name": "DreamShaper 8 (Stable Diffusion 1.5)",
+      "note": "Коммерческое использование разрешено, но с запретами из приложения A лицензии (их нужно передать пользователям веб-версии в условиях сервиса). Безопасный фильтр SD не качается.",
+      "personal_only": false,
+      "role": "Рисует кадр сцены 576×1024 по описанию: и реалистично, и стилизованно",
+      "size_bytes": 2134195192,
+      "web_ok": "yes"
+     },
+     {
+      "id": "lcm-lora-sdv1-5",
+      "installed": false,
+      "license": "OpenRAIL++-M",
+      "license_url": "https://huggingface.co/latent-consistency/lcm-lora-sdv1-5",
+      "name": "LCM-LoRA для SD 1.5",
+      "note": "Коммерческое использование разрешено с запретами из лицензии.",
+      "personal_only": false,
+      "role": "Ускорение: 4–8 шагов вместо 25–30",
+      "size_bytes": 134621556,
+      "web_ok": "yes"
+     },
+     {
+      "id": "ip-adapter-plus-sd15",
+      "installed": false,
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/h94/IP-Adapter",
+      "name": "IP-Adapter Plus (SD 1.5)",
+      "note": "Свободная лицензия.",
+      "personal_only": false,
+      "role": "Тот же персонаж во всех сценах: подмешивает картинку из «Персонажа»",
+      "size_bytes": 98183288,
+      "web_ok": "yes"
+     },
+     {
+      "id": "ip-adapter-image-encoder",
+      "installed": false,
+      "license": "Apache-2.0 (репозиторий h94/IP-Adapter; веса OpenCLIP ViT-H/14 — MIT)",
+      "license_url": "https://huggingface.co/h94/IP-Adapter",
+      "name": "Кодировщик картинок CLIP ViT-H/14 (для IP-Adapter)",
+      "note": "Самый большой файл набора (2,5 ГБ), на видеокарте занимает ≈1,3 ГБ и сразу выгружается.",
+      "personal_only": false,
+      "role": "Один раз на персонажа переводит картинку в «отпечаток», который понимает IP-Adapter",
+      "size_bytes": 2528374008,
+      "web_ok": "yes"
+     }
+    ],
+    "name": "Кадры сцен",
+    "purpose": "Stable Diffusion 1.5 + LCM + IP-Adapter: рисует сцены с вашим персонажем",
+    "size_bytes": 4895374044
+   },
+   {
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "have_bytes": 0,
+    "id": "lipsync",
+    "installed": false,
+    "models": [
+     {
+      "id": "musetalk-1.5",
+      "installed": false,
+      "license": "MIT (код и веса)",
+      "license_url": "https://huggingface.co/TMElyralab/MuseTalk",
+      "name": "MuseTalk 1.5",
+      "note": "MIT, но веса обучены на датасете HDTF и закрытых данных: авторы просят согласовать коммерческое использование с владельцами HDTF. Для личного использования — без ограничений; для платной веб-версии — проверить.",
+      "personal_only": false,
+      "role": "Двигает губы персонажа под голос сцены",
+      "size_bytes": 3400075672,
+      "web_ok": "check"
+     },
+     {
+      "id": "sd-vae-ft-mse",
+      "installed": false,
+      "license": "MIT",
+      "license_url": "https://huggingface.co/stabilityai/sd-vae-ft-mse",
+      "name": "SD VAE ft-MSE (для MuseTalk)",
+      "note": "Свободная лицензия.",
+      "personal_only": false,
+      "role": "Кодирует и восстанавливает область лица",
+      "size_bytes": 334643823,
+      "web_ok": "yes"
+     },
+     {
+      "id": "whisper-tiny",
+      "installed": false,
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/openai/whisper-tiny",
+      "name": "Whisper tiny (для MuseTalk)",
+      "note": "Свободная лицензия.",
+      "personal_only": false,
+      "role": "Признаки звука для движения губ",
+      "size_bytes": 151248645,
+      "web_ok": "yes"
+     }
+    ],
+    "name": "Губы под голос",
+    "purpose": "MuseTalk 1.5: персонаж говорит в кадре",
+    "size_bytes": 3885968140
+   },
+   {
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "have_bytes": 0,
+    "id": "flux",
+    "installed": false,
+    "models": [
+     {
+      "id": "flux2-klein-4b-nf4",
+      "installed": false,
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+      "name": "FLUX.2 [klein] 4B (сжатие NF4)",
+      "note": "Модель Black Forest Labs под Apache-2.0 (коммерческое использование разрешено). Сжатую в 4 бита копию выложил участник сообщества (https://huggingface.co/hlhc/FLUX.2-klein-4B-bnb-4bit, тоже Apache-2.0): для личного использования — без ограничений, для платной веб-версии — проверить происхождение или сжать оригинал самим. VAE совпадает с оригиналом байт в байт (sha256).",
+      "personal_only": false,
+      "role": "«Высокое качество»: рисует кадр по описанию и по картинке персонажа (несколько референсов)",
+      "size_bytes": 4832199121,
+      "web_ok": "check"
+     }
+    ],
+    "name": "Кадры — высокое качество",
+    "purpose": "FLUX.2 [klein] 4B: детальнее и точнее по описанию, тот же персонаж по его картинке; на 4 ГБ заметно медленнее «Быстро»",
+    "size_bytes": 4832199121
+   }
+  ],
+  "profile": "none",
+  "reasons": [
+   "Видеокарта NVIDIA не найдена — локально «Живые сцены» не работают.",
+   "Ключ NVIDIA не введён («Настройки» → «Облачные сервисы»)."
+  ]
+ },
+ "GET /api/llm/pull": {
+  "error": null,
+  "message": "",
+  "model": "",
+  "progress": 0.0,
+  "status": "idle"
+ },
+ "GET /api/modules": {
+  "frozen": false,
+  "install": {
+   "error": null,
+   "log": [],
+   "message": "",
+   "module": null,
+   "needs_restart": false,
+   "status": "idle",
+   "step": 0,
+   "steps": 0
+  },
+  "missing": [
+   "torch",
+   "whisper",
+   "live",
+   "live-hq"
+  ],
+  "modules": [
+   {
+    "docs_url": "https://pytorch.org/get-started/locally/",
+    "id": "torch",
+    "install": {
+     "auto_install": true,
+     "command": "python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu",
+     "commands": [
+      "python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu"
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Выполните команду в окружении, где запускается ядро, и перезапустите ядро."
+     ],
+     "target_dir": "/data/modules/python"
+    },
+    "installed": false,
+    "missing": [
+     "torch"
+    ],
+    "name": "PyTorch (CPU)",
+    "notes": [],
+    "purpose": "Нейросетевые голоса Silero (с ударениями silero-stress) и «Мой голос» (перенос тембра OpenVoice)",
+    "size_hint": "≈1 ГБ",
+    "used_by": [
+     "Голоса Silero",
+     "Мой голос"
+    ]
+   },
+   {
+    "docs_url": "https://github.com/SYSTRAN/faster-whisper",
+    "id": "whisper",
+    "install": {
+     "auto_install": true,
+     "command": "python3 -m pip install \"faster-whisper>=1.1,<2\"",
+     "commands": [
+      "python3 -m pip install \"faster-whisper>=1.1,<2\""
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Выполните команду в окружении, где запускается ядро, и перезапустите ядро."
+     ],
+     "target_dir": "/data/modules/python"
+    },
+    "installed": false,
+    "missing": [
+     "faster_whisper"
+    ],
+    "name": "Whisper на компьютере (faster-whisper)",
+    "notes": [
+     "Без PyTorch и видеокарты. Лицензии MIT: можно и в платной версии."
+    ],
+    "purpose": "Точное время слов в субтитрах без интернета и ключей: речь распознаётся на процессоре",
+    "size_hint": "≈120 МБ + модель 145–465 МБ при первом ролике",
+    "used_by": [
+     "Субтитры по словам",
+     "Живые сцены: субтитры"
+    ]
+   },
+   {
+    "docs_url": "https://pytorch.org/get-started/locally/",
+    "id": "live",
+    "install": {
+     "auto_install": true,
+     "command": "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
+     "commands": [
+      "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
+      "python3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Выполните команды по очереди (каждая на своей строке) в окружении, где запускается ядро, и перезапустите ядро."
+     ],
+     "target_dir": "/data/modules/python"
+    },
+    "installed": false,
+    "missing": [
+     "torch",
+     "diffusers",
+     "transformers",
+     "accelerate",
+     "safetensors",
+     "peft"
+    ],
+    "name": "Живые сцены (PyTorch CUDA + diffusers)",
+    "notes": [
+     "Нужен драйвер NVIDIA 528.33 или новее.",
+     "PyTorch с CUDA заменяет CPU-версию из модуля «PyTorch (CPU)»: голоса Silero и «Мой голос» продолжат работать.",
+     "Веса моделей качаются кнопками ниже, в папку данных."
+    ],
+    "purpose": "Кадры сцен на своей видеокарте NVIDIA (Stable Diffusion 1.5 и FLUX.2 klein) и губы под голос (MuseTalk)",
+    "size_hint": "≈3 ГБ (PyTorch с CUDA 12.4) + веса моделей отдельно: «Быстро» ≈4,9 ГБ, губы ≈3,9 ГБ, «Высокое качество» ≈4,8 ГБ",
+    "used_by": [
+     "Живые сцены"
+    ]
+   },
+   {
+    "docs_url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+    "id": "live-hq",
+    "install": {
+     "auto_install": true,
+     "command": "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124\npython3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124",
+     "commands": [
+      "python3 -m pip install \"torch==2.6.0\" --upgrade --index-url https://download.pytorch.org/whl/cu124",
+      "python3 -m pip install \"torch==2.6.0\" \"diffusers>=0.37,<0.44\" \"transformers>=5,<6\" \"accelerate>=1.0\" \"safetensors>=0.4\" \"peft>=0.12\" \"bitsandbytes>=0.45\" --upgrade --extra-index-url https://download.pytorch.org/whl/cu124"
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Выполните команды по очереди (каждая на своей строке) в окружении, где запускается ядро, и перезапустите ядро."
+     ],
+     "target_dir": "/data/modules/python"
+    },
+    "installed": false,
+    "missing": [
+     "torch",
+     "diffusers",
+     "transformers",
+     "accelerate",
+     "safetensors",
+     "peft",
+     "bitsandbytes"
+    ],
+    "name": "Живые сцены — высокое качество (FLUX.2 klein)",
+    "notes": [
+     "Те же команды, что у модуля «Живые сцены»: если ставите с нуля — достаточно выполнить их один раз.",
+     "Оценка, не замер: на 4 ГБ видеопамяти кадр ≈40–90 с (в fp32-режиме GTX 16xx — 2–4 мин), в ОЗУ занято ≈6–8 ГБ."
+    ],
+    "purpose": "Обновляет библиотеки модуля «Живые сцены» для режима «Высокое качество»: diffusers 0.37+, transformers 5 и bitsandbytes (4-битные веса)",
+    "size_hint": "≈0,2 ГБ поверх модуля «Живые сцены» (если он уже стоит) + веса ≈4,8 ГБ отдельно",
+    "used_by": [
+     "Живые сцены: «Высокое качество»"
+    ]
+   }
+  ],
+  "modules_dir": "/data/modules/python",
+  "python_version": "3.12"
+ },
+ "GET /api/music": [
+  {
+   "author": "XCVG",
+   "download": {
+    "done_bytes": 0,
+    "error": null,
+    "eta_s": null,
+    "progress": 0.0,
+    "speed_bps": null,
+    "status": "idle",
+    "total_bytes": 0
+   },
+   "duration_s": 24.8,
+   "id": "fight-looped",
+   "installed": false,
+   "license": "CC0 1.0",
+   "mood": "энергичная",
+   "size_bytes": 4368690,
+   "source_page": "https://opengameart.org/content/fast-fight-battle-music-looped",
+   "title": "Fast Fight / Battle Music (looped)"
+  },
+  {
+   "author": "Kistol",
+   "download": {
+    "done_bytes": 0,
+    "error": null,
+    "eta_s": null,
+    "progress": 0.0,
+    "speed_bps": null,
+    "status": "idle",
+    "total_bytes": 0
+   },
+   "duration_s": 49.5,
+   "id": "snowfall",
+   "installed": false,
+   "license": "CC0 1.0",
+   "mood": "спокойная",
+   "size_bytes": 877451,
+   "source_page": "https://opengameart.org/content/snowfall",
+   "title": "Snowfall (Looped ver.)"
+  },
+  {
+   "author": "yd",
+   "download": {
+    "done_bytes": 0,
+    "error": null,
+    "eta_s": null,
+    "progress": 0.0,
+    "speed_bps": null,
+    "status": "idle",
+    "total_bytes": 0
+   },
+   "duration_s": 128.7,
+   "id": "insistent",
+   "installed": false,
+   "license": "CC0 1.0",
+   "mood": "техно",
+   "size_bytes": 1767874,
+   "source_page": "https://opengameart.org/content/insistent-background-loop",
+   "title": "Insistent (background loop)"
+  },
+  {
+   "author": "pauliuw",
+   "download": {
+    "done_bytes": 0,
+    "error": null,
+    "eta_s": null,
+    "progress": 0.0,
+    "speed_bps": null,
+    "status": "idle",
+    "total_bytes": 0
+   },
+   "duration_s": 84.6,
+   "id": "field-of-dreams",
+   "installed": false,
+   "license": "CC0 1.0",
+   "mood": "вдохновляющая",
+   "size_bytes": 3385581,
+   "source_page": "https://opengameart.org/content/the-field-of-dreams",
+   "title": "The Field of Dreams"
+  },
+  {
+   "author": "Joth",
+   "download": {
+    "done_bytes": 0,
+    "error": null,
+    "eta_s": null,
+    "progress": 0.0,
+    "speed_bps": null,
+    "status": "idle",
+    "total_bytes": 0
+   },
+   "duration_s": 59.6,
+   "id": "bossa-nova",
+   "installed": false,
+   "license": "CC0 1.0",
+   "mood": "весёлая",
+   "size_bytes": 1196325,
+   "source_page": "https://opengameart.org/content/bossa-nova",
+   "title": "8bit Bossa"
+  }
+ ],
+ "GET /api/myvoice": {
+  "consent_text": "Это мой голос, или у меня есть разрешение владельца",
+  "cuda": false,
+  "default_models_dir": "/data/models",
+  "device": "cpu",
+  "download": {
+   "done_bytes": 0,
+   "error": null,
+   "eta_s": null,
+   "progress": 0.0,
+   "speed_bps": null,
+   "status": "idle",
+   "total_bytes": 0
+  },
+  "model_installed": false,
+  "model_size_bytes": 131321328,
+  "models_dir": "/data/models",
+  "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu и pip install numpy",
+  "profiles": [],
+  "sample_max_s": 60.0,
+  "sample_min_s": 10.0,
+  "torch": false,
+  "use_gpu": false
+ },
+ "GET /api/projects": [
+  {
+   "audio": {},
+   "character": {},
+   "created": 1796614871.3976426,
+   "edit": {},
+   "error": null,
+   "has_video": false,
+   "id": "p2",
+   "job": null,
+   "length_s": 30,
+   "live": {},
+   "music_path": null,
+   "preview_job": null,
+   "preview_mtime": null,
+   "progress": 0.0,
+   "script": null,
+   "series_id": "s1",
+   "state": "draft",
+   "status": "draft",
+   "theme": "Сон",
+   "title": "Как засыпать быстрее",
+   "updated": 1796614871.3976426,
+   "video_mtime": null
+  },
+  {
+   "audio": {},
+   "character": {},
+   "created": 1796614871.3971765,
+   "edit": {},
+   "error": null,
+   "has_video": false,
+   "id": "p1",
+   "job": null,
+   "length_s": 30,
+   "live": {},
+   "music_path": null,
+   "preview_job": null,
+   "preview_mtime": null,
+   "progress": 0.0,
+   "script": {
+    "scenes": [
+     {
+      "duration_s": 2,
+      "subtext": "Коротко",
+      "template": "title",
+      "text": "Три факта о сне"
+     },
+     {
+      "duration_s": 2,
+      "items": [
+       "Дети: 10",
+       "Взрослые: 8"
+      ],
+      "template": "bar_chart",
+      "text": "Сколько спим"
+     }
+    ],
+    "title": "Три факта о сне"
+   },
+   "series_id": "s1",
+   "state": "draft",
+   "status": "draft",
+   "theme": "Сон",
+   "title": "Три факта о сне",
+   "updated": 1796614871.3971765,
+   "video_mtime": null
+  }
+ ],
+ "GET /api/projects/p1": {
+  "audio": {},
+  "character": {},
+  "created": 1796614871.3971765,
+  "edit": {},
+  "error": null,
+  "has_video": false,
+  "id": "p1",
+  "job": null,
+  "length_s": 30,
+  "live": {},
+  "music_path": null,
+  "preview_job": null,
+  "preview_mtime": null,
+  "progress": 0.0,
+  "script": {
+   "scenes": [
+    {
+     "duration_s": 2,
+     "subtext": "Коротко",
+     "template": "title",
+     "text": "Три факта о сне"
+    },
+    {
+     "duration_s": 2,
+     "items": [
+      "Дети: 10",
+      "Взрослые: 8"
+     ],
+     "template": "bar_chart",
+     "text": "Сколько спим"
+    }
+   ],
+   "title": "Три факта о сне"
+  },
+  "series_id": "s1",
+  "state": "draft",
+  "status": "draft",
+  "theme": "Сон",
+  "title": "Три факта о сне",
+  "updated": 1796614871.3971765,
+  "video_mtime": null
+ },
+ "GET /api/projects/p1/beats": {
+  "bpm": null,
+  "offset": null,
+  "times": []
+ },
+ "GET /api/projects/p1/edit": {
+  "beat": {
+   "enabled": false,
+   "strength": 0.6,
+   "unit": "beat"
+  },
+  "broll": [],
+  "captions": {
+   "animation": "pop",
+   "case": "upper",
+   "color": "#FFFFFF",
+   "enabled": true,
+   "font": "montserrat",
+   "highlight": "#FFD43B",
+   "keywords": [],
+   "keywords_auto": true,
+   "outline": 6,
+   "position": "auto",
+   "shadow": true,
+   "size": 1.0,
+   "style": "word"
+  },
+  "character2_id": null,
+  "cover": {
+   "position": "center",
+   "style": "plate",
+   "t": null,
+   "title": null
+  },
+  "effects": {
+   "beat_pulse": false,
+   "hook_punch": false,
+   "progress_bar": true,
+   "transition": "wipe"
+  },
+  "format": null,
+  "lang": "ru",
+  "platform": null,
+  "source_id": null,
+  "stickers": [],
+  "template_id": null,
+  "voice2_id": null,
+  "words": null
+ },
+ "GET /api/projects/p1/export": {
+  "attribution": [],
+  "description": "Три факта о сне",
+  "file": "Три факта о сне.mp4",
+  "has_video": false,
+  "title": "Три факта о сне"
+ },
+ "GET /api/projects/p1/hook": {
+  "good": [
+   "Первая фраза укладывается в ≈1.1 с.",
+   "Есть: цифра."
+  ],
+  "lang": "ru",
+  "phrase": "Три факта о сне",
+  "scene": 0,
+  "score": 72,
+  "speech_s": 1.07,
+  "text": "Три факта о сне",
+  "tips": [],
+  "verdict": "средний",
+  "voiceover": ""
+ },
+ "GET /api/projects/p1/recordings": {
+  "full": null,
+  "scenes": {}
+ },
+ "GET /api/projects/p1/safe": {
+  "issues": [],
+  "platform": null
+ },
+ "GET /api/projects/p1/timeline": {
+  "beats": {
+   "bpm": null,
+   "times": []
+  },
+  "estimated": true,
+  "keywords_auto": [
+   "10 взрослые",
+   "8"
+  ],
+  "music": null,
+  "scenes": [
+   {
+    "duration": 2.0,
+    "index": 0,
+    "role": "hook",
+    "role_name": "Хук",
+    "start": 0.0,
+    "template": "title",
+    "text": "Три факта о сне"
+   },
+   {
+    "duration": 2.0,
+    "index": 1,
+    "role": "cta",
+    "role_name": "Призыв",
+    "start": 2.0,
+    "template": "bar_chart",
+    "text": "Сколько спим"
+   }
+  ],
+  "stickers": [],
+  "total": 4.0,
+  "video": {
+   "full": null,
+   "preview": null,
+   "updated": 1796614871.3971765
+  },
+  "voice": [],
+  "words": [
+   {
+    "end": 0.575,
+    "key": false,
+    "scene": 0,
+    "start": 0.2,
+    "text": "Три"
+   },
+   {
+    "end": 1.1,
+    "key": false,
+    "scene": 0,
+    "start": 0.575,
+    "text": "факта"
+   },
+   {
+    "end": 1.325,
+    "key": false,
+    "scene": 0,
+    "start": 1.1,
+    "text": "о"
+   },
+   {
+    "end": 1.7,
+    "key": false,
+    "scene": 0,
+    "start": 1.325,
+    "text": "сне"
+   },
+   {
+    "end": 2.546,
+    "key": false,
+    "scene": 1,
+    "start": 2.2,
+    "text": "Сколько"
+   },
+   {
+    "end": 2.777,
+    "key": false,
+    "scene": 1,
+    "start": 2.546,
+    "text": "спим"
+   },
+   {
+    "end": 3.046,
+    "key": false,
+    "scene": 1,
+    "start": 2.777,
+    "text": "Дети:"
+   },
+   {
+    "end": 3.585,
+    "key": true,
+    "scene": 1,
+    "start": 3.046,
+    "text": "10 Взрослые:"
+   },
+   {
+    "end": 3.7,
+    "key": true,
+    "scene": 1,
+    "start": 3.585,
+    "text": "8"
+   }
+  ],
+  "words_custom": false
+ },
+ "GET /api/projects/p2": {
+  "audio": {},
+  "character": {},
+  "created": 1796614871.3976426,
+  "edit": {},
+  "error": null,
+  "has_video": false,
+  "id": "p2",
+  "job": null,
+  "length_s": 30,
+  "live": {},
+  "music_path": null,
+  "preview_job": null,
+  "preview_mtime": null,
+  "progress": 0.0,
+  "script": null,
+  "series_id": "s1",
+  "state": "draft",
+  "status": "draft",
+  "theme": "Сон",
+  "title": "Как засыпать быстрее",
+  "updated": 1796614871.3976426,
+  "video_mtime": null
+ },
+ "GET /api/series": [
+  {
+   "count": 2,
+   "created": 1796614871.3969257,
+   "id": "s1",
+   "length_s": 30,
+   "projects": [
+    {
+     "audio": {},
+     "character": {},
+     "created": 1796614871.3971765,
+     "edit": {},
+     "error": null,
+     "has_video": false,
+     "id": "p1",
+     "job": null,
+     "length_s": 30,
+     "live": {},
+     "music_path": null,
+     "preview_job": null,
+     "preview_mtime": null,
+     "progress": 0.0,
+     "script": {
+      "scenes": [
+       {
+        "duration_s": 2,
+        "subtext": "Коротко",
+        "template": "title",
+        "text": "Три факта о сне"
+       },
+       {
+        "duration_s": 2,
+        "items": [
+         "Дети: 10",
+         "Взрослые: 8"
+        ],
+        "template": "bar_chart",
+        "text": "Сколько спим"
+       }
+      ],
+      "title": "Три факта о сне"
+     },
+     "series_id": "s1",
+     "state": "draft",
+     "status": "draft",
+     "theme": "Сон",
+     "title": "Три факта о сне",
+     "updated": 1796614871.3971765,
+     "video_mtime": null
+    },
+    {
+     "audio": {},
+     "character": {},
+     "created": 1796614871.3976426,
+     "edit": {},
+     "error": null,
+     "has_video": false,
+     "id": "p2",
+     "job": null,
+     "length_s": 30,
+     "live": {},
+     "music_path": null,
+     "preview_job": null,
+     "preview_mtime": null,
+     "progress": 0.0,
+     "script": null,
+     "series_id": "s1",
+     "state": "draft",
+     "status": "draft",
+     "theme": "Сон",
+     "title": "Как засыпать быстрее",
+     "updated": 1796614871.3976426,
+     "video_mtime": null
+    }
+   ],
+   "theme": "Сон",
+   "voice": null
+  }
+ ],
+ "GET /api/series/s1": {
+  "count": 2,
+  "created": 1796614871.3969257,
+  "id": "s1",
+  "length_s": 30,
+  "projects": [
+   {
+    "audio": {},
+    "character": {},
+    "created": 1796614871.3971765,
+    "edit": {},
+    "error": null,
+    "has_video": false,
+    "id": "p1",
+    "job": null,
+    "length_s": 30,
+    "live": {},
+    "music_path": null,
+    "preview_job": null,
+    "preview_mtime": null,
+    "progress": 0.0,
+    "script": {
+     "scenes": [
+      {
+       "duration_s": 2,
+       "subtext": "Коротко",
+       "template": "title",
+       "text": "Три факта о сне"
+      },
+      {
+       "duration_s": 2,
+       "items": [
+        "Дети: 10",
+        "Взрослые: 8"
+       ],
+       "template": "bar_chart",
+       "text": "Сколько спим"
+      }
+     ],
+     "title": "Три факта о сне"
+    },
+    "series_id": "s1",
+    "state": "draft",
+    "status": "draft",
+    "theme": "Сон",
+    "title": "Три факта о сне",
+    "updated": 1796614871.3971765,
+    "video_mtime": null
+   },
+   {
+    "audio": {},
+    "character": {},
+    "created": 1796614871.3976426,
+    "edit": {},
+    "error": null,
+    "has_video": false,
+    "id": "p2",
+    "job": null,
+    "length_s": 30,
+    "live": {},
+    "music_path": null,
+    "preview_job": null,
+    "preview_mtime": null,
+    "progress": 0.0,
+    "script": null,
+    "series_id": "s1",
+    "state": "draft",
+    "status": "draft",
+    "theme": "Сон",
+    "title": "Как засыпать быстрее",
+    "updated": 1796614871.3976426,
+    "video_mtime": null
+   }
+  ],
+  "theme": "Сон",
+  "voice": null
+ },
+ "GET /api/series/s1/export": {
+  "items": [
+   {
+    "has_script": true,
+    "id": "p1",
+    "n": 1,
+    "ready": false,
+    "title": "Три факта о сне"
+   },
+   {
+    "has_script": false,
+    "id": "p2",
+    "n": 2,
+    "ready": false,
+    "title": "Как засыпать быстрее"
+   }
+  ],
+  "ready": 0,
+  "series": "Сон",
+  "total": 2
+ },
+ "GET /api/settings": {
+  "asr": {
+   "local": false,
+   "model": "small"
+  },
+  "brand": {
+   "accent": "#4C7DFF",
+   "background": "#1B1C1E",
+   "background2": "#26272A",
+   "font": "Montserrat",
+   "logo_path": null,
+   "muted": "#9AA0AA",
+   "text": "#F4F5F7"
+  },
+  "cloud": {
+   "nvidia_image_model": "",
+   "nvidia_image_models": [],
+   "whisper_captions": false
+  },
+  "llm": {
+   "api_base_url": "https://openrouter.ai/api/v1",
+   "api_key": "",
+   "api_key_set": false,
+   "api_model": "openai/gpt-4o-mini",
+   "groq_model": "",
+   "nvidia_model": "meta/llama-3.3-70b-instruct",
+   "ollama_base_url": "http://127.0.0.1:11434",
+   "ollama_model": "qwen2.5:7b",
+   "provider": "ollama",
+   "temperature": 0.7,
+   "timeout_s": 180.0
+  },
+  "music_web": {
+   "allow_noncommercial": false,
+   "jamendo_client_id": ""
+  },
+  "myvoice": {
+   "models_dir": "",
+   "use_gpu": false
+  },
+  "tts": {
+   "default_speed": 1.0,
+   "default_voice": "",
+   "engine": "none",
+   "music_volume": 0.18,
+   "piper_model": "",
+   "piper_path": "piper"
+  },
+  "ui": {
+   "first_run_done": false
+  }
+ },
+ "GET /api/setup/status": {
+  "done": true,
+  "ffmpeg": true,
+  "llm": {
+   "message": "Ollama недоступна по адресу http://127.0.0.1:11434: ConnectError",
+   "model": "qwen2.5:7b",
+   "ok": false,
+   "provider": "ollama"
+  },
+  "voice": {
+   "default_voice": "",
+   "installed": [],
+   "recommended": {
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "id": "ru_RU-denis-medium",
+    "installed": false,
+    "name": "Денис",
+    "size_bytes": 63221984
+   }
+  }
+ },
+ "GET /api/templates": [
+  {
+   "description": "Крупный заголовок с подзаголовком — открытие ролика",
+   "id": "title"
+  },
+  {
+   "description": "Список из 2–5 коротких пунктов, появляются по очереди",
+   "id": "bullets"
+  },
+  {
+   "description": "Столбчатая диаграмма: пункты вида «Подпись: число»",
+   "id": "bar_chart"
+  },
+  {
+   "description": "Цитата или яркий факт, печатается как на машинке",
+   "id": "quote"
+  },
+  {
+   "description": "Призыв к действию с кнопкой — финал ролика",
+   "id": "cta"
+  },
+  {
+   "description": "Простая фигура-иконка и короткий текст",
+   "id": "icon_text"
+  }
+ ],
+ "GET /api/translate/langs": {
+  "langs": [
+   {
+    "id": "en",
+    "name": "Английский",
+    "voice": "en_US-joe-medium"
+   },
+   {
+    "id": "es",
+    "name": "Испанский",
+    "voice": "es_ES-davefx-medium"
+   },
+   {
+    "id": "de",
+    "name": "Немецкий",
+    "voice": "de_DE-thorsten-medium"
+   },
+   {
+    "id": "fr",
+    "name": "Французский",
+    "voice": "fr_FR-siwis-medium"
+   },
+   {
+    "id": "pt",
+    "name": "Португальский",
+    "voice": "pt_BR-faber-medium"
+   },
+   {
+    "id": "it",
+    "name": "Итальянский",
+    "voice": "it_IT-paola-medium"
+   },
+   {
+    "id": "uk",
+    "name": "Украинский",
+    "voice": "uk_UA-ukrainian_tts-medium"
+   }
+  ],
+  "voices": {
+   "de": false,
+   "en": false,
+   "es": false,
+   "fr": false,
+   "it": false,
+   "pt": false,
+   "uk": false
+  }
+ },
+ "GET /api/voices": {
+  "catalog": [
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "ru_RU-irina-medium",
+    "installed": false,
+    "lang": "ru",
+    "license": "датасет RHVoice, лицензия не указана",
+    "license_kind": "unknown",
+    "model": "ru_RU-irina-medium",
+    "name": "Ирина",
+    "needs": null,
+    "note": "",
+    "personal_only": true,
+    "size_bytes": 63201294
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "ru_RU-denis-medium",
+    "installed": false,
+    "lang": "ru",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "ru_RU-denis-medium",
+    "name": "Денис",
+    "needs": null,
+    "note": "нужен Piper 1.5+",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "ru_RU-dmitri-medium",
+    "installed": false,
+    "lang": "ru",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "ru_RU-dmitri-medium",
+    "name": "Дмитрий",
+    "needs": null,
+    "note": "нужен Piper 1.5+",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "ru_RU-ruslan-medium",
+    "installed": false,
+    "lang": "ru",
+    "license": "датасет CC BY-NC-SA 4.0 (некоммерческое)",
+    "license_kind": "noncommercial",
+    "model": "ru_RU-ruslan-medium",
+    "name": "Руслан",
+    "needs": null,
+    "note": "только для личного использования",
+    "personal_only": true,
+    "size_bytes": 63201294
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "en_US-joe-medium",
+    "installed": false,
+    "lang": "en",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "en_US-joe-medium",
+    "name": "Joe (английский)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "en_US-john-medium",
+    "installed": false,
+    "lang": "en",
+    "license": "датасет LibriVox, общественное достояние",
+    "license_kind": "free",
+    "model": "en_US-john-medium",
+    "name": "John (английский)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63531379
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "en_GB-cori-medium",
+    "installed": false,
+    "lang": "en",
+    "license": "датасет CC BY 4.0 (NVIDIA Hi-Fi TTS)",
+    "license_kind": "free",
+    "model": "en_GB-cori-medium",
+    "name": "Cori (британский английский)",
+    "needs": null,
+    "note": "CC BY: укажите датасет в описании",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "es_ES-davefx-medium",
+    "installed": false,
+    "lang": "es",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "es_ES-davefx-medium",
+    "name": "Davefx (испанский)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "de_DE-thorsten-medium",
+    "installed": false,
+    "lang": "de",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "de_DE-thorsten-medium",
+    "name": "Thorsten (немецкий)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "fr_FR-siwis-medium",
+    "installed": false,
+    "lang": "fr",
+    "license": "датасет CC BY 4.0 (SIWIS)",
+    "license_kind": "free",
+    "model": "fr_FR-siwis-medium",
+    "name": "Siwis (французский)",
+    "needs": null,
+    "note": "CC BY: укажите датасет в описании",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "pt_BR-faber-medium",
+    "installed": false,
+    "lang": "pt",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "pt_BR-faber-medium",
+    "name": "Faber (португальский, Бразилия)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "it_IT-paola-medium",
+    "installed": false,
+    "lang": "it",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "it_IT-paola-medium",
+    "name": "Paola (итальянский)",
+    "needs": null,
+    "note": "",
+    "personal_only": false,
+    "size_bytes": 63221984
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "piper",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "uk_UA-ukrainian_tts-medium",
+    "installed": false,
+    "lang": "uk",
+    "license": "датасет CC0",
+    "license_kind": "free",
+    "model": "uk_UA-ukrainian_tts-medium",
+    "name": "Лада (украинский)",
+    "needs": null,
+    "note": "в модели три диктора, используется первый",
+    "personal_only": false,
+    "size_bytes": 76735663
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-aidar",
+    "installed": false,
+    "lang": "ru",
+    "license": "CC BY-NC 4.0 (только личное использование)",
+    "license_kind": "noncommercial",
+    "model": "v5_6_ru",
+    "name": "Айдар",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "только для личного использования · одна модель на 5 голосов",
+    "personal_only": true,
+    "size_bytes": 147664410
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-baya",
+    "installed": false,
+    "lang": "ru",
+    "license": "CC BY-NC 4.0 (только личное использование)",
+    "license_kind": "noncommercial",
+    "model": "v5_6_ru",
+    "name": "Бая",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "только для личного использования · одна модель на 5 голосов",
+    "personal_only": true,
+    "size_bytes": 147664410
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-kseniya",
+    "installed": false,
+    "lang": "ru",
+    "license": "CC BY-NC 4.0 (только личное использование)",
+    "license_kind": "noncommercial",
+    "model": "v5_6_ru",
+    "name": "Ксения",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "только для личного использования · одна модель на 5 голосов",
+    "personal_only": true,
+    "size_bytes": 147664410
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-xenia",
+    "installed": false,
+    "lang": "ru",
+    "license": "CC BY-NC 4.0 (только личное использование)",
+    "license_kind": "noncommercial",
+    "model": "v5_6_ru",
+    "name": "Ксеня",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "только для личного использования · одна модель на 5 голосов",
+    "personal_only": true,
+    "size_bytes": 147664410
+   },
+   {
+    "accent": false,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-eugene",
+    "installed": false,
+    "lang": "ru",
+    "license": "CC BY-NC 4.0 (только личное использование)",
+    "license_kind": "noncommercial",
+    "model": "v5_6_ru",
+    "name": "Евгений",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "только для личного использования · одна модель на 5 голосов",
+    "personal_only": true,
+    "size_bytes": 147664410
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_aigul",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Айгуль",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_albina",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Альбина",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (татарский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_alexandr",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Александр",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (эрзянский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_alfia",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Альфия",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_alfia2",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Альфия 2",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_bogdan",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Богдан",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (удмуртский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_dmitriy",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Дмитрий",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (белорусский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_ekaterina",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Екатерина",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (чувашский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_vika",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Вика",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (грузинский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_gamat",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Гамат",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (азербайджанский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_igor",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Игорь",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (украинский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_karina",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Карина",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (хакасский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской (по высоте голоса)",
+    "gender_verified": false,
+    "id": "silero-ru_kejilgan",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Кеджилган",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (калмыцкий) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_kermen",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Кермен",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (калмыцкий) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_marat",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Марат",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (татарский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской (по высоте голоса)",
+    "gender_verified": false,
+    "id": "silero-ru_miyau",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Мияу",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_nurgul",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Нургуль",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (киргизский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_oksana",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Оксана",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (мокшанский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский (по высоте голоса)",
+    "gender_verified": false,
+    "id": "silero-ru_onaoy",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Онаой",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (таджикский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_ramilia",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Рамиля",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_roman",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Роман",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (украинский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_safarhuja",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Сафархуджа",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (таджикский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_saida",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Саида",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (узбекский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "скорее мужской (по высоте голоса)",
+    "gender_verified": false,
+    "id": "silero-ru_sibday",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Сибдай",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (хакасский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_zara",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Зара",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (армянский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_zhadyra",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Жадыра",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (казахский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_zhazira",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Жазира",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (казахский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "женский",
+    "gender_verified": false,
+    "id": "silero-ru_zinaida",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Зинаида",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (якутский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   },
+   {
+    "accent": true,
+    "download": {
+     "done_bytes": 0,
+     "error": null,
+     "eta_s": null,
+     "progress": 0.0,
+     "speed_bps": null,
+     "status": "idle",
+     "total_bytes": 0
+    },
+    "engine": "silero",
+    "gender": "мужской",
+    "gender_verified": false,
+    "id": "silero-ru_eduard",
+    "installed": false,
+    "lang": "ru",
+    "license": "MIT",
+    "license_kind": "free",
+    "model": "v5_cis_base",
+    "name": "Эдуард",
+    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "note": "может быть акцент (кабардино-черкесский) · одна модель на 29 голосов",
+    "personal_only": false,
+    "size_bytes": 91680514
+   }
+  ],
+  "custom_model": "",
+  "default_speed": 1.0,
+  "default_voice": "",
+  "engine": "none",
+  "engines": [
+   {
+    "available": true,
+    "id": "none",
+    "name": "Без озвучки"
+   },
+   {
+    "available": false,
+    "binary_found": false,
+    "id": "piper",
+    "model": "",
+    "name": "Piper (локально)"
+   },
+   {
+    "available": false,
+    "hint": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "id": "silero",
+    "name": "Silero (локально, CPU)",
+    "stress": false,
+    "torch": false
+   }
+  ]
+ },
+ "GET /api/workers": {
+  "alive": 0,
+  "queued": 0,
+  "workers": []
+ }
+}

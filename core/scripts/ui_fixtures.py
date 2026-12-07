@@ -1,0 +1,68 @@
+"""Ответы настоящего ядра для экранных тестов фронтенда (app/src/__tests__/fixtures/core.json).
+
+Запуск из core: `PYTHONPATH=.:tests python scripts/ui_fixtures.py`. Перезапускайте, когда меняются ответы API:
+экранные тесты получают ровно то, что отдаёт ядро, а не написанные от руки заглушки.
+Ядро поднимается на пустой временной папке без сети: серия «Сон» из двух роликов (один со сценарием), id
+заменены на стабильные p1, p2, s1. Ответы, которые ходят в сеть или отдают картинки и звук, не записываются;
+каталог персонажей (≈200 КБ) — тоже: экран «Персонаж» здесь не проверяется.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from clipfactory.main import create_app
+from conftest import GOOD, FakeLLM
+
+OUT = Path(__file__).resolve().parents[2] / "app" / "src" / "__tests__" / "fixtures" / "core.json"
+SKIP = re.compile(r"\.(png|jpg|wav|zip)$|/preview$|/video$|/search$|/(groq|nvidia)/models$|^/api/llm/models$|"
+                  r"/thumb$|/reference\.png$")
+
+
+def build() -> dict:
+    data = Path(tempfile.mkdtemp())
+    app = create_app(data, llm_factory=lambda: FakeLLM([]), start_worker=False)
+    st = app.state.store
+    sr = st.create_series("Сон", 2, 30, None)
+    p1 = st.create_project(title=GOOD["title"], theme="Сон", series_id=sr["id"], script=GOOD, length_s=30)
+    p2 = st.create_project(title="Как засыпать быстрее", theme="Сон", series_id=sr["id"], state="draft", length_s=30)
+    ids = {p1["id"]: "p1", p2["id"]: "p2", sr["id"]: "s1"}
+    c = TestClient(app)
+    paths = ["/api/health", "/api/settings", "/api/setup/status", "/api/templates", "/api/voices", "/api/music",
+             "/api/series", "/api/series/{s1}", "/api/series/{s1}/export", "/api/projects", "/api/projects/{p1}",
+             "/api/projects/{p2}", "/api/projects/{p1}/edit", "/api/projects/{p1}/export", "/api/projects/{p1}/timeline", "/api/projects/{p1}/hook",
+             "/api/projects/{p1}/recordings", "/api/projects/{p1}/beats", "/api/projects/{p1}/safe",
+             "/api/editor/meta", "/api/jobs", "/api/workers", "/api/translate/langs", "/api/asr", "/api/modules",
+             "/api/cloud", "/api/live/status", "/api/gpu", "/api/myvoice", "/api/characters",
+             "/api/broll/status", "/api/llm/pull"]
+    back = {v: k for k, v in ids.items()}
+    out: dict = {}
+    for tpl in paths:
+        url = tpl.format(**back)
+        if SKIP.search(url):
+            continue
+        r = c.get(url)
+        if r.status_code != 200 or "json" not in r.headers.get("content-type", ""):
+            print(f"пропуск {tpl}: {r.status_code}", file=sys.stderr)
+            continue
+        text = r.text
+        for real, stable in ids.items():
+            text = text.replace(real, stable)
+        text = text.replace(str(data), "/data")
+        out["GET " + tpl.replace("{", "").replace("}", "")] = json.loads(text)
+    return out
+
+
+def main() -> None:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(build(), ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"записано {OUT}")
+
+
+if __name__ == "__main__":
+    main()
