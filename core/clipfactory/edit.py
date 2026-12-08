@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .broll import BrollClip
 from .cover import CoverSettings
-from .script import ROLES, Scene, Script
+from .script import ROLES, Scene, Script, speech_text
 
 FormatName = Literal["talking", "split", "list", "dialog", "tutorial"]
 
@@ -188,7 +188,7 @@ _WORD = re.compile(r"[\wЁё%$€₽+#\-–]+[?!.,…]*", re.U)
 
 
 def scene_speech(s: Scene) -> str:
-    return (s.voiceover or " ".join([s.text] + (s.items or []))).strip()
+    return speech_text(s)
 
 
 def split_words(text: str) -> list[str]:

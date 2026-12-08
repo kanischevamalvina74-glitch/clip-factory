@@ -19,7 +19,7 @@ from typing import Callable, Optional
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 from .config import BrandSettings
-from .script import Scene, Script
+from .script import Scene, Script, speech_text
 from .textlayout import fit_text, get_font, wrap
 
 W, H, FPS = 1080, 1920, 30
@@ -453,6 +453,20 @@ def template_layer(ctx: Ctx, scene: Scene, t: float, ga: float, key=None) -> Ima
 
 
 # ---------- кадр ----------
+def draw_footnote(d, ctx: Ctx, text: str, ga: float) -> None:
+    """Мелкая подпись внизу кадра (дисклеймер раскадровки «… — цифровой персонаж»): над нижней панелью
+    приложений, на полупрозрачной плашке."""
+    f, lines, lh = fit_text(text, ctx.u(860), ctx.u(120), ctx.u(34), min_size=ctx.u(22), weight=500,
+                            path=ctx.font_path)
+    bw = max(f.getlength(x) for x in lines) + ctx.u(32)
+    bh = len(lines) * lh + ctx.u(16)
+    top = ctx.h - ctx.u(300) - bh
+    x0 = ctx.w / 2 - bw / 2
+    d.rounded_rectangle((x0, top, x0 + bw, top + bh), radius=ctx.u(12), fill=ctx.dark + (_a(0.55 * ga),))
+    for i, ln in enumerate(lines):
+        d.text((ctx.w / 2, top + ctx.u(8) + i * lh), ln, font=f, fill=ctx.text + (_a(0.9 * ga),), anchor="ma")
+
+
 def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, total: float,
                  index: int = 0, transitions: bool = True, character=None, backdrop=None,
                  overlay=None, composer=None) -> Image.Image:
@@ -485,6 +499,8 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
     else:
         overlay = template_layer(ctx, scene, t, ga, key=("scene", index, id(scene)))
         d = ImageDraw.Draw(overlay)
+    if scene.footnote:
+        draw_footnote(d, ctx, scene.footnote, ga)
     # прогресс ролика
     d.rectangle((0, 0, int(ctx.w * clamp(global_t / total if total else 0)), ctx.u(10)), fill=ctx.accent + (200,))
     if ctx._logo is not None:
@@ -692,7 +708,7 @@ def _wav_or_any_duration(path: Path) -> float:
 
 def fit_full_recording(script: Script, durations: list[float], rec_s: float, min_scene: float = 1.2) -> list[float]:
     """Делит длину записи на весь ролик между сценами пропорционально длине их текста."""
-    texts = [len((s.voiceover or " ".join([s.text] + (s.items or []))).strip()) or 1 for s in script.scenes]
+    texts = [len(speech_text(s)) or 1 for s in script.scenes]
     total = rec_s + 0.6
     out = [max(min_scene, total * n / sum(texts)) for n in texts]
     return out
@@ -703,14 +719,17 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                  music_start: float = 0.0, fps: int = FPS, scale: float = 1.0,
                  progress: Optional[ProgressCb] = None, character=None,
                  recording: Optional[dict] = None, backdrop=None, overlay=None, composer=None,
-                 tts2=None, word_timer=None) -> Path:
+                 tts2=None, word_timer=None, voice_fit_max: float = 1.0,
+                 notices: Optional[list[str]] = None) -> Path:
     """character — (Character, CharacterUse): анимированный персонаж поверх сцен, рот — под голос.
     recording — своя запись голоса вместо TTS: {"full": wav} на весь ролик или
     {"scenes": {индекс: wav}} по сценам. Сцены растягиваются под запись, как под TTS.
     backdrop/overlay — кадры и титры «Живых сцен» (см. live/compose.py); персонаж тогда не рисуется.
     composer — формат ролика из редактора (formats.Composer): раскладка, субтитры, стикеры, бит;
     tts2 — второй голос для реплик второго персонажа (формат «Диалог»);
-    word_timer — asr.WordTimer: точное время слов субтитров по озвучке сцен (иначе оценка по длине слов)."""
+    word_timer — asr.WordTimer: точное время слов субтитров по озвучке сцен (иначе оценка по длине слов).
+    voice_fit_max — во сколько раз можно ускорить голос сцены с fixed=True (раскадровка), чтобы он поместился
+    в её окно (storyboard/timing.py); notices — сюда пишутся пояснения для карточки рендера."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
@@ -731,10 +750,25 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                     clips[i] = (Path(wav), _wav_or_any_duration(Path(wav)))
         elif tts is not None and getattr(tts, "name", "none") != "none":
             for i, s in enumerate(script.scenes):
-                text = s.voiceover or " ".join([s.text] + (s.items or []))
+                text = speech_text(s)
+                if not text:  # немая сцена раскадровки
+                    continue
                 wav = tmpd / f"vo_{i}.wav"
                 eng = tts2 if (tts2 is not None and composer is not None and composer.speaker(i) == 1) else tts
                 clips[i] = (wav, eng.synthesize(text, wav))
+            long_ones = []
+            for i, (wav, dur) in list(clips.items()):
+                sc = script.scenes[i]
+                if not sc.fixed:
+                    continue
+                from .storyboard.timing import fit_wav
+                fitted, fdur, why = fit_wav(wav, dur, sc.duration_s, voice_fit_max, tmpd / f"vo_{i}_fit.wav")
+                clips[i] = (fitted, fdur)
+                if why:
+                    long_ones.append(i + 1)
+            if long_ones and notices is not None:
+                notices.append(f"Голос в сценах {', '.join(map(str, long_ones))} не поместился в окно раскадровки "
+                               "даже с ускорением — эти сцены стали длиннее.")
         for i, (_wav, dur) in clips.items():
             minimum[i] = max(minimum[i], dur + 0.4)
         durations = list(minimum)

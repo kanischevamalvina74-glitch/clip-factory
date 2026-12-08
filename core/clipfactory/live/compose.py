@@ -23,6 +23,7 @@ class SceneVisual:
     lips: Optional[np.ndarray] = None             # (N, h, w, 3) кадры области лица
     box: Optional[tuple[int, int, int, int]] = None
     words: list[dict] = field(default_factory=list)   # [{word, start, end}] от начала голоса сцены
+    camera: str = "auto"                          # script.CameraName: движение камеры по кадру
     _img: Optional[Image.Image] = None
     _mask: Optional[Image.Image] = None
 
@@ -41,9 +42,24 @@ class SceneVisual:
         return self._mask
 
 
-def ken_burns(k: float, index: int) -> tuple[float, float, float]:
-    """(масштаб, сдвиг x, сдвиг y) в долях кадра для прогресса сцены k∈[0,1]."""
+ZOOM_STRONG = 0.18   # «зум», «крупно», «наезд» из раскадровки
+PAN = 0.05           # «таймлапс», «панорама»: сдвиг вбок при постоянном приближении
+
+
+def ken_burns(k: float, index: int, camera: str = "auto") -> tuple[float, float, float]:
+    """(масштаб, сдвиг x, сдвиг y) в долях кадра для прогресса сцены k∈[0,1].
+    camera — движение из раскадровки (script.CameraName); "auto" — как раньше: лёгкий наезд/отъезд по очереди."""
     e = k * k * (3 - 2 * k)  # smoothstep
+    if camera == "static":
+        return 1.0, 0.0, 0.0
+    if camera == "zoom_in":
+        return 1.0 + ZOOM_STRONG * e, 0.0, 0.0
+    if camera == "zoom_out":
+        return 1.0 + ZOOM_STRONG * (1 - e), 0.0, 0.0
+    if camera == "pan":
+        z = 1.0 + 2 * PAN
+        sign = 1 if index % 2 == 0 else -1
+        return z, sign * PAN * (2 * e - 1), 0.0
     z = 1.0 + ZOOM * (e if index % 2 == 0 else 1 - e)
     dirs = [(0.3, -0.2), (-0.3, 0.1), (0.2, 0.3), (-0.2, -0.3)]
     dx, dy = dirs[index % len(dirs)]
@@ -90,7 +106,7 @@ class LiveBackdrop:
         img = self.frame_of(sv, t)
         if img is None:
             return None
-        z, dx, dy = ken_burns(max(0.0, min(1.0, t / dur if dur else 0)), index)
+        z, dx, dy = ken_burns(max(0.0, min(1.0, t / dur if dur else 0)), index, sv.camera)
         iw, ih = img.size
         # вписываем 9:16 по высоте/ширине, затем приближаем
         cw, ch = iw / z, ih / z

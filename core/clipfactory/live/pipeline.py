@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image
 
 from ..config import ProjectLive
-from ..script import Script
+from ..script import Script, speech_text
 from .catalog import LiveModels
 from .compose import LiveBackdrop, LiveOverlay, SceneVisual, even_words
 from .gpu import GpuCache
@@ -291,7 +291,7 @@ class LivePipeline:
 
     # ---------- основной запуск ----------
     def prepare(self, pid: str, script: Script, live: ProjectLive, *, tts=None, voice_key: str = "",
-                recording: Optional[dict] = None, character=None, llm=None,
+                recording: Optional[dict] = None, character=None, llm=None, voice_fit_max: float = 1.0,
                 progress: Optional[Callable[[float, str, Optional[float]], None]] = None,
                 cancel: Optional[Callable[[], bool]] = None) -> LiveResult:
         cancel = cancel or (lambda: False)
@@ -303,7 +303,7 @@ class LivePipeline:
         n = len(script.scenes)
         ch = character[0] if character else None
         seed = stable_seed(live.seed, pid)
-        speech_s = sum(len((s.voiceover or s.text).split()) * 0.42 for s in script.scenes)
+        speech_s = sum(len(speech_text(s).split()) * 0.42 for s in script.scenes)
         engine = ""
         if backend == "local":
             engine, why = self.resolve_engine(live, av)
@@ -326,8 +326,10 @@ class LivePipeline:
         # 1. описания кадров
         pr.enter("prompts", n * PRIOR["voice"] + n * still_s + lips_eta + render_eta)
         if llm is None:
-            from .prompts import fallback_prompt
-            prompts, from_llm = [fallback_prompt(i, n) for i in range(n)], False
+            from .prompts import fallback_prompt, story_fallback
+            prompts = [story_fallback(s.visual) if s.visual else fallback_prompt(i, n)
+                       for i, s in enumerate(script.scenes)]
+            from_llm = False
         else:
             prompts, from_llm = scene_prompts(script, llm, self.cache / "prompts")
         if not from_llm:
@@ -347,16 +349,29 @@ class LivePipeline:
         elif tts is not None and getattr(tts, "name", "none") != "none":
             vdir = self.cache / "voice"
             vdir.mkdir(parents=True, exist_ok=True)
+            long_ones = []
             for i, s in enumerate(script.scenes):
                 check()
-                text = s.voiceover or " ".join([s.text] + (s.items or []))
+                text = speech_text(s)
+                if not text:  # немая сцена раскадровки
+                    continue
                 out = vdir / f"{_sha(text, voice_key)}.wav"
                 if not out.is_file():
                     tmp = out.with_suffix(".tmp.wav")
                     tts.synthesize(text, tmp)
                     tmp.replace(out)
+                if s.fixed:  # раскадровка: голос — в окно сцены (до губ, чтобы они совпали с ускоренной речью)
+                    from ..storyboard.timing import fit_wav
+                    from ..tts import wav_duration
+                    fit_path = vdir / f"{_sha(text, voice_key, 'fit', s.duration_s, round(voice_fit_max, 3))}.wav"
+                    out, _dur, why = fit_wav(out, wav_duration(out), s.duration_s, voice_fit_max, fit_path)
+                    if why:
+                        long_ones.append(i + 1)
                 wavs[i] = out
                 pr.update((i + 1) / n, (n - i - 1) * PRIOR["voice"])
+            if long_ones:
+                notices.append(f"Голос в сценах {', '.join(map(str, long_ones))} не поместился в окно раскадровки "
+                               "даже с ускорением — эти сцены стали длиннее.")
             rec_out = {"scenes": {i: str(p) for i, p in wavs.items()}}
         if not wavs and lips_on:
             lips_on = False
@@ -434,7 +449,7 @@ class LivePipeline:
         check()
 
         # 4. губы под голос
-        visuals = [SceneVisual(still=stills[i]) for i in range(n)]
+        visuals = [SceneVisual(still=stills[i], camera=script.scenes[i].camera) for i in range(n)]
         pr.enter("lips", render_eta)
         if lips_on:
             self._lips(prof, visuals, wavs, notices, pr, cancel)
@@ -462,8 +477,9 @@ class LivePipeline:
         try:
             prompts = json.loads(pf.read_text("utf-8"))
         except Exception:  # noqa: BLE001
-            from .prompts import fallback_prompt
-            prompts = [fallback_prompt(i, n) for i in range(n)]
+            from .prompts import fallback_prompt, story_fallback
+            prompts = [story_fallback(s.visual) if s.visual else fallback_prompt(i, n)
+                       for i, s in enumerate(script.scenes)]
         if len(prompts) != n:
             return None
         ch = character[0] if character else None
@@ -487,7 +503,7 @@ class LivePipeline:
                 if found:
                     break
             any_found = any_found or bool(found)
-            out.append(SceneVisual(still=found))
+            out.append(SceneVisual(still=found, camera=script.scenes[len(out)].camera))
         return out if any_found else None
 
     # ---------- кадры: облако ----------
@@ -603,7 +619,7 @@ class LivePipeline:
     # ---------- время слов ----------
     def _words(self, wav: Path, scene, use_groq: bool, notices) -> list[dict]:
         from ..character.animate import read_wav_mono
-        text = scene.voiceover or " ".join([scene.text] + (scene.items or []))
+        text = speech_text(scene)
         if self.word_timer is not None:
             timer = self.word_timer()
             if timer.enabled:
@@ -632,4 +648,4 @@ class LivePipeline:
             except CloudError as e:
                 notices.append(f"Субтитры по словам: {e} Время слов рассчитано приблизительно.")
         dur = len(read_wav_mono(wav)) / 16000
-        return even_words(scene.voiceover or " ".join([scene.text] + (scene.items or [])), dur)
+        return even_words(speech_text(scene), dur)
