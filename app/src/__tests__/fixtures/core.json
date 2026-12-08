@@ -3616,6 +3616,7 @@
    "message": "",
    "module": null,
    "needs_restart": false,
+   "staged": false,
    "status": "idle",
    "step": 0,
    "steps": 0
@@ -3650,6 +3651,7 @@
     ],
     "name": "PyTorch (CPU)",
     "notes": [],
+    "pending_restart": false,
     "purpose": "Нейросетевые голоса Silero (с ударениями silero-stress) и «Мой голос» (перенос тембра OpenVoice)",
     "size_hint": "≈1 ГБ",
     "used_by": [
@@ -3680,6 +3682,7 @@
     "notes": [
      "Без PyTorch и видеокарты. Лицензии MIT: можно и в платной версии."
     ],
+    "pending_restart": false,
     "purpose": "Точное время слов в субтитрах без интернета и ключей: речь распознаётся на процессоре",
     "size_hint": "≈120 МБ + модель 145–465 МБ при первом ролике",
     "used_by": [
@@ -3718,6 +3721,7 @@
      "PyTorch с CUDA заменяет CPU-версию из модуля «PyTorch (CPU)»: голоса Silero и «Мой голос» продолжат работать.",
      "Веса моделей качаются кнопками ниже, в папку данных."
     ],
+    "pending_restart": false,
     "purpose": "Кадры сцен на своей видеокарте NVIDIA (Stable Diffusion 1.5 и FLUX.2 klein) и губы под голос (MuseTalk)",
     "size_hint": "≈3 ГБ (PyTorch с CUDA 12.4) + веса моделей отдельно: «Быстро» ≈4,9 ГБ, губы ≈3,9 ГБ, «Высокое качество» ≈4,8 ГБ",
     "used_by": [
@@ -3755,6 +3759,7 @@
      "Те же команды, что у модуля «Живые сцены»: если ставите с нуля — достаточно выполнить их один раз.",
      "Оценка, не замер: на 4 ГБ видеопамяти кадр ≈40–90 с (в fp32-режиме GTX 16xx — 2–4 мин), в ОЗУ занято ≈6–8 ГБ."
     ],
+    "pending_restart": false,
     "purpose": "Обновляет библиотеки модуля «Живые сцены» для режима «Высокое качество»: diffusers 0.37+, transformers 5 и bitsandbytes (4-битные веса)",
     "size_hint": "≈0,2 ГБ поверх модуля «Живые сцены» (если он уже стоит) + веса ≈4,8 ГБ отдельно",
     "used_by": [
@@ -3787,6 +3792,7 @@
      "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
      "Нужен Node.js 22.19+. Chrome для рендера скачивается при установке."
     ],
+    "pending_restart": false,
     "purpose": "Анимированные титры, заголовок-хук, концовка и переходы поверх ролика (HTML → видео в Chrome)",
     "size_hint": "≈ 250 МБ с браузером",
     "used_by": [
@@ -3819,6 +3825,7 @@
      "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
      "Нужен Node.js 18+. Chrome для рендера скачивается при установке."
     ],
+    "pending_restart": false,
     "purpose": "Второй движок «Моушн» на React: те же шаблоны, плюс компоненты Remocn (MIT) для своих сцен",
     "size_hint": "≈ 350 МБ с браузером",
     "used_by": [
@@ -3827,6 +3834,7 @@
    }
   ],
   "modules_dir": "/data/modules/python",
+  "pending_restart": [],
   "python_version": "3.12"
  },
  "GET /api/modules/motion-hyperframes": {
@@ -3855,6 +3863,7 @@
    "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
    "Нужен Node.js 22.19+. Chrome для рендера скачивается при установке."
   ],
+  "pending_restart": false,
   "purpose": "Анимированные титры, заголовок-хук, концовка и переходы поверх ролика (HTML → видео в Chrome)",
   "size_hint": "≈ 250 МБ с браузером",
   "used_by": [
@@ -3887,6 +3896,7 @@
    "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
    "Нужен Node.js 18+. Chrome для рендера скачивается при установке."
   ],
+  "pending_restart": false,
   "purpose": "Второй движок «Моушн» на React: те же шаблоны, плюс компоненты Remocn (MIT) для своих сцен",
   "size_hint": "≈ 350 МБ с браузером",
   "used_by": [
@@ -4145,7 +4155,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796712565.1920652,
+   "created": 1796729584.0225668,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4153,6 +4163,7 @@
    "job": null,
    "length_s": 30,
    "live": {},
+   "meta": {},
    "music_path": null,
    "owner": null,
    "preview_job": null,
@@ -4164,13 +4175,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796712565.1920652,
+   "updated": 1796729584.0225668,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796712565.191603,
+   "created": 1796729584.0220633,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4178,6 +4189,7 @@
    "job": null,
    "length_s": 30,
    "live": {},
+   "meta": {},
    "music_path": null,
    "owner": null,
    "preview_job": null,
@@ -4208,14 +4220,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796712565.191603,
+   "updated": 1796729584.0220633,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796712565.191603,
+  "created": 1796729584.0220633,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4223,6 +4235,7 @@
   "job": null,
   "length_s": 30,
   "live": {},
+  "meta": {},
   "music_path": null,
   "owner": null,
   "preview_job": null,
@@ -4253,7 +4266,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796712565.191603,
+  "updated": 1796729584.0220633,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4382,7 +4395,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796712565.191603
+   "updated": 1796729584.0220633
   },
   "voice": [],
   "words": [
@@ -4455,7 +4468,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796712565.1920652,
+  "created": 1796729584.0225668,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4463,6 +4476,7 @@
   "job": null,
   "length_s": 30,
   "live": {},
+  "meta": {},
   "music_path": null,
   "owner": null,
   "preview_job": null,
@@ -4474,13 +4488,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796712565.1920652,
+  "updated": 1796729584.0225668,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796712565.1912935,
+   "created": 1796729584.0218174,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4488,7 +4502,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796712565.191603,
+     "created": 1796729584.0220633,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4496,6 +4510,7 @@
      "job": null,
      "length_s": 30,
      "live": {},
+     "meta": {},
      "music_path": null,
      "owner": null,
      "preview_job": null,
@@ -4526,13 +4541,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796712565.191603,
+     "updated": 1796729584.0220633,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796712565.1920652,
+     "created": 1796729584.0225668,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4540,6 +4555,7 @@
      "job": null,
      "length_s": 30,
      "live": {},
+     "meta": {},
      "music_path": null,
      "owner": null,
      "preview_job": null,
@@ -4551,7 +4567,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796712565.1920652,
+     "updated": 1796729584.0225668,
      "video_mtime": null
     }
    ],
@@ -4561,7 +4577,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796712565.1912935,
+  "created": 1796729584.0218174,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4569,7 +4585,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796712565.191603,
+    "created": 1796729584.0220633,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4577,6 +4593,7 @@
     "job": null,
     "length_s": 30,
     "live": {},
+    "meta": {},
     "music_path": null,
     "owner": null,
     "preview_job": null,
@@ -4607,13 +4624,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796712565.191603,
+    "updated": 1796729584.0220633,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796712565.1920652,
+    "created": 1796729584.0225668,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4621,6 +4638,7 @@
     "job": null,
     "length_s": 30,
     "live": {},
+    "meta": {},
     "music_path": null,
     "owner": null,
     "preview_job": null,
@@ -4632,7 +4650,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796712565.1920652,
+    "updated": 1796729584.0225668,
     "video_mtime": null
    }
   ],
@@ -4844,9 +4862,9 @@
     "model": "ru_RU-irina-medium",
     "name": "Ирина",
     "needs": null,
-    "note": "",
+    "note": "нужен Piper 1.5+",
     "personal_only": true,
-    "size_bytes": 63201294
+    "size_bytes": 63221984
    },
    {
     "accent": false,

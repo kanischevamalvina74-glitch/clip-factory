@@ -115,11 +115,13 @@ export function Modal({
   onClose,
   children,
   foot,
+  wide,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   foot: React.ReactNode;
+  wide?: boolean;
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -128,7 +130,7 @@ export function Modal({
   }, [onClose]);
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={"modal" + (wide ? " modal-wide" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           {title}
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">

@@ -10,8 +10,12 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import hashlib
+import json
+import logging
 import threading
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -20,6 +24,10 @@ from .assets import AssetFile, Downloader
 from .silero import SILERO_BASE, SileroTTS, SileroVoice, missing_hint, silero_catalog
 
 HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+# Голоса в rhasspy/piper-voices иногда переобучают: файлы меняются, а встроенные размеры и md5 устаревают
+# («файл больше ожидаемого»). Перед загрузкой берём свежие размеры и md5 из voices.json того же репозитория.
+MANIFEST_NAME = "voices.json"
+log = logging.getLogger(__name__)
 PREVIEW_TEXT = "Привет! Так звучит мой голос в ваших роликах."
 PREVIEW_TEXTS = {
     "ru": PREVIEW_TEXT,
@@ -75,8 +83,10 @@ class VoiceInfo:
 
 
 CATALOG: list[VoiceInfo] = [
-    VoiceInfo("ru_RU-irina-medium", "Ирина", "женский", 63201294, "21fbe77fdc68bdc35d7adb6bf4f52199",
-              4765, "e239bb7f22d5de4a44ec6b1cb6c06bb5", "датасет RHVoice, лицензия не указана", "", "unknown"),
+    # 2026-12-07 голос переобучен в rhasspy/piper-voices (новые файлы, нужен Piper 1.5+)
+    VoiceInfo("ru_RU-irina-medium", "Ирина", "женский", 63221984, "a7e61525daefc165af950d664ce644dd",
+              6142, "1a22baddac31c67f5c0a20635a076955", "датасет RHVoice, лицензия не указана",
+              "нужен Piper 1.5+", "unknown"),
     VoiceInfo("ru_RU-denis-medium", "Денис", "мужской", 63221984, "0fdddcfaf23c01e9804bab8004e7d725",
               6196, "f4932d114829349b68007cbf4ee5147e", "датасет CC0", "нужен Piper 1.5+", "free"),
     VoiceInfo("ru_RU-dmitri-medium", "Дмитрий", "мужской", 63221984, "3f68914893fb107c454fd05e80196981",
@@ -122,10 +132,17 @@ def length_scale(speed: Optional[float]) -> float:
     return round(1.0 / clamp_speed(speed), 3)
 
 
+def _fetch_manifest(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=15) as r:  # noqa: S310 — фиксированный https-адрес
+        data = json.loads(r.read().decode("utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
 class VoiceManager:
     def __init__(self, data_dir: Path, catalog: Optional[list] = None, base_url: str = HF_BASE,
                  downloader: Optional[Downloader] = None, silero_base: str = SILERO_BASE,
-                 silero_loader: Optional[Callable] = None, silero_stresser: Optional[Callable] = None):
+                 silero_loader: Optional[Callable] = None, silero_stresser: Optional[Callable] = None,
+                 manifest_loader: Optional[Callable[[str], dict]] = None):
         self.dir = Path(data_dir) / "voices"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.silero_dir = self.dir / "silero"
@@ -137,6 +154,34 @@ class VoiceManager:
         self.silero_stresser = silero_stresser  # для тестов: мок расстановки ударений
         self.dl = downloader or Downloader(timeout=120)
         self._preview_lock = threading.Lock()
+        self._manifest_loader = manifest_loader or _fetch_manifest
+        self._manifest: Optional[dict] = None
+        self._manifest_lock = threading.Lock()
+
+    def _fresh_manifest(self) -> dict:
+        """voices.json из того же источника; при ошибке сети — пустой (тогда встроенные значения)."""
+        with self._manifest_lock:
+            if self._manifest is None:
+                url = self.base_url.rstrip("/") + "/" + MANIFEST_NAME
+                try:
+                    self._manifest = self._manifest_loader(url)
+                except Exception as e:  # сеть, JSON — не мешаем загрузке
+                    log.warning("Не удалось получить %s: %s", url, e)
+                    return {}
+            return self._manifest
+
+    def _piper_files(self, v: "VoiceInfo") -> list[AssetFile]:
+        files = v.files()
+        entry = (self._fresh_manifest().get(v.id) or {}).get("files") or {}
+        out = []
+        for af in files:
+            meta = entry.get(af.url)
+            if isinstance(meta, dict) and isinstance(meta.get("size_bytes"), int) and meta.get("md5_digest"):
+                if meta["size_bytes"] != af.size or meta["md5_digest"] != af.md5:
+                    log.info("Голос %s обновлён в источнике: %s", v.id, af.name)
+                af = dataclasses.replace(af, size=meta["size_bytes"], md5=meta["md5_digest"])
+            out.append(af)
+        return out
 
     def get(self, voice_id: str):
         return next((v for v in self.catalog if v.id == voice_id), None)
@@ -181,7 +226,7 @@ class VoiceManager:
     def _dl_args(self, v):
         if isinstance(v, SileroVoice):
             return self._key(v), v.files(), self.silero_dir, self.silero_base
-        return v.id, v.files(), self.dir, self.base_url
+        return v.id, self._piper_files(v), self.dir, self.base_url
 
     def start_download(self, voice_id: str) -> dict:
         v = self._must(voice_id)
