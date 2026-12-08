@@ -21,20 +21,37 @@ API: ``GET /api/modules`` — список модулей и что из них 
 Установка из приложения запускает pip того же Python, что у ядра (3.12): в собранном exe
 своего pip нет, поэтому ищется установленный Python нужной версии (``py -3.12``, ``python``).
 Если его нет, экран «Модули» показывает команду и шаги, как раньше.
+
+Занятые файлы в Windows. Если ядро уже импортировало пакет из папки модулей (например, CPU-версию
+PyTorch для Silero), Windows держит его DLL открытыми, и pip не может их заменить
+(``PermissionError: [WinError 5]``). Тогда установка идёт в соседнюю папку
+
+    <папка данных>/modules/python.pending
+
+а при следующем запуске ядра :func:`ensure_on_path` — до того, как кто-то импортирует torch, —
+переносит её содержимое в ``modules/python`` (см. :func:`apply_pending`).
 """
 from __future__ import annotations
 
 import importlib
 import importlib.util
+import json
+import logging
+import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from fastapi import APIRouter, HTTPException
+
+log = logging.getLogger("clipfactory.modules")
 
 
 @dataclass
@@ -73,9 +90,199 @@ def modules_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "modules" / "python"
 
 
-def ensure_on_path(data_dir: Path) -> Path:
-    """Создаёт папку модулей и добавляет её в sys.path (в конец: встроенные пакеты важнее)."""
+def pending_dir(data_dir: Path) -> Path:
+    """Скачанные, но ещё не перенесённые модули: переносятся при следующем запуске ядра."""
+    return Path(data_dir) / "modules" / "python.pending"
+
+
+def _trash_dir(data_dir: Path) -> Path:
+    return Path(data_dir) / "modules" / "python.old"
+
+
+# Признак того, что установка в pending прошла до конца; внутри — id модулей.
+PENDING_MARK = ".cf-complete"
+# Общие папки pip --target (скрипты, данные): их содержимое сливается, а не заменяется целиком.
+_SHARED_DIRS = {"bin", "scripts", "share", "include"}
+
+RESTART_MESSAGE = "Модуль скачан. Перезапустите Clip Factory, чтобы закончить установку."
+LOCKED_HINT = ("Windows не дал заменить файлы модуля: их держит запущенная Clip Factory. "
+               "Закройте программу и запустите установку снова — или перезапустите Clip Factory, "
+               "и установка закончится при запуске.")
+
+
+def pending_modules(data_dir: Path) -> list[str]:
+    """id модулей, которые скачаны полностью и ждут перезапуска. [] — ничего не ждёт."""
+    mark = pending_dir(data_dir) / PENDING_MARK
+    try:
+        data = json.loads(mark.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    mods = data.get("modules") if isinstance(data, dict) else None
+    return [str(m) for m in mods] if isinstance(mods, list) else []
+
+
+def _write_pending_mark(data_dir: Path, module_id: str) -> None:
+    mods = pending_modules(data_dir)
+    if module_id not in mods:
+        mods.append(module_id)
+    (pending_dir(data_dir) / PENDING_MARK).write_text(json.dumps({"modules": mods}, ensure_ascii=False),
+                                                      encoding="utf-8")
+
+
+def _dist_key(entry: str) -> Optional[str]:
+    """Нормализованное имя дистрибутива для «torch-2.6.0+cu124.dist-info» → «torch»; иначе None."""
+    for suf in (".dist-info", ".egg-info"):
+        if entry.lower().endswith(suf):
+            base = entry[: -len(suf)]
+            name = base.split("-", 1)[0]
+            return re.sub(r"[-_.]+", "_", name).lower()
+    return None
+
+
+def _rm(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
+def _restore_trash(live: Path, trash: Path) -> None:
+    """Возвращает из корзины то, чего нет в modules/python (прерванный перенос), остальное удаляет.
+
+    Запись, которую не удалось вернуть, остаётся в корзине до следующего запуска — не удаляется.
+    """
+    if not trash.exists():
+        return
+    for batch in sorted(trash.iterdir()):
+        if not batch.is_dir():
+            batch.unlink(missing_ok=True)
+            continue
+        for item in list(batch.iterdir()):
+            dest = live / item.name
+            key = _dist_key(item.name)
+            # dist-info старой версии не нужен, если уже стоит другая версия того же дистрибутива
+            replaced = dest.exists() or dest.is_symlink() or bool(
+                key and any(_dist_key(x.name) == key for x in live.iterdir()))
+            try:
+                if replaced:
+                    _rm(item)
+                else:
+                    os.replace(item, dest)
+                    log.warning("Модули: вернул %s из корзины (прошлый перенос прервался)", item.name)
+            except OSError as e:
+                # старые DLL могут быть ещё заняты — удалим в следующий раз
+                log.warning("Модули: %s в корзине: %s", item.name, e)
+        try:
+            batch.rmdir()
+        except OSError:
+            pass
+    try:
+        trash.rmdir()
+    except OSError:
+        pass
+
+
+def _merge_shared(src: Path, dest: Path) -> None:
+    """Сливает папку (bin, share…): файлы заменяются по одному, папки — рекурсивно."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for item in list(src.iterdir()):
+        target = dest / item.name
+        if item.is_dir() and not item.is_symlink():
+            _merge_shared(item, target)
+            try:
+                item.rmdir()
+            except OSError:
+                pass
+        else:
+            os.replace(item, target)
+
+
+def apply_pending(data_dir: Path) -> dict:
+    """Переносит modules/python.pending в modules/python. Вызывать до импорта модулей оттуда.
+
+    Для каждой верхней записи в pending: старая запись с тем же именем (и *.dist-info того же
+    дистрибутива) сначала переносится в корзину modules/python.old, потом новая — на её место; если
+    второй шаг не удался, старая возвращается. Сбои пишутся в журнал, перенос остальных продолжается,
+    pending с невынесенными записями остаётся до следующего запуска. Ни одна запись не пропадает
+    из обеих папок сразу: корзина разбирается в начале следующего запуска.
+    Возвращает {"moved": [...], "failed": [...], "dropped": bool}.
+    """
+    live, pend, trash = modules_dir(data_dir), pending_dir(data_dir), _trash_dir(data_dir)
+    out: dict = {"moved": [], "failed": [], "dropped": False}
+    try:
+        live.mkdir(parents=True, exist_ok=True)
+        _restore_trash(live, trash)  # остатки прошлого прерванного переноса
+    except OSError as e:
+        log.warning("Модули: не удалось разобрать корзину %s: %s", trash, e)
+    if not pend.exists():
+        return out
+    if not (pend / PENDING_MARK).exists():
+        # установка в pending не дошла до конца (ошибка, отмена, выключение) — не переносим половину
+        log.warning("Модули: %s без отметки о завершении — удаляю незаконченную установку", pend)
+        shutil.rmtree(pend, ignore_errors=True)
+        out["dropped"] = True
+        return out
+    batch = trash / time.strftime("%Y%m%d-%H%M%S")
+    entries = sorted(x for x in pend.iterdir() if not x.name.startswith(".cf-"))
+    # сначала пакеты, потом dist-info: если перенос оборвётся, метаданные не опередят код
+    entries.sort(key=lambda x: _dist_key(x.name) is not None)
+    for item in entries:
+        name = item.name
+        try:
+            if name.lower() in _SHARED_DIRS and item.is_dir():
+                _merge_shared(item, live / name)
+                shutil.rmtree(item, ignore_errors=True)
+                out["moved"].append(name)
+                continue
+            old = [live / name] if (live / name).exists() or (live / name).is_symlink() else []
+            key = _dist_key(name)
+            if key:
+                old += [x for x in live.iterdir() if x.name != name and _dist_key(x.name) == key]
+            moved_old: list[Path] = []
+            try:
+                if old:
+                    batch.mkdir(parents=True, exist_ok=True)
+                for o in old:
+                    os.replace(o, batch / o.name)
+                    moved_old.append(o)
+                os.replace(item, live / name)
+            except OSError:
+                for o in moved_old:  # вернуть старое на место: лучше старая версия, чем никакой
+                    try:
+                        if not o.exists():
+                            os.replace(batch / o.name, o)
+                    except OSError as e2:
+                        log.error("Модули: не удалось вернуть %s: %s", o.name, e2)
+                raise
+            out["moved"].append(name)
+        except OSError as e:
+            log.warning("Модули: не удалось перенести %s: %s — попробую при следующем запуске", name, e)
+            out["failed"].append(name)
+    if out["failed"]:
+        log.warning("Модули: перенесено %d, осталось в %s: %s", len(out["moved"]), pend, ", ".join(out["failed"]))
+    else:
+        shutil.rmtree(pend, ignore_errors=True)
+        if out["moved"]:
+            log.info("Модули: закончена установка после перезапуска (%d записей)", len(out["moved"]))
+    try:
+        _restore_trash(live, trash)  # старые версии удаляются, а то, что не вернулось на место, — возвращается
+    except OSError as e:
+        log.warning("Модули: не удалось разобрать корзину %s: %s", trash, e)
+    return out
+
+
+def ensure_on_path(data_dir: Path, apply_pending_install: bool = True) -> Path:
+    """Создаёт папку модулей и добавляет её в sys.path (в конец: встроенные пакеты важнее).
+
+    Перед этим заканчивает установку, скачанную в modules/python.pending (см. :func:`apply_pending`).
+    Отдельные воркеры рендера передают apply_pending_install=False: переносит только основное ядро.
+    """
     d = modules_dir(data_dir)
+    if apply_pending_install:
+        try:
+            apply_pending(data_dir)
+        except Exception as e:  # noqa: BLE001 — старт ядра важнее, перенос повторится в следующий раз
+            log.error("Модули: перенос отложенной установки не удался: %s", e)
     try:
         d.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -202,12 +409,15 @@ def install_instructions(spec: ModuleSpec, data_dir: Path, auto: bool = False) -
             "python_version": _py_tag(), "auto_install": auto}
 
 
-def module_status(spec: ModuleSpec, data_dir: Path, auto: bool = False) -> dict:
+def module_status(spec: ModuleSpec, data_dir: Path, auto: bool = False,
+                  pending: Optional[list[str]] = None) -> dict:
     ok, missing = _installed(spec)
+    pend = pending_modules(data_dir) if pending is None else pending
     out = {
         "id": spec.id, "name": spec.name, "purpose": spec.purpose, "installed": ok,
         "missing": missing, "size_hint": spec.size_hint, "used_by": spec.used_by,
         "docs_url": spec.docs_url, "notes": spec.notes,
+        "pending_restart": spec.id in pend,  # скачан в python.pending, закончится при перезапуске
     }
     if not ok:
         out["install"] = install_instructions(spec, data_dir, auto)
@@ -215,20 +425,92 @@ def module_status(spec: ModuleSpec, data_dir: Path, auto: bool = False) -> dict:
 
 
 def status_all(data_dir: Path, auto: bool = False) -> dict:
-    mods = [module_status(s, data_dir, auto) for s in registered()]
+    pend = pending_modules(data_dir)
+    mods = [module_status(s, data_dir, auto, pend) for s in registered()]
     return {
         "modules_dir": str(modules_dir(data_dir)),
         "frozen": bool(getattr(sys, "frozen", False)),
         "python_version": _py_tag(),
         "modules": mods,
         "missing": [m["id"] for m in mods if not m["installed"]],
+        "pending_restart": pend,
     }
 
 
 # ---------- установка из приложения ----------
 
+# Пакеты, которые приходят вместе с torch и тоже держат DLL/pyd
+_TORCH_FRIENDS = ["torch", "torchgen", "functorch", "torchvision", "torchaudio", "nvidia", "triton"]
+
+
+def _pkg_import_name(req: str) -> str:
+    """«torch==2.6.0» → «torch», «safetensors>=0.4» → «safetensors», «Pillow» → «pillow»."""
+    name = re.split(r"[<>=!~;\[ @]", req.strip(), maxsplit=1)[0]
+    return re.sub(r"[-.]+", "_", name).lower()
+
+
+def replaced_names(spec: ModuleSpec) -> list[str]:
+    """Верхние import-имена, которые установка модуля может заменить в папке модулей."""
+    names: list[str] = []
+    for n in list(spec.imports) + [_pkg_import_name(p) for pkgs, _ in _pip_steps(spec) for p in pkgs]:
+        top = n.split(".", 1)[0]
+        if top and top not in names:
+            names.append(top)
+    if "torch" in names:
+        names += [x for x in _TORCH_FRIENDS if x not in names]
+    return names
+
+
+def _loaded_from(folder: Path) -> list[str]:
+    """Верхние имена модулей этого процесса, загруженных из папки folder."""
+    try:
+        root = os.path.normcase(str(folder.resolve()))
+    except OSError:
+        return []
+    out: set[str] = set()
+    for name, mod in list(sys.modules.items()):
+        f = getattr(mod, "__file__", None)
+        if not f:
+            continue
+        try:
+            path = os.path.normcase(os.path.abspath(f))
+        except (TypeError, ValueError):
+            continue
+        if path.startswith(root + os.sep):
+            out.add(name.split(".", 1)[0])
+    return sorted(out)
+
+
+def needs_staging(spec: ModuleSpec, data_dir: Path) -> bool:
+    """Ставить ли во временную папку python.pending вместо modules/python.
+
+    Да, если пакет, который заменит установка, уже есть в папке модулей и импортирован этим процессом
+    (в Windows его DLL заняты), а в Windows — и если из папки модулей вообще что-то загружено.
+    Ещё да — если другой скачанный модуль уже ждёт перезапуска.
+    """
+    if pending_modules(data_dir):
+        return True  # уже ждёт перезапуска другой модуль: ставим туда же, чтобы перенос не затёр новое старым
+    live = modules_dir(data_dir)
+    if not live.is_dir():
+        return False
+    if any(n in sys.modules and (live / n).exists() for n in replaced_names(spec)):
+        return True
+    return sys.platform.startswith("win") and bool(_loaded_from(live))
+
+
+def _locked_error(lines: list[str]) -> bool:
+    """pip не смог заменить занятый файл (Windows)."""
+    pat = ("permissionerror", "winerror 5", "winerror 32", "отказано в доступе", "access is denied",
+           "being used by another process", "занят другим процессом")
+    return any(p in x.lower() for x in lines for p in pat)
+
+
 class Installer:
-    """Одна установка за раз: pip install --target <папка модулей> по шагам модуля."""
+    """Одна установка за раз: pip install --target <папка модулей> по шагам модуля.
+
+    Если файлы в папке модулей заняты ядром (см. :func:`needs_staging`) или pip упёрся в занятый файл,
+    установка идёт в python.pending и заканчивается при перезапуске (статус «restart»).
+    """
 
     def __init__(self, data_dir: Path, finder: PythonFinder,
                  popen: Callable[..., subprocess.Popen] = subprocess.Popen):
@@ -240,7 +522,7 @@ class Installer:
         self._cancel = False
         self._log: deque[str] = deque(maxlen=40)
         self._state: dict = {"status": "idle", "module": None, "step": 0, "steps": 0,
-                             "message": "", "error": None, "needs_restart": False}
+                             "message": "", "error": None, "needs_restart": False, "staged": False}
 
     def state(self) -> dict:
         with self._lock:
@@ -250,11 +532,16 @@ class Installer:
         with self._lock:
             self._state.update(kw)
 
-    def commands(self, spec: ModuleSpec, python: list[str]) -> list[list[str]]:
-        target = str(modules_dir(self.data_dir))
-        return [[*python, "-m", "pip", "install", "--target", target, "--upgrade",
-                 "--disable-pip-version-check", "--no-input", "--progress-bar", "off", *pkgs, *extra]
-                for pkgs, extra in _pip_steps(spec)]
+    def commands(self, spec: ModuleSpec, python: list[str], staged: bool = False) -> list[list[str]]:
+        """staged=True — в python.pending: живую папку модулей pip не трогает. --upgrade и там нужен:
+        шаги одного модуля (и ранее скачанные модули) ставятся в pending поверх друг друга."""
+        target = str(pending_dir(self.data_dir) if staged else modules_dir(self.data_dir))
+        cmds = []
+        for pkgs, extra in _pip_steps(spec):
+            cmd = [*python, "-m", "pip", "install", "--target", target, "--upgrade",
+                   "--disable-pip-version-check", "--no-input", "--progress-bar", "off", *pkgs, *extra]
+            cmds.append(cmd)
+        return cmds
 
     def start(self, spec: ModuleSpec, wait: bool = False) -> dict:
         python = self.finder.get(refresh=True)
@@ -264,12 +551,14 @@ class Installer:
         with self._lock:
             if self._state["status"] == "running":
                 raise RuntimeError("Уже идёт установка другого модуля")
-            cmds = self.commands(spec, python)
+            staged = needs_staging(spec, self.data_dir)
+            cmds = self.commands(spec, python, staged)
             self._cancel = False
             self._log.clear()
             self._state = {"status": "running", "module": spec.id, "step": 0, "steps": len(cmds),
-                           "message": "Запускаю pip…", "error": None, "needs_restart": False}
-        t = threading.Thread(target=self._run, args=(spec, cmds), daemon=True)
+                           "message": "Запускаю pip…", "error": None, "needs_restart": False,
+                           "staged": staged}
+        t = threading.Thread(target=self._run, args=(spec, python, staged), daemon=True)
         t.start()
         if wait:
             t.join()
@@ -286,38 +575,80 @@ class Installer:
             return "Готово"
         return None
 
-    def _run(self, spec: ModuleSpec, cmds: list[list[str]]) -> None:
+    def _prepare_pending(self) -> None:
+        """Папка python.pending для новой установки. Незаконченная прошлая (без отметки) удаляется,
+        законченная (ждёт перезапуска) остаётся: новый модуль ставится поверх неё."""
+        pend = pending_dir(self.data_dir)
+        if pend.exists() and not (pend / PENDING_MARK).exists():
+            shutil.rmtree(pend, ignore_errors=True)
+        pend.mkdir(parents=True, exist_ok=True)
+
+    def _pip(self, cmds: list[list[str]]) -> Optional[str]:
+        """Выполняет команды по очереди. None — успех, "cancel" — отменено, иначе текст ошибки."""
+        for i, cmd in enumerate(cmds, 1):
+            self._set(step=i)
+            proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               encoding="utf-8", errors="replace", **_no_window())
+            with self._lock:
+                self._proc = proc
+            for line in proc.stdout or []:
+                line = line.rstrip()
+                if not line:
+                    continue
+                with self._lock:
+                    self._log.append(line)
+                msg = self._phase(line)
+                if msg:
+                    self._set(message=msg)
+            code = proc.wait()
+            with self._lock:
+                self._proc = None
+            if self._cancel:
+                return "cancel"
+            if code != 0:
+                log_lines = self.state()["log"]
+                if _locked_error(log_lines):
+                    return "locked"
+                tail = [x for x in log_lines if "error" in x.lower()][-3:]
+                return "pip завершился с ошибкой" + (": " + " ".join(tail) if tail else "")
+        return None
+
+    def _run(self, spec: ModuleSpec, python: list[str], staged: bool) -> None:
         try:
             Path(modules_dir(self.data_dir)).mkdir(parents=True, exist_ok=True)
-            for i, cmd in enumerate(cmds, 1):
-                self._set(step=i)
-                proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                   encoding="utf-8", errors="replace", **_no_window())
-                with self._lock:
-                    self._proc = proc
-                for line in proc.stdout or []:
-                    line = line.rstrip()
-                    if not line:
-                        continue
-                    with self._lock:
-                        self._log.append(line)
-                    msg = self._phase(line)
-                    if msg:
-                        self._set(message=msg)
-                code = proc.wait()
-                if self._cancel:
-                    self._set(status="cancelled", message="Установка отменена")
-                    return
-                if code != 0:
-                    tail = [x for x in self.state()["log"] if "error" in x.lower()][-3:]
-                    self._set(status="error", error="pip завершился с ошибкой" + (": " + " ".join(tail) if tail else ""))
-                    return
+            if staged:
+                self._prepare_pending()
+            err = self._pip(self.commands(spec, python, staged))
+            if err == "locked" and not staged:
+                # pip упёрся в занятый файл в живой папке: скачиваем заново в python.pending,
+                # перенос — при перезапуске (файлы уже в кэше pip, второй раз быстро)
+                log.warning("Модули: файлы %s заняты — ставлю в %s", spec.id, pending_dir(self.data_dir))
+                staged = True
+                self._set(staged=True, message="Файлы заняты — скачиваю в отдельную папку…")
+                self._prepare_pending()
+                err = self._pip(self.commands(spec, python, staged=True))
+            if err == "cancel":
+                self._set(status="cancelled", message="Установка отменена")
+                return
+            if err == "locked":
+                self._set(status="error", error=LOCKED_HINT)
+                return
+            if err:
+                self._set(status="error", error=err)
+                return
+            if staged:
+                _write_pending_mark(self.data_dir, spec.id)
+                self._set(status="restart", message=RESTART_MESSAGE, needs_restart=True)
+                return
             importlib.invalidate_caches()
             ok, _ = _installed(spec)
             # модуль с DLL (PyTorch) надёжнее подхватывается после перезапуска ядра
             self._set(status="done", message="Модуль установлен", needs_restart=not ok or "torch" in spec.imports)
         except Exception as e:  # noqa: BLE001 — причину показываем пользователю
-            self._set(status="error", error=str(e) or type(e).__name__)
+            msg = str(e) or type(e).__name__
+            if isinstance(e, PermissionError) or _locked_error([msg]):
+                msg = LOCKED_HINT
+            self._set(status="error", error=msg)
         finally:
             with self._lock:
                 self._proc = None
