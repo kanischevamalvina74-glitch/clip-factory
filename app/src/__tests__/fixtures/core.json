@@ -3181,6 +3181,7 @@
    {
     "category": "kinetic",
     "category_name": "Кинетические титры",
+    "description": "Фраза появляется крупно по одному слову, ключевые слова — на плашке. Цепляет с первой секунды.",
     "format": "talking",
     "id": "kinetic",
     "name": "Кинетические титры",
@@ -3190,6 +3191,7 @@
    {
     "category": "split",
     "category_name": "Сплит-экран",
+    "description": "Экран сверху, два персонажа снизу обсуждают, что на нём происходит.",
     "format": "split",
     "id": "screen_chars",
     "name": "Экран + персонажи",
@@ -3199,6 +3201,7 @@
    {
     "category": "lists",
     "category_name": "Списки",
+    "description": "Пункты списка выходят по одному под караоке-субтитры — классика «Топ-5».",
     "format": "list",
     "id": "top_list",
     "name": "Топ-N список",
@@ -3208,6 +3211,7 @@
    {
     "category": "quotes",
     "category_name": "Цитаты",
+    "description": "Цитата печатается плавно, внизу — автор. Для коротких вдохновляющих роликов.",
     "format": null,
     "id": "quote",
     "name": "Цитата",
@@ -3217,6 +3221,7 @@
    {
     "category": "compare",
     "category_name": "Сравнения",
+    "description": "Две колонки «А против Б»: плюсы и минусы рядом, удобно сравнивать.",
     "format": null,
     "id": "compare",
     "name": "Сравнение",
@@ -3226,6 +3231,7 @@
    {
     "category": "compare",
     "category_name": "Сравнения",
+    "description": "Шторка открывает «до» и «после» — для преображений и результатов.",
     "format": null,
     "id": "before_after",
     "name": "До / После",
@@ -3235,6 +3241,7 @@
    {
     "category": "stats",
     "category_name": "Статистика",
+    "description": "Большое число со счётчиком и растущий график: факт, который запоминается.",
     "format": null,
     "id": "stats",
     "name": "Статистика",
@@ -3244,6 +3251,7 @@
    {
     "category": "tutorials",
     "category_name": "Туториалы",
+    "description": "Окно терминала или экрана, строки печатаются, стрелка показывает, куда смотреть.",
     "format": "tutorial",
     "id": "tutorial_step",
     "name": "Шаг туториала",
@@ -3253,6 +3261,7 @@
    {
     "category": "memes",
     "category_name": "Мемы",
+    "description": "Подпись сверху и неожиданная развязка снизу — формат мема.",
     "format": null,
     "id": "meme",
     "name": "Мем",
@@ -3262,6 +3271,7 @@
    {
     "category": "character",
     "category_name": "С персонажем",
+    "description": "Персонаж говорит в кадр, губы двигаются под голос.",
     "format": "talking",
     "id": "talking",
     "name": "Говорящий персонаж",
@@ -3271,6 +3281,7 @@
    {
     "category": "dialogs",
     "category_name": "Диалоги",
+    "description": "Два персонажа спорят или объясняют друг другу — двумя голосами.",
     "format": "dialog",
     "id": "dialog",
     "name": "Диалог двоих",
@@ -3280,6 +3291,7 @@
    {
     "category": "stats",
     "category_name": "Статистика",
+    "description": "Карточка «Знаете ли вы?» с маскотом: один удивительный факт.",
     "format": null,
     "id": "fact",
     "name": "Факт дня",
@@ -3289,6 +3301,7 @@
    {
     "category": "lists",
     "category_name": "Списки",
+    "description": "Даты и события появляются по очереди на линии времени.",
     "format": null,
     "id": "timeline",
     "name": "Таймлайн",
@@ -3298,6 +3311,7 @@
    {
     "category": "polls",
     "category_name": "Опросы",
+    "description": "Вопрос, варианты ответа и таймер — зритель отвечает в комментариях.",
     "format": null,
     "id": "quiz",
     "name": "Опрос / Викторина",
@@ -4155,7 +4169,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796729584.0225668,
+   "created": 1796730838.2427907,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4175,13 +4189,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796729584.0225668,
+   "updated": 1796730838.2427907,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796729584.0220633,
+   "created": 1796730838.242375,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4220,14 +4234,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796729584.0220633,
+   "updated": 1796730838.242375,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796729584.0220633,
+  "created": 1796730838.242375,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4266,7 +4280,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796729584.0220633,
+  "updated": 1796730838.242375,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4395,7 +4409,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796729584.0220633
+   "updated": 1796730838.242375
   },
   "voice": [],
   "words": [
@@ -4468,7 +4482,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796729584.0225668,
+  "created": 1796730838.2427907,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4488,13 +4502,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796729584.0225668,
+  "updated": 1796730838.2427907,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796729584.0218174,
+   "created": 1796730838.242134,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4502,7 +4516,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796729584.0220633,
+     "created": 1796730838.242375,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4541,13 +4555,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796729584.0220633,
+     "updated": 1796730838.242375,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796729584.0225668,
+     "created": 1796730838.2427907,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4567,7 +4581,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796729584.0225668,
+     "updated": 1796730838.2427907,
      "video_mtime": null
     }
    ],
@@ -4577,7 +4591,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796729584.0218174,
+  "created": 1796730838.242134,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4585,7 +4599,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796729584.0220633,
+    "created": 1796730838.242375,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4624,13 +4638,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796729584.0220633,
+    "updated": 1796730838.242375,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796729584.0225668,
+    "created": 1796730838.2427907,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4650,7 +4664,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796729584.0225668,
+    "updated": 1796730838.2427907,
     "video_mtime": null
    }
   ],
@@ -4766,28 +4780,94 @@
  },
  "GET /api/templates": [
   {
+   "base": true,
    "description": "Крупный заголовок с подзаголовком — открытие ролика",
-   "id": "title"
+   "id": "title",
+   "name": "Заголовок"
   },
   {
+   "base": true,
    "description": "Список из 2–5 коротких пунктов, появляются по очереди",
-   "id": "bullets"
+   "id": "bullets",
+   "name": "Список"
   },
   {
+   "base": true,
    "description": "Столбчатая диаграмма: пункты вида «Подпись: число»",
-   "id": "bar_chart"
+   "id": "bar_chart",
+   "name": "Диаграмма"
   },
   {
+   "base": true,
    "description": "Цитата или яркий факт, печатается как на машинке",
-   "id": "quote"
+   "id": "quote",
+   "name": "Цитата"
   },
   {
+   "base": true,
    "description": "Призыв к действию с кнопкой — финал ролика",
-   "id": "cta"
+   "id": "cta",
+   "name": "Призыв"
   },
   {
+   "base": true,
    "description": "Простая фигура-иконка и короткий текст",
-   "id": "icon_text"
+   "id": "icon_text",
+   "name": "Иконка + текст"
+  },
+  {
+   "base": false,
+   "description": "Кинетические титры: слова по одному крупно, ключевые — плашкой",
+   "id": "kinetic",
+   "name": "Кинетические титры"
+  },
+  {
+   "base": false,
+   "description": "Сравнение в две колонки: subtext «А | Б», пункты «А: …» / «Б: …»",
+   "id": "compare",
+   "name": "Сравнение"
+  },
+  {
+   "base": false,
+   "description": "До / После со шторкой: subtext «До | После», items — два описания",
+   "id": "before_after",
+   "name": "До / После"
+  },
+  {
+   "base": false,
+   "description": "Статистика: большое число со счётчиком и растущий график",
+   "id": "stat",
+   "name": "Статистика"
+  },
+  {
+   "base": false,
+   "description": "Таймлайн: пункты «год: событие» по очереди",
+   "id": "timeline",
+   "name": "Таймлайн"
+  },
+  {
+   "base": false,
+   "description": "Опрос / викторина: вопрос, 2–4 варианта, subtext — правильный ответ, таймер",
+   "id": "quiz",
+   "name": "Опрос / Викторина"
+  },
+  {
+   "base": false,
+   "description": "Мем: подпись сверху и снизу, в центре иконка или персонаж",
+   "id": "meme",
+   "name": "Мем"
+  },
+  {
+   "base": false,
+   "description": "Факт дня: карточка «Знаете ли вы?»",
+   "id": "fact",
+   "name": "Факт дня"
+  },
+  {
+   "base": false,
+   "description": "Шаг туториала: окно терминала/экрана, строки печатаются, стрелка",
+   "id": "step",
+   "name": "Шаг туториала"
   }
  ],
  "GET /api/translate/langs": {
