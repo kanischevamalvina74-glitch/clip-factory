@@ -3624,7 +3624,9 @@
    "torch",
    "whisper",
    "live",
-   "live-hq"
+   "live-hq",
+   "motion-hyperframes",
+   "motion-remotion"
   ],
   "modules": [
    {
@@ -3758,10 +3760,260 @@
     "used_by": [
      "Живые сцены: «Высокое качество»"
     ]
+   },
+   {
+    "docs_url": "https://github.com/heygen-com/hyperframes",
+    "id": "motion-hyperframes",
+    "install": {
+     "auto_install": true,
+     "blocked": null,
+     "command": "/usr/bin/npm install --prefix /data/modules/node/hyperframes --no-audit --no-fund --omit=dev --save-exact hyperframes@0.10.22\n/usr/bin/node /data/modules/node/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs browser ensure",
+     "commands": [
+      "/usr/bin/npm install --prefix /data/modules/node/hyperframes --no-audit --no-fund --omit=dev --save-exact hyperframes@0.10.22",
+      "/usr/bin/node /data/modules/node/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs browser ensure"
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Установите Node.js (LTS) с https://nodejs.org/en/download — вместе с ним ставится npm.",
+      "Нажмите «Проверить снова»: появится кнопка «Установить».",
+      "Или выполните команды ниже сами и нажмите «Проверить снова»."
+     ],
+     "target_dir": "/data/modules"
+    },
+    "installed": false,
+    "missing": [],
+    "name": "Моушн: HyperFrames",
+    "notes": [
+     "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
+     "Нужен Node.js 22.19+. Chrome для рендера скачивается при установке."
+    ],
+    "purpose": "Анимированные титры, заголовок-хук, концовка и переходы поверх ролика (HTML → видео в Chrome)",
+    "size_hint": "≈ 250 МБ с браузером",
+    "used_by": [
+     "Моушн"
+    ]
+   },
+   {
+    "docs_url": "https://www.remotion.dev/docs",
+    "id": "motion-remotion",
+    "install": {
+     "auto_install": true,
+     "blocked": null,
+     "command": "/usr/bin/npm install --prefix /data/modules/node/remotion --no-audit --no-fund --omit=dev --save-exact remotion@4.0.549 @remotion/cli@4.0.549 react@19.3.1 react-dom@19.3.1\n/usr/bin/node /data/modules/node/remotion/node_modules/@remotion/cli/remotion-cli.js browser ensure",
+     "commands": [
+      "/usr/bin/npm install --prefix /data/modules/node/remotion --no-audit --no-fund --omit=dev --save-exact remotion@4.0.549 @remotion/cli@4.0.549 react@19.3.1 react-dom@19.3.1",
+      "/usr/bin/node /data/modules/node/remotion/node_modules/@remotion/cli/remotion-cli.js browser ensure"
+     ],
+     "python_version": "3.12",
+     "steps": [
+      "Установите Node.js (LTS) с https://nodejs.org/en/download — вместе с ним ставится npm.",
+      "Нажмите «Проверить снова»: появится кнопка «Установить».",
+      "Или выполните команды ниже сами и нажмите «Проверить снова»."
+     ],
+     "target_dir": "/data/modules"
+    },
+    "installed": false,
+    "missing": [],
+    "name": "Моушн: Remotion + Remocn",
+    "notes": [
+     "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
+     "Нужен Node.js 18+. Chrome для рендера скачивается при установке."
+    ],
+    "purpose": "Второй движок «Моушн» на React: те же шаблоны, плюс компоненты Remocn (MIT) для своих сцен",
+    "size_hint": "≈ 350 МБ с браузером",
+    "used_by": [
+     "Моушн"
+    ]
    }
   ],
   "modules_dir": "/data/modules/python",
   "python_version": "3.12"
+ },
+ "GET /api/modules/motion-hyperframes": {
+  "docs_url": "https://github.com/heygen-com/hyperframes",
+  "id": "motion-hyperframes",
+  "install": {
+   "auto_install": true,
+   "blocked": null,
+   "command": "/usr/bin/npm install --prefix /data/modules/node/hyperframes --no-audit --no-fund --omit=dev --save-exact hyperframes@0.10.22\n/usr/bin/node /data/modules/node/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs browser ensure",
+   "commands": [
+    "/usr/bin/npm install --prefix /data/modules/node/hyperframes --no-audit --no-fund --omit=dev --save-exact hyperframes@0.10.22",
+    "/usr/bin/node /data/modules/node/hyperframes/node_modules/hyperframes/bin/hyperframes.mjs browser ensure"
+   ],
+   "python_version": "3.12",
+   "steps": [
+    "Установите Node.js (LTS) с https://nodejs.org/en/download — вместе с ним ставится npm.",
+    "Нажмите «Проверить снова»: появится кнопка «Установить».",
+    "Или выполните команды ниже сами и нажмите «Проверить снова»."
+   ],
+   "target_dir": "/data/modules"
+  },
+  "installed": false,
+  "missing": [],
+  "name": "Моушн: HyperFrames",
+  "notes": [
+   "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
+   "Нужен Node.js 22.19+. Chrome для рендера скачивается при установке."
+  ],
+  "purpose": "Анимированные титры, заголовок-хук, концовка и переходы поверх ролика (HTML → видео в Chrome)",
+  "size_hint": "≈ 250 МБ с браузером",
+  "used_by": [
+   "Моушн"
+  ]
+ },
+ "GET /api/modules/motion-remotion": {
+  "docs_url": "https://www.remotion.dev/docs",
+  "id": "motion-remotion",
+  "install": {
+   "auto_install": true,
+   "blocked": null,
+   "command": "/usr/bin/npm install --prefix /data/modules/node/remotion --no-audit --no-fund --omit=dev --save-exact remotion@4.0.549 @remotion/cli@4.0.549 react@19.3.1 react-dom@19.3.1\n/usr/bin/node /data/modules/node/remotion/node_modules/@remotion/cli/remotion-cli.js browser ensure",
+   "commands": [
+    "/usr/bin/npm install --prefix /data/modules/node/remotion --no-audit --no-fund --omit=dev --save-exact remotion@4.0.549 @remotion/cli@4.0.549 react@19.3.1 react-dom@19.3.1",
+    "/usr/bin/node /data/modules/node/remotion/node_modules/@remotion/cli/remotion-cli.js browser ensure"
+   ],
+   "python_version": "3.12",
+   "steps": [
+    "Установите Node.js (LTS) с https://nodejs.org/en/download — вместе с ним ставится npm.",
+    "Нажмите «Проверить снова»: появится кнопка «Установить».",
+    "Или выполните команды ниже сами и нажмите «Проверить снова»."
+   ],
+   "target_dir": "/data/modules"
+  },
+  "installed": false,
+  "missing": [],
+  "name": "Моушн: Remotion + Remocn",
+  "notes": [
+   "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
+   "Нужен Node.js 18+. Chrome для рендера скачивается при установке."
+  ],
+  "purpose": "Второй движок «Моушн» на React: те же шаблоны, плюс компоненты Remocn (MIT) для своих сцен",
+  "size_hint": "≈ 350 МБ с браузером",
+  "used_by": [
+   "Моушн"
+  ]
+ },
+ "GET /api/motion": {
+  "engine": "hyperframes",
+  "engines": [
+   {
+    "browser": false,
+    "browser_path": null,
+    "id": "hyperframes",
+    "license": "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
+    "node": "22.23.5",
+    "node_required": "22.19.0",
+    "package": false,
+    "ready": false,
+    "reason": "Модуль не установлен: нажмите «Установить» на экране «Модули».",
+    "version": "0.10.22"
+   },
+   {
+    "browser": false,
+    "browser_path": null,
+    "id": "remotion",
+    "license": "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
+    "node": "22.23.5",
+    "node_required": "18.0.0",
+    "package": false,
+    "ready": false,
+    "reason": "Модуль не установлен: нажмите «Установить» на экране «Модули».",
+    "version": "4.0.549"
+   }
+  ],
+  "licenses": {
+   "hyperframes": {
+    "license": "Apache-2.0",
+    "name": "HyperFrames",
+    "note": "HyperFrames — Apache-2.0: свободно, в том числе для коммерческого использования.",
+    "url": "https://github.com/heygen-com/hyperframes"
+   },
+   "remocn": {
+    "license": "MIT",
+    "name": "Remocn",
+    "note": "Компоненты Remocn (MIT) работают поверх Remotion — на них действует лицензия Remotion.",
+    "url": "https://github.com/Remocn/remocn"
+   },
+   "remotion": {
+    "license": "Remotion License",
+    "name": "Remotion",
+    "note": "Remotion: бесплатно для частных лиц и компаний до 3 человек; для коммерческого использования большей компанией нужна лицензия компании (remotion.dev/license).",
+    "url": "https://www.remotion.dev/license"
+   }
+  },
+  "node": "22.23.5",
+  "ready": false,
+  "reason": "Модуль не установлен: нажмите «Установить» на экране «Модули».",
+  "templates": [
+   {
+    "id": "kinetic",
+    "kind": "captions",
+    "name": "Кинетические титры",
+    "short": "Слова выскакивают по одному под голос, ключевые — цветом"
+   },
+   {
+    "id": "highlight",
+    "kind": "captions",
+    "name": "Титры с плашкой",
+    "short": "Фраза целиком, звучащее слово — на цветной плашке"
+   },
+   {
+    "id": "hook",
+    "kind": "title",
+    "name": "Заголовок-хук",
+    "short": "Крупный заголовок первой сцены: слова въезжают снизу, подчёркивание"
+   },
+   {
+    "id": "endcard",
+    "kind": "cta",
+    "name": "Концовка с призывом",
+    "short": "Затемнение, пульсирующая кнопка-призыв и строка-дисклеймер"
+   },
+   {
+    "id": "swipe",
+    "kind": "transition",
+    "name": "Шторка",
+    "short": "Цветная полоса проходит через склейку"
+   },
+   {
+    "id": "flash",
+    "kind": "transition",
+    "name": "Вспышка",
+    "short": "Короткая белая вспышка на склейке"
+   }
+  ],
+  "test": {
+   "engine": null,
+   "error": null,
+   "progress": 0.0,
+   "seconds": null,
+   "status": "idle"
+  }
+ },
+ "GET /api/motion/presets": {
+  "items": [
+   {
+    "downloaded": false,
+    "fetched_at": null,
+    "id": "remotion-dev",
+    "license": null,
+    "name": "Пресеты Remotion (remotion-dev)",
+    "notice": "У этого пресета нет лицензии: скачивается только на ваш компьютер для личного использования, в программу и ролики не встраивается и дальше не распространяется.",
+    "path": null,
+    "repo": "https://github.com/remotion-dev/skills"
+   },
+   {
+    "downloaded": false,
+    "fetched_at": null,
+    "id": "delphi-animate",
+    "license": null,
+    "name": "Пресеты анимации (delphi-ai)",
+    "notice": "У этого пресета нет лицензии: скачивается только на ваш компьютер для личного использования, в программу и ролики не встраивается и дальше не распространяется.",
+    "path": null,
+    "repo": "https://github.com/delphi-ai/animate-skill"
+   }
+  ],
+  "notice": "У этого пресета нет лицензии: скачивается только на ваш компьютер для личного использования, в программу и ролики не встраивается и дальше не распространяется."
  },
  "GET /api/music": [
   {
@@ -3893,7 +4145,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796682824.85075,
+   "created": 1796712565.1920652,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -3912,13 +4164,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796682824.85075,
+   "updated": 1796712565.1920652,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796682824.8502302,
+   "created": 1796712565.191603,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -3956,14 +4208,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796682824.8502302,
+   "updated": 1796712565.191603,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796682824.8502302,
+  "created": 1796712565.191603,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4001,7 +4253,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796682824.8502302,
+  "updated": 1796712565.191603,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4046,6 +4298,17 @@
   },
   "format": null,
   "lang": "ru",
+  "motion": {
+   "captions": "kinetic",
+   "cta_sub": null,
+   "cta_text": null,
+   "disclaimer": "Ася — цифровой персонаж",
+   "enabled": false,
+   "end_card": true,
+   "hook_text": null,
+   "hook_title": true,
+   "transitions": "swipe"
+  },
   "platform": null,
   "source_id": null,
   "stickers": [],
@@ -4119,7 +4382,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796682824.8502302
+   "updated": 1796712565.191603
   },
   "voice": [],
   "words": [
@@ -4192,7 +4455,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796682824.85075,
+  "created": 1796712565.1920652,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4211,13 +4474,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796682824.85075,
+  "updated": 1796712565.1920652,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796682824.8499408,
+   "created": 1796712565.1912935,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4225,7 +4488,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796682824.8502302,
+     "created": 1796712565.191603,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4263,13 +4526,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796682824.8502302,
+     "updated": 1796712565.191603,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796682824.85075,
+     "created": 1796712565.1920652,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4288,7 +4551,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796682824.85075,
+     "updated": 1796712565.1920652,
      "video_mtime": null
     }
    ],
@@ -4298,7 +4561,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796682824.8499408,
+  "created": 1796712565.1912935,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4306,7 +4569,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796682824.8502302,
+    "created": 1796712565.191603,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4344,13 +4607,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796682824.8502302,
+    "updated": 1796712565.191603,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796682824.85075,
+    "created": 1796712565.1920652,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4369,7 +4632,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796682824.85075,
+    "updated": 1796712565.1920652,
     "video_mtime": null
    }
   ],
@@ -4428,6 +4691,11 @@
    "provider": "ollama",
    "temperature": 0.7,
    "timeout_s": 180.0
+  },
+  "motion": {
+   "browser_path": "",
+   "engine": "hyperframes",
+   "quality": "standard"
   },
   "music_web": {
    "allow_noncommercial": false,

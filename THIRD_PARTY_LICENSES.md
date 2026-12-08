@@ -38,3 +38,13 @@ FFmpeg-сборка с H.264 (libx264) и Piper распространяются
 - **PyTorch** и другие тяжёлые модули — ставятся пользователем отдельно («Настройки» → «Модули»).
 - **faster-whisper** и CTranslate2 (MIT), модели Whisper от SYSTRAN (MIT) — модуль «Whisper на компьютере», ставится и скачивается по требованию.
 - **Ollama** и языковые модели — ставятся отдельно.
+- **«Моушн»** (анимированные титры, хук, концовка, переходы) — движки на Node.js ставятся кнопкой в «Модулях»
+  командой npm в `<папка данных>\modules\node\<движок>`; их исходники не входят ни в установщик, ни в репозиторий:
+  - **HyperFrames** (`hyperframes`, HeyGen) — Apache-2.0, https://github.com/heygen-com/hyperframes. Основной движок.
+  - **Remotion** (`remotion`, `@remotion/cli`) — Remotion License: бесплатно для частных лиц и компаний до 3 человек;
+    для коммерческого использования большей компанией нужна лицензия компании (https://www.remotion.dev/license).
+  - **Remocn** — компоненты для Remotion, MIT (https://github.com/Remocn/remocn); на них действует и лицензия Remotion.
+  - **React** — MIT. **Chrome Headless Shell** для рендера скачивают сами движки (лицензии Chromium/Google).
+  - Шаблоны «Моушн» (`core/clipfactory/motion/templates.py`, `motion/remotion_project/`) написаны для Clip Factory.
+  - «Пресеты моушна» (remotion-dev/skills, delphi-ai/animate-skill) **без лицензии**: в репозиторий не входят;
+    программа по явному согласию скачивает их только в папку данных пользователя для личного использования.

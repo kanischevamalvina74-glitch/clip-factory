@@ -18,6 +18,7 @@ import { api } from "../api";
 import type { AsrStatus } from "../types";
 import { Field } from "../ui";
 import { LiveModulesSection } from "../live";
+import { MotionSection } from "../motion";
 
 export function UpdatesSection() {
   const [info, setInfo] = useState<DesktopInfo | null>(null);
@@ -429,6 +430,7 @@ export default function DesktopSettings() {
       <DataFolderSection />
       <AsrSection />
       <ModulesSection />
+      <MotionSection />
       <LiveModulesSection />
     </>
   );

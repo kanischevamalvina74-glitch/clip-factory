@@ -7,6 +7,7 @@ import {
   type StudioProject,
   type TLWord,
 } from "../../editorApi";
+import { DEFAULT_MOTION } from "../../editorApi";
 
 // ---------- иконки экрана (свои, чтобы не трогать общий icons.tsx) ----------
 export const IP: Record<string, JSX.Element> = {
@@ -32,6 +33,7 @@ export const IP: Record<string, JSX.Element> = {
     </>
   ),
   bolt: <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />,
+  motion: <path d="M2 11.5c2.5 0 3-7 5.5-7S10 11.5 14 11.5M2 4.5h2M12 4.5h2" />,
   fx: <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12" />,
   spark: <path d="M8 2.5c.5 2.6 1.9 4 4.5 4.5-2.6.5-4 1.9-4.5 4.5-.5-2.6-1.9-4-4.5-4.5 2.6-.5 4-1.9 4.5-4.5zM12.5 11v3M11 12.5h3" />,
   cap: <path d="M2.5 3.5h11v9h-11zM5 8.5h2M8.5 8.5h2.5M5 10.5h4.5" />,
@@ -193,7 +195,8 @@ export type PanelId =
   | "character"
   | "stickers"
   | "transitions"
-  | "effects";
+  | "effects"
+  | "motion";
 export const RAIL: [PanelId, string, string][] = [
   ["format", "Формат", "layers"],
   ["hook", "Хук", "bolt"],
@@ -206,6 +209,7 @@ export const RAIL: [PanelId, string, string][] = [
   ["stickers", "Стикеры", "sticker"],
   ["transitions", "Переходы", "trans"],
   ["effects", "Эффекты", "fx"],
+  ["motion", "Моушн", "motion"],
 ];
 
 export type Sel =
@@ -267,6 +271,7 @@ export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
     platform: e?.platform ?? null,
     broll: e?.broll ?? [],
     cover: { title: null, t: null, style: "plate", position: "center", ...(e?.cover ?? {}) },
+    motion: { ...DEFAULT_MOTION, ...(e?.motion ?? {}) },
   };
 }
 

@@ -11,7 +11,8 @@ CORE = Path(__file__).resolve().parents[1]
 # ответы зависят от машины (видеокарта, установленные модули и голоса) — сравниваем только наличие
 ENV = {"GET /api/gpu", "GET /api/live/status", "GET /api/modules", "GET /api/asr", "GET /api/myvoice",
        "GET /api/voices", "GET /api/setup/status", "GET /api/cloud", "GET /api/broll/status", "GET /api/llm/pull",
-       "GET /api/character/gen/options"}
+       "GET /api/character/gen/options", "GET /api/motion", "GET /api/modules/motion-hyperframes",
+       "GET /api/modules/motion-remotion"}
 
 
 def shape(v):

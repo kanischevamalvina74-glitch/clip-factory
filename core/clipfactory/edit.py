@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .broll import BrollClip
 from .cover import CoverSettings
+from .motion.model import ProjectMotion
 from .script import ROLES, Scene, Script
 
 FormatName = Literal["talking", "split", "list", "dialog", "tutorial"]
@@ -155,6 +156,7 @@ class ProjectEdit(BaseModel):
     broll: list[BrollClip] = Field(default_factory=list, max_length=100)  # стоковые вставки фоном сцен
     lang: str = Field("ru", pattern=r"^[a-z]{2}$")  # язык текста ролика: распознавание слов субтитров
     source_id: Optional[str] = None              # из какого ролика переведён
+    motion: ProjectMotion = Field(default_factory=ProjectMotion)  # «Моушн»: титры/хук/концовка движком на Node
     rendered: Optional[dict] = None              # раскладка последнего рендера (длины сцен, голос)
 
 

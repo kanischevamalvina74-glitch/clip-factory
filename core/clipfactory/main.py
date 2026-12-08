@@ -53,6 +53,10 @@ from .live.catalog import LiveModels
 from .live.gpu import GpuCache
 from .live.pipeline import LivePipeline
 from .live.vram import Cancelled, LiveUnavailable
+from .motion.api import make_router as motion_router
+from .motion.layout import capture as motion_capture
+from .motion.pipeline import Motion
+from .motion.render import MotionCancelled
 
 log = logging.getLogger("clipfactory")
 
@@ -191,7 +195,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                live_pipeline: Optional[LivePipeline] = None, webmusic=None, stock=None,
                preview_scale: float = 0.34, ollama_pull=None, module_installer=None,
                local_whisper: Optional[LocalWhisper] = None, worker_mode: bool = False,
-               lease_s: float = LEASE_S) -> FastAPI:
+               lease_s: float = LEASE_S, motion: Optional[Motion] = None) -> FastAPI:
     """worker_mode=True — приложение для отдельного процесса рендера (`python -m clipfactory worker`):
     не трогает незавершённые генерации процесса API и не запускает свой воркер."""
     data = Path(data_dir or default_data_dir())
@@ -276,6 +280,10 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     app.state.myvoice = myvoice
     app.state.keystore = keystore
     app.state.live = live
+    motion = motion or Motion(data)
+    app.state.motion = motion
+    # до роутера модулей: движки «Моушн» появляются на экране «Модули»
+    app.include_router(motion_router(data, settings, motion))
     app.include_router(modules_router(data, module_installer))
     app.include_router(asr_router(local_whisper.models_dir, settings))
     app.include_router(live_router(settings, keystore, live_models, gpu, live, cloud_http))
@@ -337,7 +345,16 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             vol = audio.music_volume if audio.music_volume is not None else s.tts.music_volume
             extra: dict = {}
             edit = ProjectEdit.model_validate(p.get("edit") or {})
-            composer = composer_for(p, script) if edit.format else None
+            # «Моушн»: слой поверх готового ролика; без модуля (нет Node/Chrome) — ролик как раньше + подсказка
+            m_engine, m_why = (None, None) if preview else motion.check(s, edit)
+            if m_why:
+                store.set_job(jid, notice=m_why)
+            m_caps = m_engine is not None and edit.motion.captions != "off" and edit.captions.enabled
+            p_comp = p
+            if m_caps:  # анимированные титры «Моушн» заменяют обычные субтитры формата
+                p_comp = {**p, "edit": edit.model_copy(update={"captions": edit.captions.model_copy(
+                    update={"enabled": False})}).model_dump()}
+            composer = composer_for(p_comp, script) if edit.format else None
             tts2 = None
             if composer is not None and edit.format == "dialog" and edit.voice2_id and tts is not None:
                 try:  # второй голос — для реплик второго персонажа
@@ -374,12 +391,42 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             if composer is not None and not extra:
                 timer = None if preview else word_timer(composer.edit.lang)
                 extra = {"composer": composer, "tts2": tts2, "word_timer": timer if timer and timer.enabled else None}
-            render_video(script, s.brand, out, tts=tts, music=music, music_volume=vol,
-                         music_ducking=audio.music_ducking, music_fade=audio.music_fade_s,
-                         music_start=audio.music_start_s,
-                         scale=render_scale * (preview_scale if preview else 1.0),
-                         fps=PREVIEW_FPS if preview else FPS, progress=cb,
-                         character=project_character(p), recording=rec, **extra)
+            layout: dict = {}
+
+            def on_layout(durations, spans, timed) -> None:
+                layout.update(durations=durations, spans=spans, timed=timed)
+
+            if m_engine:  # последняя четверть шкалы — слой «Моушн»
+                share[0] *= 0.75
+            render_args = dict(music=music, music_volume=vol, music_ducking=audio.music_ducking,
+                               music_fade=audio.music_fade_s, music_start=audio.music_start_s,
+                               scale=render_scale * (preview_scale if preview else 1.0),
+                               fps=PREVIEW_FPS if preview else FPS, progress=cb,
+                               character=project_character(p), recording=rec)
+            if m_engine:
+                with motion_capture(on_layout):
+                    render_video(script, s.brand, out, tts=tts, **render_args, **extra)
+            else:
+                render_video(script, s.brand, out, tts=tts, **render_args, **extra)
+            if m_engine and layout:
+                base[0], share[0] = base[0] + share[0], 1.0 - (base[0] + share[0])
+                store.set_job(jid, stage="Моушн")
+                try:
+                    motion.apply(m_engine, s, script, edit, out, layout["durations"], layout["spans"],
+                                 layout["timed"], FPS, progress=cb, cancel=cancelled)
+                except (Cancelled, MotionCancelled):
+                    raise Cancelled() from None
+                except Exception as e:  # noqa: BLE001 — ролик всё равно нужен
+                    log.exception("motion layer failed")
+                    note = f"«Моушн» не получился ({keystore.redact(str(e))[:300]}). Ролик собран без него."
+                    if m_caps and composer is not None:  # титры были отданы «Моушн» — пересобираем с обычными
+                        composer = composer_for(p, script)
+                        if "composer" in extra:
+                            extra["composer"] = composer
+                        base[0], share[0] = 0.0, 1.0
+                        store.set_job(jid, stage="Сборка видео")
+                        render_video(script, s.brand, out, tts=tts, **render_args, **extra)
+                    store.set_job(jid, notice=note, stage=None)
             if timer is not None and timer.notices:
                 note = " ".join(dict.fromkeys(timer.notices)) + " Время слов рассчитано приблизительно."
                 prev_note = (store.get_job(jid) or {}).get("notice")
