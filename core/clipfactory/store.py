@@ -90,6 +90,8 @@ class Store:
                 self._db.execute("ALTER TABLE series ADD COLUMN owner TEXT")
             if "edit" not in cols:  # миграция: монтаж редактора (формат, субтитры, стикеры, бит) — JSON ProjectEdit
                 self._db.execute("ALTER TABLE projects ADD COLUMN edit TEXT")
+            if "meta" not in cols:  # миграция: сведения о ролике (раскадровка: CTA, цель, дисклеймер, скил) — JSON
+                self._db.execute("ALTER TABLE projects ADD COLUMN meta TEXT")
             jcols = self._db.columns("jobs")
             for col, typ in (("stage", "TEXT"), ("eta_s", "REAL"), ("notice", "TEXT"), ("cancel", "INTEGER DEFAULT 0"),
                              ("kind", "TEXT DEFAULT 'full'"), ("worker", "TEXT"), ("lease_until", "REAL"),
@@ -170,7 +172,7 @@ class Store:
         return [self._decorate(r) for r in rows]
 
     def update_project(self, pid: str, **fields: Any) -> Optional[dict]:
-        for key in ("script", "audio", "character", "live", "edit"):
+        for key in ("script", "audio", "character", "live", "edit", "meta"):
             if key in fields and fields[key] is not None and not isinstance(fields[key], str):
                 fields[key] = json.dumps(fields[key], ensure_ascii=False)
         if not fields:
@@ -194,6 +196,7 @@ class Store:
         row["character"] = json.loads(row["character"]) if row.get("character") else {}
         row["live"] = json.loads(row["live"]) if row.get("live") else {}
         row["edit"] = json.loads(row["edit"]) if row.get("edit") else {}
+        row["meta"] = json.loads(row["meta"]) if row.get("meta") else {}
         job = self.latest_job(row["id"])
         row["job"] = job
         row["preview_job"] = self.latest_job(row["id"], "preview")

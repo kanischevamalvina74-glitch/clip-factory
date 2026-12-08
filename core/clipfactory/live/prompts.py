@@ -163,12 +163,15 @@ def look_tokens(look: str, ch=None) -> str:
 SYSTEM = """You write short English image prompts for a vertical AI sitcom video.
 For EACH scene, describe only what the camera sees: place, light, action, emotion, props.
 The same main character appears in every scene (do not describe their looks, they are added separately).
+If a scene has "[кадр: …]" (the author's storyboard), translate and follow it exactly: that place, action and props.
 No text, letters or logos in the image. Max 40 words per scene. Answer ONLY with JSON:
 {"prompts": ["...", "..."]} — exactly one prompt per scene, same order."""
 
 
 def scene_hash(script: Script) -> str:
-    raw = json.dumps([[s.text, s.subtext, s.voiceover, s.items] for s in script.scenes], ensure_ascii=False)
+    # описание кадра из раскадровки входит в ключ, только если оно есть: кэш старых роликов остаётся годным
+    raw = json.dumps([[s.text, s.subtext, s.voiceover, s.items] + ([s.visual] if s.visual else [])
+                      for s in script.scenes], ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -191,7 +194,8 @@ def scene_prompts(script: Script, llm, cache_dir: Path) -> tuple[list[str], bool
                 return [str(x) for x in data], True
         except Exception:  # noqa: BLE001
             pass
-    lines = [f"{i + 1}. {s.text}" + (f" — {s.voiceover}" if s.voiceover else "") for i, s in enumerate(script.scenes)]
+    lines = [f"{i + 1}. {s.text}" + (f" — {s.voiceover}" if s.voiceover and not s.mute else "")
+             + (f" [кадр: {s.visual}]" if s.visual else "") for i, s in enumerate(script.scenes)]
     try:
         raw = llm.chat([{"role": "system", "content": SYSTEM},
                         {"role": "user", "content": f"Title: {script.title}\nScenes (Russian):\n" + "\n".join(lines)}],
@@ -204,7 +208,23 @@ def scene_prompts(script: Script, llm, cache_dir: Path) -> tuple[list[str], bool
             return out, True
     except Exception:  # noqa: BLE001 — нет LLM: шаблон
         pass
-    return [fallback_prompt(i, n) for i in range(n)], False
+    return [story_fallback(s.visual) if s.visual else fallback_prompt(i, n)
+            for i, s in enumerate(script.scenes)], False
+
+
+# Без модели описание кадра из раскадровки остаётся русским; самые частые слова съёмки переводятся,
+# чтобы англоязычные модели картинок (FLUX.1 schnell в облаке) поняли хотя бы план и свет.
+STORY_WORDS = {"тёмная комната": "dark room", "темная комната": "dark room", "свет монитора": "monitor light",
+               "крупно": "close-up", "крупный план": "close-up", "портрет": "portrait", "терминал": "terminal screen",
+               "ошибка": "error message", "кофе": "coffee", "чашк": "cups", "часы": "clock", "код": "code",
+               "ночь": "night", "смеётся": "laughing", "смеется": "laughing", "спокойный свет": "soft calm light",
+               "таймлапс": "time-lapse", "зум": "zoom", "кухня": "kitchen", "офис": "office", "улица": "street"}
+
+
+def story_fallback(visual: str) -> str:
+    low = visual.lower()
+    hints = [en for ru, en in STORY_WORDS.items() if ru in low]
+    return ", ".join(dict.fromkeys(hints + [re.sub(r"\s+", " ", visual).strip()[:200]]))
 
 
 def full_prompt(scene_prompt: str, look: str, ch=None, speaking: bool = True, portrait: Optional[dict] = None) -> str:

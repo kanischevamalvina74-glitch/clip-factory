@@ -93,6 +93,8 @@ def describe(p: dict, name: str) -> str:
         lines.append(f"Описание: {hook}")
     if points:
         lines.append("Тезисы: " + "; ".join(points))
+    from .storyboard.build import describe_meta
+    lines += describe_meta(p.get("meta") or {})
     return "\n".join(lines)
 
 

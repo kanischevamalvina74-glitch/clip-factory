@@ -53,6 +53,8 @@ from .live.catalog import LiveModels
 from .live.gpu import GpuCache
 from .live.pipeline import LivePipeline
 from .live.vram import Cancelled, LiveUnavailable
+from .storyboard.api import make_router as storyboard_router
+from .storyboard.timing import max_tempo
 
 log = logging.getLogger("clipfactory")
 
@@ -346,11 +348,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                     tts2 = resolve_voice(audio.model_copy(update={"voice_id": edit.voice2_id}), s.tts, voices)
                 except RuntimeError as e:
                     store.set_job(jid, notice=f"Второй голос недоступен ({e}) — реплики озвучены первым голосом.")
+            # раскадровка: на сколько ещё можно ускорить голос сцены, не выходя за предел скорости голосов
+            fit_max = max_tempo(audio.voice_speed if audio.voice_speed is not None else s.tts.default_speed)
+            render_notes: list[str] = []
             if live_cfg.mode == "live" and not preview:
                 def live_cb(f: float, stage: str, eta) -> None:
                     store.set_job(jid, progress=round(f, 3), stage=stage, eta_s=None if eta is None else round(eta))
                 try:
-                    res = live.prepare(pid, script, live_cfg, tts=tts, recording=rec,
+                    res = live.prepare(pid, script, live_cfg, tts=tts, recording=rec, voice_fit_max=fit_max,
                                        voice_key=json.dumps([audio.voice_id, audio.voice_speed, audio.voice_profile,
                                                              s.tts.default_voice, s.tts.default_speed,
                                                              s.tts.piper_model]),
@@ -381,7 +386,11 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                          music_start=audio.music_start_s,
                          scale=render_scale * (preview_scale if preview else 1.0),
                          fps=PREVIEW_FPS if preview else FPS, progress=cb,
-                         character=project_character(p), recording=rec, **extra)
+                         character=project_character(p), recording=rec, voice_fit_max=fit_max,
+                         notices=render_notes, **extra)
+            if render_notes:
+                prev_note = (store.get_job(jid) or {}).get("notice")
+                store.set_job(jid, notice=(((prev_note + " ") if prev_note else "") + " ".join(render_notes))[:1000])
             if timer is not None and timer.notices:
                 note = " ".join(dict.fromkeys(timer.notices)) + " Время слов рассчитано приблизительно."
                 prev_note = (store.get_job(jid) or {}).get("notice")
@@ -1115,6 +1124,9 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if use.partner_id and not characters.get(use.partner_id):
             raise HTTPException(404, "Второй персонаж не найден")
         return use.model_dump()
+
+    app.include_router(storyboard_router(store=store, settings=settings, llm=llm, characters=characters, data=data,
+                                         voices=voices, valid_use=valid_use, enqueue=enqueue))
 
     @app.get("/api/character/catalog")
     def character_catalog():

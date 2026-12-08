@@ -8,6 +8,7 @@ import { useVoices } from "../audio";
 import { Icon } from "../icons";
 import { editorApi } from "../editorApi";
 import type { Character } from "../types";
+import { StoryboardDialog } from "./StoryboardImport";
 
 const COUNTS = [1, 3, 5, 10];
 const LENGTHS = [15, 30, 45, 60];
@@ -37,6 +38,7 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     window.localStorage.setItem("cf.series.length", String(n));
   };
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [storyboard, setStoryboard] = useState(false);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const submitting = useRef(false);
   const [voice, setVoice] = useState<string>("");
@@ -156,6 +158,14 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
               </label>
             </div>
             <span className="row gap">
+              <button
+                className="btn ghost"
+                title="Ролик по готовой таблице «секунды | визуал | действие | озвучка | титр»"
+                onClick={() => setStoryboard(true)}
+              >
+                <Icon name="storyboard" size={14} />
+                Вставить раскадровку
+              </button>
               <kbd>Ctrl ↵</kbd>
               <button className="btn primary" disabled={busy || theme.trim().length < 2} onClick={() => void create()}>
                 <Icon name="sparkle" />
@@ -248,6 +258,15 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
             load();
           }}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {storyboard && (
+        <StoryboardDialog
+          onClose={() => {
+            setStoryboard(false);
+            load();
+          }}
+          onCreated={(p) => onOpen(p.id)}
         />
       )}
     </div>

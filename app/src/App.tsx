@@ -13,10 +13,12 @@ import { Icon } from "./icons";
 import MyVoicePage from "./myvoice";
 import StudioPage from "./pages/Studio";
 import FirstRun from "./pages/FirstRun";
+import SkillsPage from "./pages/Skills";
 
 export type Route =
   | { page: "series" }
   | { page: "templates" }
+  | { page: "skills" }
   | { page: "voices" }
   | { page: "character" }
   | { page: "myvoice" }
@@ -31,6 +33,7 @@ const NAV: ({ page: Route["page"]; label: string; icon: string } | "sep")[] = [
   { page: "voices", label: "Голоса", icon: "voice" },
   { page: "myvoice", label: "Мой голос", icon: "myvoice" },
   "sep",
+  { page: "skills", label: "Скилы", icon: "skills" },
   { page: "templates", label: "Шаблоны", icon: "templates" },
   { page: "brand", label: "Бренд", icon: "brand" },
   { page: "settings", label: "Настройки", icon: "settings" },
@@ -43,6 +46,7 @@ function initialRoute(): Route {
   if (
     [
       "templates",
+      "skills",
       "voices",
       "brand",
       "settings",
@@ -227,6 +231,9 @@ export default function App() {
           <SettingsPage settings={settings} onSaved={setSettings} />
         )}
         {route.page === "templates" && <TemplatesPage />}
+        {route.page === "skills" && (
+          <SkillsPage onOpen={(id) => go({ page: "editor", id })} />
+        )}
         {route.page === "voices" && (
           <VoicesPage settings={settings} onSaved={setSettings} />
         )}

@@ -37,6 +37,10 @@ TemplateName = Literal["title", "bullets", "bar_chart", "quote", "cta", "icon_te
 ROLES: dict[str, str] = {"hook": "Хук", "problem": "Проблема", "demo": "Демонстрация", "twist": "Поворот",
                          "cta": "Призыв"}
 RoleName = Literal["hook", "problem", "demo", "twist", "cta"]
+# Движение камеры по кадру «Живой сцены» (раскадровка: «зум», «крупно», «таймлапс», «портрет»…)
+CameraName = Literal["auto", "zoom_in", "zoom_out", "pan", "static"]
+CAMERAS: dict[str, str] = {"auto": "Авто (лёгкий наезд)", "zoom_in": "Наезд / зум", "zoom_out": "Отъезд",
+                           "pan": "Панорама / таймлапс", "static": "Статично"}
 ICONS = ("circle", "square", "triangle", "star", "ring", "bolt")
 
 MAX_SCENES = 12
@@ -62,6 +66,12 @@ class Scene(BaseModel):
     icon: Optional[str] = None
     animation: Literal["auto", "fade", "slide", "pop", "typewriter"] = "auto"
     role: Optional[RoleName] = None  # None — по положению сцены (см. edit.scene_roles)
+    # поля раскадровки (storyboard/): у обычных сценариев — значения по умолчанию
+    visual: Optional[str] = Field(None, max_length=600)   # что в кадре + действие персонажа (для «Живых сцен»)
+    camera: CameraName = "auto"
+    mute: bool = False            # сцена без голоса («—» в колонке озвучки)
+    fixed: bool = False           # длина задана раскадровкой: голос ускоряется под окно сцены
+    footnote: Optional[str] = Field(None, max_length=160)  # мелкая подпись внизу кадра (дисклеймер)
 
     @field_validator("items")
     @classmethod
@@ -70,6 +80,30 @@ class Scene(BaseModel):
             return v
         v = [clean_text(x, 60) for x in v if clean_text(x, 60)]
         return v[:6] or None
+
+
+def speech_text(s: Scene) -> str:
+    """Что произносит голос в сцене: voiceover, иначе экранный текст; у немой сцены — ничего."""
+    if s.mute:
+        return ""
+    return (s.voiceover or " ".join([s.text] + (s.items or []))).strip()
+
+
+STORY_FIELDS = ("visual", "camera", "mute", "fixed", "footnote")
+
+
+def keep_story_fields(old: "Script", new: "Script") -> "Script":
+    """После правки сценария моделью (она видит только базовые поля) возвращает поля раскадровки
+    сценам на тех же местах, если число сцен не изменилось."""
+    if len(old.scenes) != len(new.scenes):
+        return new
+    scenes = []
+    for a, b in zip(old.scenes, new.scenes):
+        upd = {k: getattr(a, k) for k in STORY_FIELDS}
+        if a.fixed:
+            upd["duration_s"] = a.duration_s
+        scenes.append(b.model_copy(update=upd))
+    return new.model_copy(update={"scenes": scenes})
 
 
 class Script(BaseModel):
@@ -506,11 +540,12 @@ def lang_rule(lang: str) -> str:
 def revise_script(llm: LLMClient, script: Script, instruction: str, lang: str = "ru") -> Script:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": "Текущий сценарий:\n" + script.model_dump_json(exclude_none=True)
+        {"role": "user", "content": "Текущий сценарий:\n"
+         + script.model_dump_json(exclude_none=True, exclude={"scenes": {"__all__": set(STORY_FIELDS)}})
          + f"\n\nИзмени его по просьбе: {clean_text(instruction, 1000)}\nВерни весь сценарий целиком в JSON."
          + lang_rule(lang)},
     ]
-    return _ask(llm, messages, script.title, len(script.scenes), fallback=False)
+    return keep_story_fields(script, _ask(llm, messages, script.title, len(script.scenes), fallback=False))
 
 
 def human_error(e: Exception) -> str:
