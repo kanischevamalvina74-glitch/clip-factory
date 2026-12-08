@@ -4,6 +4,7 @@ import { formatMb, playUrl } from "./audio";
 import type { MyVoiceStatus, Project, Recordings, Script } from "./types";
 import { Field } from "./ui";
 import { Icon } from "./icons";
+import { ModuleInstallCard, moduleNeedsAttention, modulesFor, useModuleInstaller } from "./moduleInstall";
 
 /** Запись с микрофона через MediaRecorder. Возвращает Blob (обычно webm/ogg) — ядро само переводит в WAV. */
 export function useRecorder() {
@@ -203,8 +204,13 @@ export default function MyVoicePage() {
   const [dir, setDir] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // после установки PyTorch статус обновляется сам
+  const mods = useModuleInstaller(() => void reload());
   if (!st) return <div className="page pad">{err ?? "Нет связи с ядром"}</div>;
   const d = st.download;
+  const cloneMod = modulesFor(mods.st, "Мой голос").find(
+    (m) => (!!st.needs && !m.installed) || moduleNeedsAttention(m, mods.inst),
+  );
   const create = () => {
     if (!sample) return;
     setBusy(true);
@@ -227,7 +233,16 @@ export default function MyVoicePage() {
         профиль голоса — тогда любой голос Piper или Silero будет звучать вашим тембром. Всё работает локально,
         образцы и профили хранятся только на этом компьютере.
       </p>
-      {st.needs && <div className="notice error">Перенос тембра: {st.needs}</div>}
+      {cloneMod ? (
+        <ModuleInstallCard
+          m={cloneMod}
+          ctl={mods}
+          title="Перенос тембра"
+          text={`Для профилей голоса нужен модуль «${cloneMod.name}» — он ставится один раз, без командной строки`}
+        />
+      ) : (
+        st.needs && <div className="notice error">Перенос тембра: {st.needs}</div>
+      )}
 
       <div className="mv-grid">
       <section className="panel">

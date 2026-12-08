@@ -163,7 +163,16 @@ export interface CatalogVoice {
 
 export interface VoicesInfo {
   engine: string;
-  engines: { id: string; name: string; available: boolean; binary_found?: boolean; hint?: string | null }[];
+  engines: {
+    id: string;
+    name: string;
+    available: boolean;
+    binary_found?: boolean;
+    hint?: string | null;
+    /** Silero: найден ли torch и silero-stress. */
+    torch?: boolean;
+    stress?: boolean;
+  }[];
   default_voice: string;
   default_speed: number;
   custom_model: string;
