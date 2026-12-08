@@ -70,16 +70,21 @@ export interface ModuleInfo {
   docs_url: string;
   notes?: string[];
   install?: ModuleInstall;
+  /** Скачан в python.pending: установка закончится при перезапуске ядра. */
+  pending_restart?: boolean;
 }
 
 export interface ModuleInstallState {
-  status: "idle" | "running" | "done" | "error" | "cancelled";
+  /** restart — модуль скачан в отдельную папку (файлы были заняты), нужен перезапуск. */
+  status: "idle" | "running" | "done" | "error" | "cancelled" | "restart";
   module: string | null;
   step: number;
   steps: number;
   message: string;
   error: string | null;
   needs_restart: boolean;
+  /** Установка шла в python.pending, а не в папку модулей. */
+  staged?: boolean;
   log: string[];
 }
 
@@ -90,6 +95,8 @@ export interface ModulesStatus {
   modules: ModuleInfo[];
   missing: string[];
   install?: ModuleInstallState;
+  /** id модулей, которые ждут перезапуска. */
+  pending_restart?: string[];
 }
 
 async function coreJson<T>(path: string, method = "GET"): Promise<T> {

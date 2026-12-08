@@ -167,6 +167,26 @@ function InstallState({
   inst: ModuleInstallState | null;
   onRestart?: () => void;
 }) {
+  const restartBtn = onRestart && (
+    <button className="btn small primary" onClick={onRestart}>
+      Перезапустить
+    </button>
+  );
+  // скачан в отдельную папку (файлы были заняты) — закончится при перезапуске
+  if (inst?.module === m.id && inst.status === "restart")
+    return (
+      <div className="row gap" style={{ alignItems: "center" }}>
+        <span className="ok-msg">{inst.message}</span>
+        {restartBtn}
+      </div>
+    );
+  if (m.pending_restart && (!inst || inst.module !== m.id || inst.status === "idle"))
+    return (
+      <div className="row gap" style={{ alignItems: "center" }}>
+        <span className="ok-msg">Модуль скачан. Перезапустите Clip Factory, чтобы закончить установку.</span>
+        {restartBtn}
+      </div>
+    );
   if (!inst || inst.module !== m.id || inst.status === "idle") return null;
   const last = inst.log[inst.log.length - 1];
   if (inst.status === "running")
@@ -338,9 +358,13 @@ export function ModulesSection() {
           <div className="card-body">
             <div className="row gap" style={{ justifyContent: "space-between" }}>
               <span className="card-title">{m.name}</span>
-              <span className={"pill " + (m.installed ? "pill-done" : "pill-queued")}>
-                {m.installed ? "Установлен" : "Не установлен"}
-              </span>
+              {m.pending_restart || (inst?.module === m.id && inst.status === "restart") ? (
+                <span className="pill pill-rendering">Нужен перезапуск</span>
+              ) : (
+                <span className={"pill " + (m.installed ? "pill-done" : "pill-queued")}>
+                  {m.installed ? "Установлен" : "Не установлен"}
+                </span>
+              )}
             </div>
             <div className="card-meta">
               {m.purpose}
@@ -352,7 +376,7 @@ export function ModulesSection() {
               </div>
             ))}
             <InstallState m={m} inst={inst} onRestart={isDesktop() ? () => void restartCore() : undefined} />
-            {!m.installed && m.install?.auto_install && (
+            {!m.installed && !m.pending_restart && m.install?.auto_install && (
               <div className="row gap">
                 <button
                   className="btn small primary"
@@ -368,7 +392,7 @@ export function ModulesSection() {
                 )}
               </div>
             )}
-            {!m.installed && m.install && !m.install.auto_install && (
+            {!m.installed && !m.pending_restart && m.install && !m.install.auto_install && (
               <>
                 <ol className="small muted" style={{ margin: "4px 0 0 18px", padding: 0 }}>
                   {m.install.steps.map((s) => (

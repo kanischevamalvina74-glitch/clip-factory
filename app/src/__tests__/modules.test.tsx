@@ -78,6 +78,63 @@ describe("Модули: установка из приложения", () => {
   });
 });
 
+describe("Модули: занятые файлы и перезапуск", () => {
+  const restartMsg = "Модуль скачан. Перезапустите Clip Factory, чтобы закончить установку.";
+
+  afterEach(() => {
+    delete (window as unknown as { __TAURI__?: unknown }).__TAURI__;
+  });
+
+  it("состояние «нужен перезапуск» с кнопкой «Перезапустить» в приложении", async () => {
+    const invoke = vi.fn(async () => ({}));
+    (window as unknown as { __TAURI__: unknown }).__TAURI__ = { core: { invoke } };
+    let pending = false;
+    let state = { ...idle, status: "running", module: "torch", steps: 1, step: 1, message: "Скачиваю: torch", log: [] as string[] };
+    mockFetch({
+      "GET /api/modules": () => ({
+        modules_dir: "",
+        frozen: true,
+        python_version: "3.12",
+        modules: [{ ...torch(true), pending_restart: pending }],
+        missing: ["torch"],
+        install: idle,
+        pending_restart: pending ? ["torch"] : [],
+      }),
+      "POST /api/modules/torch/install": () => state,
+      "GET /api/modules/install": () => state,
+    });
+    render(<ModulesSection />);
+    fireEvent.click(await screen.findByText("Установить (≈1 ГБ)"));
+    await screen.findByText(/Скачиваю: torch/);
+    state = { ...state, status: "restart", message: restartMsg, needs_restart: true };
+    pending = true;
+    await screen.findByText(restartMsg, undefined, { timeout: 3000 });
+    expect(screen.getByText("Нужен перезапуск")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Установить (≈1 ГБ)")).toBeNull());
+    fireEvent.click(screen.getByText("Перезапустить"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("restart_core", undefined));
+  });
+
+  it("модуль, ждущий перезапуска, виден после открытия экрана; в браузере — без кнопки", async () => {
+    mockFetch({
+      "GET /api/modules": {
+        modules_dir: "",
+        frozen: true,
+        python_version: "3.12",
+        modules: [{ ...torch(true), pending_restart: true }],
+        missing: ["torch"],
+        install: idle,
+        pending_restart: ["torch"],
+      },
+    });
+    render(<ModulesSection />);
+    await screen.findByText(restartMsg);
+    expect(screen.getByText("Нужен перезапуск")).toBeTruthy();
+    expect(screen.queryByText("Перезапустить")).toBeNull();
+    expect(screen.queryByText(/^Установить/)).toBeNull();
+  });
+});
+
 describe("Субтитры по словам", () => {
   const asr = (local: boolean, installed = true) => ({
     installed,

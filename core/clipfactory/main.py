@@ -195,7 +195,9 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     """worker_mode=True — приложение для отдельного процесса рендера (`python -m clipfactory worker`):
     не трогает незавершённые генерации процесса API и не запускает свой воркер."""
     data = Path(data_dir or default_data_dir())
-    ensure_on_path(data)  # доп. модули (PyTorch) из папки данных — до проверок наличия
+    # доп. модули (PyTorch) из папки данных — до проверок наличия; отложенную установку (python.pending)
+    # переносит только основное ядро, не отдельный воркер
+    ensure_on_path(data, apply_pending_install=not worker_mode)
     (data / "renders").mkdir(parents=True, exist_ok=True)
     (data / "uploads").mkdir(parents=True, exist_ok=True)
     settings = SettingsStore(data)
