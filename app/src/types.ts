@@ -10,6 +10,12 @@ export interface Scene {
   voiceover?: string | null;
   icon?: string | null;
   animation?: Animation;
+  // поля раскадровки (core/clipfactory/storyboard): у обычных сценариев — по умолчанию
+  visual?: string | null;
+  camera?: "auto" | "zoom_in" | "zoom_out" | "pan" | "static";
+  mute?: boolean;
+  fixed?: boolean;
+  footnote?: string | null;
 }
 
 export interface Script {
@@ -76,6 +82,7 @@ export interface Project {
   length_s?: number | null;
   job?: Job | null;
   edit?: { lang?: string; source_id?: string | null };
+  meta?: { source?: string; cta?: string; goal?: string; disclaimer?: string; skill_id?: string | null };
   updated: number;
 }
 

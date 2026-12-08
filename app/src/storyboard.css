@@ -1,0 +1,205 @@
+/* «Раскадровка» и «Скилы» */
+.modal.modal-wide {
+  width: 1100px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+}
+.modal.modal-wide .modal-body {
+  overflow: auto;
+  min-height: 0;
+}
+.banner.ok {
+  background: #16271f;
+  color: #9fdcbd;
+  border-color: #24463a;
+}
+.sb-text {
+  min-height: 280px;
+  width: 100%;
+  resize: vertical;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+.sb-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.sb-meta label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sb-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r2);
+}
+.sb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sb-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.sb-table td {
+  padding: 4px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  min-width: 120px;
+}
+.sb-table textarea {
+  width: 100%;
+  min-height: 52px;
+  resize: vertical;
+  font-size: 12px;
+}
+.sb-table td.sb-time {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sb-time input {
+  width: 52px;
+}
+.sb-time span {
+  padding: 0 2px;
+  color: var(--faint);
+}
+.sb-timing {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.sb-ok {
+  color: var(--ok);
+}
+.sb-warn {
+  color: var(--warn);
+}
+.sb-bad {
+  color: var(--danger);
+}
+.sb-muted {
+  color: var(--faint);
+}
+.sb-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.sb-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.sb-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 12px;
+}
+.sb-skill-save {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sb-skill-save input {
+  flex: 1;
+}
+
+.skills-gen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--panel);
+  margin-bottom: 16px;
+}
+.skills-gen .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.skills-gen input.topic {
+  flex: 1;
+  min-width: 240px;
+}
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.skill-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel);
+}
+.skill-card.on {
+  border-color: var(--accent-line);
+  background: var(--accent-weak);
+}
+.skill-card .skill-name {
+  font-weight: 600;
+}
+.skill-card .skill-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.skill-card .skill-tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: var(--r);
+  background: var(--raised);
+  color: var(--muted);
+}
+.skill-card .skill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+}
+.skill-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.skill-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.skill-form textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+.skill-form textarea.example {
+  min-height: 140px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+.skill-beat {
+  display: grid;
+  grid-template-columns: 1fr 70px 2fr auto;
+  gap: 6px;
+  align-items: center;
+}

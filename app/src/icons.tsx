@@ -10,6 +10,17 @@ const paths: Record<string, React.ReactNode> = {
       <rect x="9" y="9.5" width="5" height="5" rx="1" />
     </>
   ),
+  skills: (
+    <>
+      <path d="M9.2 1.8 3.6 9h4l-1 5.2L12.4 7h-4z" />
+    </>
+  ),
+  storyboard: (
+    <>
+      <rect x="1.8" y="2.5" width="12.4" height="11" rx="1.5" />
+      <path d="M1.8 6h12.4M1.8 9.8h12.4M5.4 2.5v11" />
+    </>
+  ),
   templates: (
     <>
       <rect x="2" y="2" width="12" height="12" rx="1.5" />
