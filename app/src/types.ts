@@ -205,6 +205,14 @@ export interface Settings {
   tts: TTSSettings;
   ui?: { first_run_done: boolean };
   asr?: { local: boolean; model: "base" | "small" };
+  motion?: MotionSettings;
+}
+
+export type MotionEngine = "hyperframes" | "remotion" | "off";
+export interface MotionSettings {
+  engine: MotionEngine;
+  browser_path: string;
+  quality: "draft" | "standard";
 }
 
 export interface AsrStatus {

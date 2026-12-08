@@ -57,6 +57,8 @@ export interface ModuleInstall {
   auto_install: boolean;
   /** Команды по одной на строку (в cmd и PowerShell выполняются по очереди). */
   commands?: string[];
+  /** Почему кнопкой поставить нельзя (например, нет Node.js для «Моушн»). */
+  blocked?: string | null;
 }
 
 export interface ModuleInfo {
@@ -116,6 +118,8 @@ async function coreJson<T>(path: string, method = "GET"): Promise<T> {
 
 export const fetchModules = (refresh = false): Promise<ModulesStatus> =>
   coreJson<ModulesStatus>("/api/modules" + (refresh ? "?refresh=true" : ""));
+export const fetchModule = (id: string, refresh = false): Promise<ModuleInfo> =>
+  coreJson<ModuleInfo>(`/api/modules/${id}` + (refresh ? "?refresh=true" : ""));
 export const installModule = (id: string) => coreJson<ModuleInstallState>(`/api/modules/${id}/install`, "POST");
 export const moduleInstallState = () => coreJson<ModuleInstallState>("/api/modules/install");
 export const cancelModuleInstall = () => coreJson<ModuleInstallState>("/api/modules/install/cancel", "POST");

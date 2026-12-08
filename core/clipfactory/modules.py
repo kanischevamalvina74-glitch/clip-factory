@@ -69,6 +69,13 @@ class ModuleSpec:
     # несколько команд pip подряд: [(пакеты, доп. аргументы), ...]; если задано — вместо pip/pip_extra_args
     pip_steps: list[tuple[list[str], list[str]]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)      # честные пояснения для экрана «Модули»
+    # Модули не на pip (например, Node-пакеты «Моушн»): свои команды установки вместо pip.
+    # commands(папка данных) -> [argv, ...]; requires() -> причина, почему поставить кнопкой нельзя, или None;
+    # manual_steps — шаги для ручной установки; after_install(папка данных) — после успешных команд.
+    commands: Optional[Callable[[Path], list[list[str]]]] = None
+    requires: Optional[Callable[[], Optional[str]]] = None
+    manual_steps: list[str] = field(default_factory=list)
+    after_install: Optional[Callable[[Path], None]] = None
 
 
 _REGISTRY: dict[str, ModuleSpec] = {}
@@ -375,7 +382,29 @@ class PythonFinder:
             return self._value
 
 
+def _custom_instructions(spec: ModuleSpec, data_dir: Path) -> dict:
+    assert spec.commands is not None
+    cmds = [" ".join(f'"{a}"' if (" " in a or not a) else a for a in argv) for argv in spec.commands(data_dir)]
+    why = _requires(spec)
+    steps = list(spec.manual_steps) or ["Выполните команды ниже по очереди и обновите экран «Модули»."]
+    if why:
+        steps = [why, *steps]
+    return {"command": "\n".join(cmds), "commands": cmds, "steps": steps, "target_dir": str(Path(data_dir) / "modules"),
+            "python_version": _py_tag(), "auto_install": why is None, "blocked": why}
+
+
+def _requires(spec: ModuleSpec) -> Optional[str]:
+    if spec.requires is None:
+        return None
+    try:
+        return spec.requires()
+    except Exception as e:  # noqa: BLE001 — проверка не должна ронять список модулей
+        return str(e) or type(e).__name__
+
+
 def install_instructions(spec: ModuleSpec, data_dir: Path, auto: bool = False) -> dict:
+    if spec.commands is not None:
+        return _custom_instructions(spec, data_dir)
     target = modules_dir(data_dir)
     frozen = bool(getattr(sys, "frozen", False))
     steps_pip = _pip_steps(spec)
@@ -532,9 +561,13 @@ class Installer:
         with self._lock:
             self._state.update(kw)
 
-    def commands(self, spec: ModuleSpec, python: list[str], staged: bool = False) -> list[list[str]]:
+    def commands(self, spec: ModuleSpec, python: Optional[list[str]], staged: bool = False) -> list[list[str]]:
         """staged=True — в python.pending: живую папку модулей pip не трогает. --upgrade и там нужен:
-        шаги одного модуля (и ранее скачанные модули) ставятся в pending поверх друг друга."""
+        шаги одного модуля (и ранее скачанные модули) ставятся в pending поверх друг друга.
+        Модули со своими командами (Node: npm) ставятся всегда сразу, без pending."""
+        if spec.commands is not None:
+            return spec.commands(self.data_dir)
+        assert python is not None
         target = str(pending_dir(self.data_dir) if staged else modules_dir(self.data_dir))
         cmds = []
         for pkgs, extra in _pip_steps(spec):
@@ -544,20 +577,26 @@ class Installer:
         return cmds
 
     def start(self, spec: ModuleSpec, wait: bool = False) -> dict:
-        python = self.finder.get(refresh=True)
-        if not python:
+        python: Optional[list[str]] = None
+        if spec.commands is not None:
+            why = _requires(spec)
+            if why:
+                raise RuntimeError(why)
+        else:
+            python = self.finder.get(refresh=True)
+        if spec.commands is None and not python:
             raise RuntimeError(f"Не найден Python {_py_tag()} с pip: установите его с python.org "
                                "(галочка «Add python.exe to PATH») или поставьте модуль командой вручную")
         with self._lock:
             if self._state["status"] == "running":
                 raise RuntimeError("Уже идёт установка другого модуля")
-            staged = needs_staging(spec, self.data_dir)
+            staged = spec.commands is None and needs_staging(spec, self.data_dir)
             cmds = self.commands(spec, python, staged)
             self._cancel = False
             self._log.clear()
             self._state = {"status": "running", "module": spec.id, "step": 0, "steps": len(cmds),
-                           "message": "Запускаю pip…", "error": None, "needs_restart": False,
-                           "staged": staged}
+                           "message": "Запускаю npm…" if spec.commands is not None else "Запускаю pip…",
+                           "error": None, "needs_restart": False, "staged": staged}
         t = threading.Thread(target=self._run, args=(spec, python, staged), daemon=True)
         t.start()
         if wait:
@@ -573,6 +612,10 @@ class Installer:
             return "Устанавливаю пакеты…"
         if low.startswith("successfully installed"):
             return "Готово"
+        if low.startswith(("added ", "changed ", "up to date")):  # npm
+            return "Пакеты Node установлены"
+        if "chrome" in low and ("download" in low or "found" in low or "ready" in low):
+            return line.strip()[:100]
         return None
 
     def _prepare_pending(self) -> None:
@@ -583,7 +626,7 @@ class Installer:
             shutil.rmtree(pend, ignore_errors=True)
         pend.mkdir(parents=True, exist_ok=True)
 
-    def _pip(self, cmds: list[list[str]]) -> Optional[str]:
+    def _pip(self, cmds: list[list[str]], fail: str = "pip завершился с ошибкой") -> Optional[str]:
         """Выполняет команды по очереди. None — успех, "cancel" — отменено, иначе текст ошибки."""
         for i, cmd in enumerate(cmds, 1):
             self._set(step=i)
@@ -610,16 +653,18 @@ class Installer:
                 if _locked_error(log_lines):
                     return "locked"
                 tail = [x for x in log_lines if "error" in x.lower()][-3:]
-                return "pip завершился с ошибкой" + (": " + " ".join(tail) if tail else "")
+                return fail + (": " + " ".join(tail) if tail else "")
         return None
 
-    def _run(self, spec: ModuleSpec, python: list[str], staged: bool) -> None:
+    def _run(self, spec: ModuleSpec, python: Optional[list[str]], staged: bool) -> None:
         try:
             Path(modules_dir(self.data_dir)).mkdir(parents=True, exist_ok=True)
+            node = spec.commands is not None
             if staged:
                 self._prepare_pending()
-            err = self._pip(self.commands(spec, python, staged))
-            if err == "locked" and not staged:
+            err = self._pip(self.commands(spec, python, staged),
+                            fail="Команда установки завершилась с ошибкой" if node else "pip завершился с ошибкой")
+            if err == "locked" and not staged and not node:
                 # pip упёрся в занятый файл в живой папке: скачиваем заново в python.pending,
                 # перенос — при перезапуске (файлы уже в кэше pip, второй раз быстро)
                 log.warning("Модули: файлы %s заняты — ставлю в %s", spec.id, pending_dir(self.data_dir))
@@ -636,12 +681,21 @@ class Installer:
             if err:
                 self._set(status="error", error=err)
                 return
+            if spec.after_install is not None:
+                spec.after_install(self.data_dir)
             if staged:
                 _write_pending_mark(self.data_dir, spec.id)
                 self._set(status="restart", message=RESTART_MESSAGE, needs_restart=True)
                 return
             importlib.invalidate_caches()
             ok, _ = _installed(spec)
+            if spec.commands is not None:  # Node-модули запускаются отдельным процессом — перезапуск не нужен
+                if ok:
+                    self._set(status="done", message="Модуль установлен", needs_restart=False)
+                else:
+                    self._set(status="error", error="Команды прошли, но модуль не найден: " +
+                              "; ".join(self.state()["log"][-2:])[:300])
+                return
             # модуль с DLL (PyTorch) надёжнее подхватывается после перезапуска ядра
             self._set(status="done", message="Модуль установлен", needs_restart=not ok or "torch" in spec.imports)
         except Exception as e:  # noqa: BLE001 — причину показываем пользователю

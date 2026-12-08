@@ -41,7 +41,8 @@ def build() -> dict:
              "/api/projects/{p1}/recordings", "/api/projects/{p1}/beats", "/api/projects/{p1}/safe",
              "/api/editor/meta", "/api/jobs", "/api/workers", "/api/translate/langs", "/api/asr", "/api/modules",
              "/api/cloud", "/api/live/status", "/api/gpu", "/api/myvoice", "/api/characters",
-             "/api/broll/status", "/api/llm/pull", "/api/auth/me"]
+             "/api/broll/status", "/api/llm/pull", "/api/auth/me", "/api/motion", "/api/motion/presets",
+             "/api/modules/motion-hyperframes", "/api/modules/motion-remotion"]
     back = {v: k for k, v in ids.items()}
     out: dict = {}
     for tpl in paths:

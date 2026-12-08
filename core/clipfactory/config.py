@@ -121,6 +121,17 @@ class MusicWebSettings(BaseModel):
     allow_noncommercial: bool = False   # CC BY-NC — только для личных роликов
 
 
+class MotionSettings(BaseModel):
+    """«Моушн»: анимированные титры, заголовок, концовка и переходы поверх ролика (модуль на Node.js).
+
+    engine — чем рисовать: HyperFrames (Apache-2.0, основной), Remotion (лицензия Remotion: бесплатно
+    для частных лиц и компаний до 3 человек) или «off». Пока модуль движка не установлен, ролики
+    собираются как раньше. browser_path — свой Chrome/Chromium/Edge, если скачанный не подходит."""
+    engine: Literal["hyperframes", "remotion", "off"] = "hyperframes"
+    browser_path: str = Field("", max_length=1000)
+    quality: Literal["draft", "standard"] = "standard"
+
+
 class UISettings(BaseModel):
     first_run_done: bool = False   # мастер первого запуска пройден или пропущен
 
@@ -133,6 +144,7 @@ class Settings(BaseModel):
     cloud: CloudSettings = CloudSettings()
     asr: AsrSettings = AsrSettings()
     music_web: MusicWebSettings = MusicWebSettings()
+    motion: MotionSettings = MotionSettings()
     ui: UISettings = UISettings()
 
 
@@ -184,7 +196,7 @@ class SettingsStore:
     def update(self, patch: dict) -> Settings:
         current = self.load()
         data = json.loads(current.model_dump_json())
-        for section in ("llm", "brand", "tts", "myvoice", "cloud", "asr", "music_web", "ui"):
+        for section in ("llm", "brand", "tts", "myvoice", "cloud", "asr", "music_web", "motion", "ui"):
             if isinstance(patch.get(section), dict):
                 incoming = dict(patch[section])
                 incoming.pop("api_key_set", None)

@@ -49,7 +49,33 @@ export interface ProjectEdit {
   broll?: BrollClip[];
   lang?: string;
   source_id?: string | null;
+  motion?: ProjectMotion;
 }
+
+/** «Моушн»: анимированные титры, хук, концовка и переходы поверх ролика (движок на Node.js). */
+export interface ProjectMotion {
+  enabled: boolean;
+  captions: "off" | "kinetic" | "highlight";
+  hook_title: boolean;
+  hook_text: string | null;
+  end_card: boolean;
+  cta_text: string | null;
+  cta_sub: string | null;
+  disclaimer: string;
+  transitions: "off" | "swipe" | "flash";
+}
+
+export const DEFAULT_MOTION: ProjectMotion = {
+  enabled: false,
+  captions: "kinetic",
+  hook_title: true,
+  hook_text: null,
+  end_card: true,
+  cta_text: null,
+  cta_sub: null,
+  disclaimer: "Ася — цифровой персонаж",
+  transitions: "swipe",
+};
 
 export type StockProvider = "pexels" | "pixabay";
 export interface BrollClip {

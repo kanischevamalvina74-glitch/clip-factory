@@ -797,6 +797,8 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                 got = word_timer.scene(wav, split_words(scene_speech(script.scenes[i])), dur)
                 if got:
                     timed[i] = got
+        from .motion.layout import report as motion_layout  # «Моушн»: раскладка для слоя поверх ролика
+        motion_layout(durations, spans, timed)
         if composer is not None:
             composer.bind(ctx, durations, voice, spans, fps, timed)
             if getattr(composer, "broll", None):

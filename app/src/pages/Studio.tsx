@@ -25,6 +25,7 @@ import { HookPanel } from "./studio/HookPanel";
 import { PlatformPanel } from "./studio/safezones";
 import { CoverPanel } from "./studio/CoverPanel";
 import { BrollPanel } from "./studio/BrollPanel";
+import { MotionPanel } from "./studio/MotionPanel";
 import "../studio.css";
 
 
@@ -603,6 +604,14 @@ export default function StudioPage({
                 onPunch={(v) => setEdit({ effects: { ...edit.effects, hook_punch: v } })}
                 beforeSuggest={flush}
                 onApply={applyHook}
+              />
+            )}
+            {panel === "motion" && doc && (
+              <MotionPanel
+                value={edit.motion}
+                firstText={doc.script.scenes[0]?.text ?? ""}
+                lastText={doc.script.scenes[doc.script.scenes.length - 1]?.text ?? ""}
+                onChange={(m) => setEdit({ motion: m })}
               />
             )}
             {panel === "templates" && (
