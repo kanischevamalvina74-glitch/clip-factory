@@ -17,13 +17,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from . import __version__
+from . import __version__, templates_lib
 from .config import ProjectAudio, ProjectLive, SettingsStore, TTSSettings, default_data_dir
 from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_connection
 from .product import PRODUCT
 from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
-from .script import TEMPLATES, Script, clean_text, generate_script, human_error, revise_script
+from .script import Script, clean_text, generate_script, human_error, revise_script
 from .hook import apply_hook, check_hook, check_script, suggest_hooks
 from . import accounts as acc
 from .blobs import is_ref as is_blob_ref
@@ -75,6 +75,7 @@ class SeriesIn(BaseModel):
     voice: Optional[str] = None
     character: Optional[dict] = None  # CharacterUse для всех роликов серии
     auto_render: bool = False
+    template_id: Optional[str] = Field(None, max_length=40)  # шаблон ролика из галереи (страница «Шаблоны»)
 
 
 class ProjectIn(BaseModel):
@@ -555,7 +556,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         if not store.get_project(pid):
             return
         try:
+            # ролик по шаблону галереи: подсказка модели и шаблоны сцен после генерации
+            tid = ((store.get_project(pid) or {}).get("edit") or {}).get("template_id")
+            g = templates_lib.get(tid) if tid else None
+            if g:
+                hint = " ".join(x for x in (templates_lib.generation_hint(g), hint) if x)
             script = generate_script(llm(), theme, length_s, variant=variant, total=total, hint=hint)
+            if g:
+                script = templates_lib.apply_to_script(g, script)
             if not store.get_project(pid):  # удалили во время генерации
                 return
             store.update_project(pid, title=script.title, script=script.model_dump(), state="draft", error=None)
@@ -715,7 +723,26 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     @app.get("/api/templates")
     def templates():
-        return [{"id": k, "description": v} for k, v in TEMPLATES.items()]
+        """Макеты сцен (все 15): базовые ИИ ставит сам, остальные — шаблоны роликов и монтаж."""
+        return templates_lib.scene_layouts()
+
+    scene_previews: dict[tuple, bytes] = {}
+
+    @app.get("/api/templates/{tid}/preview.png")
+    def scene_template_preview(tid: str, scale: float = 0.22):
+        sc = templates_lib.scene_sample(tid)
+        if sc is None:
+            raise HTTPException(404, "Нет такого макета")
+        scale = round(max(0.1, min(0.6, scale)), 2)
+        brand = settings.load().brand
+        key = (tid, scale, brand.model_dump_json())
+        png = scene_previews.get(key)
+        if png is None:
+            png = preview_png(sc, brand, scale=scale, at=min(sc.duration_s - 0.05, 3.0))
+            if len(scene_previews) > 64:
+                scene_previews.clear()
+            scene_previews[key] = png
+        return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=600"})
 
     app.include_router(library_router(settings=settings, voices=voices, myvoice=myvoice,
                                  music_lib=music_lib, data=data))
@@ -746,11 +773,16 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         char_use = None
         if body.character and body.character.get("character_id"):
             char_use = valid_use(body.character)
+        g = templates_lib.get(body.template_id) if body.template_id else None
+        if body.template_id and g is None:
+            raise HTTPException(404, "Нет такого шаблона")
         sr = store.create_series(theme, body.count, body.length_s, voice)
         audio = {"voice_id": voice} if voice else None
         for i in range(body.count):
             p = store.create_project(title=f"{theme[:60]} · {i + 1}", theme=theme, series_id=sr["id"],
                                      state="generating", audio=audio, character=char_use, length_s=body.length_s)
+            if g is not None:  # формат и субтитры шаблона — сразу, шаблоны сцен — после генерации сценария
+                store.update_project(p["id"], edit=templates_lib.apply_to_edit(g, ProjectEdit()).model_dump())
             gen_pool.submit(generate_into, p["id"], theme, body.length_s, i + 1, body.count, body.auto_render)
         return {**sr, "projects": store.list_projects(sr["id"])}
 

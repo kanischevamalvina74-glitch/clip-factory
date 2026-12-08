@@ -81,7 +81,8 @@ export const api = {
   setupDone: () => req<{ ok: boolean }>("/api/setup/done", { method: "POST" }),
   ollamaPull: (model?: string) => req<PullState>("/api/llm/pull", { method: "POST", body: json(model ? { model } : {}) }),
   ollamaPullState: () => req<PullState>("/api/llm/pull"),
-  templates: () => req<{ id: string; description: string }[]>("/api/templates"),
+  templates: () => req<{ id: string; name: string; description: string; base: boolean }[]>("/api/templates"),
+  sceneTemplatePreviewUrl: (tid: string) => `${CORE_URL}/api/templates/${tid}/preview.png?scale=0.22`,
   voices: () => req<VoicesInfo>("/api/voices"),
   downloadVoice: (id: string) => req<DownloadState>(`/api/voices/${id}/download`, { method: "POST" }),
   deleteVoice: (id: string) => req<{ ok: boolean }>(`/api/voices/${id}`, { method: "DELETE" }),
@@ -100,6 +101,7 @@ export const api = {
     voice?: string;
     character?: Partial<CharacterUse>;
     auto_render?: boolean;
+    template_id?: string;
   }) =>
     req<Series>("/api/series", { method: "POST", body: json(b) }),
   deleteSeries: (id: string) => req<{ ok: boolean; removed: number }>(`/api/series/${id}`, { method: "DELETE" }),

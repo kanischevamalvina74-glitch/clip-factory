@@ -230,7 +230,9 @@ export default function App() {
         {route.page === "settings" && (
           <SettingsPage settings={settings} onSaved={setSettings} />
         )}
-        {route.page === "templates" && <TemplatesPage />}
+        {route.page === "templates" && (
+          <TemplatesPage onCreated={() => go({ page: "series" })} />
+        )}
         {route.page === "skills" && (
           <SkillsPage onOpen={(id) => go({ page: "editor", id })} />
         )}

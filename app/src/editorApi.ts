@@ -174,6 +174,7 @@ export interface EditorMeta {
     category_name: string;
     format: FormatId | null;
     new: boolean;
+    description?: string;
   }[];
   categories: Record<string, string>;
   platforms?: PlatformZone[];
