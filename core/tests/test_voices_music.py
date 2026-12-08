@@ -293,3 +293,38 @@ def test_render_with_selected_real_voice(tmp_path):
     assert mean_volume(out, 0.2, 1.0) > -45
     wav = c.get("/api/voices/ru_RU-irina-medium/preview.wav?speed=1.1")
     assert wav.status_code == 200 and wav.content[:4] == b"RIFF"
+
+
+def test_voice_download_uses_fresh_manifest(tmp_path, fake_server):
+    """Голос переобучили в источнике: встроенные размер и md5 устарели, voices.json свежий."""
+    base, info, _ = fake_server
+    stale = VoiceInfo(info.id, info.name, info.gender, info.size - 7, "0" * 32, info.json_size - 3, "1" * 32, "")
+    urls = [af.url for af in info.files()]
+    manifest = {info.id: {"files": {
+        urls[0]: {"size_bytes": info.json_size, "md5_digest": info.md5_json},
+        urls[1]: {"size_bytes": info.size, "md5_digest": info.md5_onnx},
+    }}}
+    seen = []
+    vm = VoiceManager(tmp_path / "data", catalog=[stale], base_url=base,
+                      manifest_loader=lambda u: (seen.append(u), manifest)[1])
+    st = vm.download_sync(stale.id)
+    assert st["status"] == "done", st
+    assert seen == [base + "/voices.json"]
+    assert vm.installed(stale.id)
+
+
+def test_voice_download_manifest_unavailable_falls_back(tmp_path, fake_server):
+    base, info, _ = fake_server
+
+    def boom(url):
+        raise OSError("нет сети")
+
+    vm = VoiceManager(tmp_path / "data", catalog=[info], base_url=base, manifest_loader=boom)
+    assert vm.download_sync(info.id)["status"] == "done"
+
+
+def test_irina_catalog_matches_retrained_voice():
+    from clipfactory.voices import CATALOG
+    irina = next(v for v in CATALOG if v.id == "ru_RU-irina-medium")
+    assert (irina.size, irina.json_size) == (63221984, 6142)
+    assert irina.md5_onnx == "a7e61525daefc165af950d664ce644dd"
