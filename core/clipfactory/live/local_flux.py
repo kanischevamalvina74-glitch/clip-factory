@@ -30,7 +30,7 @@ from PIL import Image
 
 from .catalog import LiveModels
 from .local_sd import H, W, StillJob
-from .vram import Cancelled, LiveUnavailable, Quirks, free, has_nan, is_oom, load_libs
+from .vram import Cancelled, LiveUnavailable, Quirks, free, has_nan, is_oom, load_libs, raise_if_broken_libs
 
 MODEL_ID = "flux2-klein-4b-nf4"
 STEPS = 4
@@ -304,6 +304,7 @@ class LocalFlux:
                 raise
             except Exception as e:  # noqa: BLE001
                 if not is_oom(e):
+                    raise_if_broken_libs(e)
                     raise
                 last_err = e
             finally:

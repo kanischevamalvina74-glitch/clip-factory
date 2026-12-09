@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from .catalog import LiveModels
-from .vram import Cancelled, LiveUnavailable, Quirks, free, has_nan, is_oom, load_libs
+from .vram import Cancelled, LiveUnavailable, Quirks, free, has_nan, is_oom, load_libs, raise_if_broken_libs
 
 W, H = 576, 1024
 IPA_WEIGHT = "ip-adapter-plus_sd15.safetensors"
@@ -192,6 +192,7 @@ class LocalSD:
                 raise
             except Exception as e:  # noqa: BLE001
                 if not is_oom(e):
+                    raise_if_broken_libs(e)
                     raise
                 last_err = e
             finally:

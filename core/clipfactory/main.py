@@ -52,7 +52,7 @@ from .live.api import make_router as live_router
 from .live.catalog import LiveModels
 from .live.gpu import GpuCache
 from .live.pipeline import LivePipeline
-from .live.vram import Cancelled, LiveUnavailable
+from .live.vram import STALE_LIBS_MESSAGE, Cancelled, LiveUnavailable, broken_libs
 from .motion.api import make_router as motion_router
 from .motion.layout import capture as motion_capture
 from .motion.pipeline import Motion
@@ -390,11 +390,14 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                                               "исправьте причину и нажмите «Повторить».", stage="Сборка видео")
                 except Cancelled:
                     raise
-                except Exception:  # noqa: BLE001 — без стека для человека
+                except Exception as e:  # noqa: BLE001 — без стека для человека
                     log.exception("live scenes failed")
-                    store.set_job(jid, notice="«Живые сцены» не получились из-за внутренней ошибки (подробности — "
-                                              "в журнале). Ролик собран в обычном стиле. Нажмите «Повторить».",
-                                  stage="Сборка видео")
+                    if broken_libs(e):
+                        msg = f"«Живые сцены» сейчас недоступны: {STALE_LIBS_MESSAGE} Ролик собран в обычном стиле."
+                    else:
+                        msg = ("«Живые сцены» не получились из-за внутренней ошибки (подробности — в журнале). "
+                               "Ролик собран в обычном стиле. Нажмите «Повторить».")
+                    store.set_job(jid, notice=msg, stage="Сборка видео")
             timer = None
             if composer is not None and not extra:
                 timer = None if preview else word_timer(composer.edit.lang)

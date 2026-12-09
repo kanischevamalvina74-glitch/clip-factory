@@ -46,7 +46,7 @@ from PIL import Image, ImageOps
 from ..config import ProjectLive
 from ..live.local_sd import StillJob
 from ..live.prompts import COLOR_NAMES, HAIR, NEGATIVE, character_tokens, color_name
-from ..live.vram import Cancelled, LiveUnavailable
+from ..live.vram import STALE_LIBS_MESSAGE, Cancelled, LiveUnavailable, broken_libs
 
 @dataclass(frozen=True)
 class StylePreset:
@@ -555,7 +555,8 @@ class CharGen:
             self._set(jid, status="error", error=str(e), stage=None, eta_s=None,
                       notices=list(dict.fromkeys(notices)))
         except Exception as e:  # noqa: BLE001 — показываем пользователю любую причину
-            self._set(jid, status="error", error=f"Генерация не удалась: {e or type(e).__name__}", stage=None,
+            why = STALE_LIBS_MESSAGE if broken_libs(e) else (e or type(e).__name__)
+            self._set(jid, status="error", error=f"Генерация не удалась: {why}", stage=None,
                       eta_s=None, notices=list(dict.fromkeys(notices)))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)   # фото-опора и промежуточные кадры не хранятся

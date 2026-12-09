@@ -1,6 +1,6 @@
 # Необязательные зависимости для голосов Silero и «Мой голос» (только CPU).
 # Ставить так (PowerShell, в .venv ядра):
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 #   pip install -r requirements-voices.txt
 numpy>=1.26
 silero-stress>=1.5

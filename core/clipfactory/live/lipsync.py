@@ -23,7 +23,7 @@ import numpy as np
 from PIL import Image
 
 from .catalog import LiveModels
-from .vram import Cancelled, LiveUnavailable, Quirks, free, has_nan, is_oom, load_libs
+from .vram import STALE_LIBS_MESSAGE, Cancelled, LiveUnavailable, Quirks, broken_libs, free, has_nan, is_oom, load_libs
 
 SR = 16000
 AUDIO_FPS = 50
@@ -117,6 +117,8 @@ class MuseTalkLite:
             free(self.libs)
             if is_oom(e):
                 raise LipsyncFailed("Не хватило видеопамяти для MuseTalk — губы под голос пропущены.") from None
+            if broken_libs(e):
+                raise LipsyncFailed(STALE_LIBS_MESSAGE) from e
             raise
         self._m = {"unet": unet, "vae": vae, "fe": fe, "whisper": whisper,
                    "pe": positional_encoding(torch).to("cuda", dtype), "dtype": dtype, "fp32": fp32}

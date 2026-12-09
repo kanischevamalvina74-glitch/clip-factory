@@ -253,7 +253,7 @@ describe("Голоса: недостающий модуль", () => {
     );
     renderVoices();
     const cmd =
-      "python -m pip install torch --index-url https://download.pytorch.org/whl/cpu";
+      'python -m pip install "torch==2.6.0" --index-url https://download.pytorch.org/whl/cpu';
     expect((await screen.findAllByText(cmd)).length).toBe(2);
     expect(screen.queryAllByRole("button", { name: BUTTON })).toHaveLength(0);
     fireEvent.click(
