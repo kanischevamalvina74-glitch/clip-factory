@@ -246,7 +246,9 @@ export function CloudSection() {
   }
   const storage =
     st.storage === "keyring"
-      ? "в «Диспетчере учётных данных» Windows"
+      ? navigator.userAgent.includes("Linux")
+        ? "в системном хранилище ключей (Secret Service)"
+        : "в «Диспетчере учётных данных» Windows"
       : st.storage === "dpapi-file"
         ? "в зашифрованном файле (Windows DPAPI)"
         : "в локальном файле с доступом только для вас";

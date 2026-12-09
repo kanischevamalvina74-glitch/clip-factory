@@ -35,6 +35,8 @@
     "publisher": "Clip Factory",
     "copyright": "Copyright © 2026 Clip Factory",
     "shortDescription": "Вертикальные ролики из темы",
+    "category": "Video",
+    "longDescription": "Clip Factory делает вертикальные ролики 9:16 по теме: сценарий через ИИ, озвучка Piper, персонаж, монтаж и рендер на вашем компьютере.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -64,6 +66,18 @@
         "installerHooks": "nsis/hooks.nsh",
         "installerIcon": "icons/icon.ico",
         "startMenuFolder": "Clip Factory"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "ffmpeg"
+        ],
+        "section": "video",
+        "priority": "optional"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
       }
     }
   },

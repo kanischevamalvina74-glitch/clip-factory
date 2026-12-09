@@ -1,4 +1,4 @@
-//! Оболочка Clip Factory для Windows.
+//! Оболочка Clip Factory для Windows и Linux (AppImage, .deb).
 //!
 //! При запуске показывается заставка, ядро (clipfactory-core.exe, FastAPI на
 //! 127.0.0.1:8790) поднимается в отдельном потоке, оболочка ждёт ответа
@@ -8,6 +8,8 @@
 //!
 //! Журналы: %APPDATA%\ClipFactory\logs\ (desktop.log — оболочка, core.log — ядро).
 //! Папка данных: настраивается в приложении, хранится в %APPDATA%\ClipFactory\desktop.json.
+//! Linux: всё в $XDG_DATA_HOME/ClipFactory (обычно ~/.local/share/ClipFactory): данные, logs/,
+//! desktop.json — та же папка, что у ядра, запущенного из исходников.
 //!
 //! Обновления: tauri-plugin-updater. Публичный ключ и адрес latest.json задаются при сборке
 //! (CLIPFACTORY_UPDATER_PUBKEY, CLIPFACTORY_UPDATE_URL). Без ключа сборка работает, а
@@ -42,9 +44,20 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 // ---------- пути ----------
 
 /// %APPDATA%\ClipFactory — журналы и desktop.json (маленькие файлы).
+#[cfg(windows)]
 fn appdata_root() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("ClipFactory")
+}
+
+/// Linux и прочие: $XDG_DATA_HOME/ClipFactory, по умолчанию ~/.local/share/ClipFactory.
+/// Там же журналы (logs/), desktop.json и данные по умолчанию.
+#[cfg(not(windows))]
+fn appdata_root() -> PathBuf {
+    let xdg = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    xdg.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
         .unwrap_or_else(std::env::temp_dir)
         .join("ClipFactory")
 }
@@ -115,6 +128,7 @@ fn writable_dir(dir: &Path) -> bool {
 /// 2) <папка установки>\data — так данные лежат там, куда поставили программу (например, D:);
 ///    деинсталлятор Tauri удаляет только свои файлы, папку data он не трогает;
 /// 3) %LOCALAPPDATA%\ClipFactory\data, если в папку установки писать нельзя.
+#[cfg(windows)]
 fn default_data_dir() -> PathBuf {
     let legacy = appdata_root();
     if legacy.join("settings.json").is_file() {
@@ -130,6 +144,13 @@ fn default_data_dir() -> PathBuf {
         .unwrap_or_else(appdata_root)
         .join("ClipFactory")
         .join("data")
+}
+
+/// Linux: папка установки (/usr/lib/…, смонтированный AppImage) только для чтения, поэтому данные —
+/// в ~/.local/share/ClipFactory, как у ядра из исходников (clipfactory.config.default_data_dir).
+#[cfg(not(windows))]
+fn default_data_dir() -> PathBuf {
+    appdata_root()
 }
 
 fn data_dir() -> PathBuf {
@@ -198,7 +219,8 @@ fn spawn_core(app: &AppHandle) -> Result<Child, String> {
         .map_err(|e| format!("не удалось открыть журнал {}: {e}", log_path.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
 
-    // ffmpeg.exe и piper.exe лежат рядом в bin\ и piper\ — ядро находит их через PATH.
+    // ffmpeg и piper лежат рядом в bin/ и piper/ — ядро находит их через PATH. В .deb для Linux
+    // bin/ нет: там ffmpeg системный (зависимость пакета), он найдётся дальше по PATH.
     let mut paths = vec![res.join("bin"), res.join("piper")];
     if let Some(old) = std::env::var_os("PATH") {
         paths.extend(std::env::split_paths(&old));
@@ -218,7 +240,8 @@ fn spawn_core(app: &AppHandle) -> Result<Child, String> {
             .map(|p| p.join("core"))
             .find(|p| p.join("clipfactory").join("main.py").is_file())
             .ok_or_else(|| format!("не найдено ядро: нет {}", exe.display()))?;
-        let python = std::env::var("CLIPFACTORY_PYTHON").unwrap_or_else(|_| "python".into());
+        let default_python = if cfg!(windows) { "python" } else { "python3" };
+        let python = std::env::var("CLIPFACTORY_PYTHON").unwrap_or_else(|_| default_python.into());
         let mut c = Command::new(python);
         c.args(["-m", "clipfactory"]).current_dir(src);
         c
@@ -237,6 +260,19 @@ fn spawn_core(app: &AppHandle) -> Result<Child, String> {
         use std::os::windows::process::CommandExt;
         // Скрытая консоль: ядро и запущенные им ffmpeg/piper не мигают окнами cmd.
         cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Своя группа процессов: при остановке гасим ядро вместе с ffmpeg/piper (kill -- -PGID).
+        cmd.process_group(0);
+        // AppImage подставляет свои LD_LIBRARY_PATH/PYTHONHOME для оболочки; собранному ядру
+        // (у PyInstaller свои библиотеки) и системному ffmpeg они только мешают.
+        if std::env::var_os("APPIMAGE").is_some() {
+            for var in ["LD_LIBRARY_PATH", "PYTHONHOME", "PYTHONPATH"] {
+                cmd.env_remove(var);
+            }
+        }
     }
     let child = cmd.spawn().map_err(|e| format!("не удалось запустить ядро: {e}"))?;
     log(&format!("core spawned pid={} data={}", child.id(), data.display()));
@@ -258,6 +294,20 @@ fn stop_core(app: &AppHandle) {
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
+        }
+        #[cfg(unix)]
+        {
+            // Ядро запущено в своей группе (process_group(0)): SIGTERM всей группе, потом SIGKILL.
+            let group = format!("-{pid}");
+            let _ = Command::new("kill").args(["-TERM", "--", &group]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let t = Instant::now();
+            while t.elapsed() < Duration::from_secs(3) {
+                if matches!(child.try_wait(), Ok(Some(_))) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let _ = Command::new("kill").args(["-KILL", "--", &group]).stdout(Stdio::null()).stderr(Stdio::null()).status();
         }
         let _ = child.kill();
         let _ = child.wait();
@@ -382,6 +432,9 @@ fn info_value() -> Value {
         "core_log": core_log_path().display().to_string(),
         "port": PORT,
         "updates_configured": non_empty(UPDATER_PUBKEY).is_some(),
+        "os": std::env::consts::OS,
+        // Linux: обновляется сам только AppImage; .deb обновляется новым пакетом через apt.
+        "self_update": self_update_supported(),
     })
 }
 
@@ -416,7 +469,8 @@ fn set_data_dir(app: AppHandle, path: Option<String>) -> Result<Value, String> {
     if let Some(p) = &path {
         let dir = PathBuf::from(p);
         if !dir.is_absolute() {
-            return Err("Укажите полный путь, например D:\\ClipFactory\\data".into());
+            let example = if cfg!(windows) { "D:\\ClipFactory\\data" } else { "/home/user/ClipFactory" };
+            return Err(format!("Укажите полный путь, например {example}"));
         }
         if !writable_dir(&dir) {
             return Err(format!("В папку {} нельзя записывать", dir.display()));
@@ -427,7 +481,7 @@ fn set_data_dir(app: AppHandle, path: Option<String>) -> Result<Value, String> {
     restart_core(app)
 }
 
-/// Открыть папку в Проводнике: "data" — данные, "logs" — журналы.
+/// Открыть папку в Проводнике (Linux — xdg-open): "data" — данные, "logs" — журналы.
 #[tauri::command]
 fn open_folder(which: String) -> Result<(), String> {
     let dir = match which.as_str() {
@@ -444,6 +498,12 @@ fn open_folder(which: String) -> Result<(), String> {
 
 fn non_empty(v: Option<&'static str>) -> Option<&'static str> {
     v.map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// Может ли эта сборка поставить обновление сама. Windows — да (NSIS), Linux — только AppImage
+/// (переменная APPIMAGE задаётся рантаймом AppImage); .deb ставится заново через apt.
+fn self_update_supported() -> bool {
+    cfg!(windows) || cfg!(target_os = "macos") || std::env::var_os("APPIMAGE").is_some()
 }
 
 fn update_url() -> &'static str {
@@ -480,9 +540,14 @@ async fn check_update(app: AppHandle) -> Result<Value, String> {
 }
 
 /// Скачать, проверить подпись, остановить ядро и поставить обновление.
-/// Установщик NSIS сам закрывает программу и запускает новую версию.
+/// Установщик NSIS сам закрывает программу и запускает новую версию; в AppImage файл заменяется на месте.
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
+    if !self_update_supported() {
+        return Err("Пакет .deb обновляется новым пакетом: скачайте clip-factory_<версия>_amd64.deb со страницы \
+                    релизов и выполните sudo apt install ./<файл>.deb"
+            .into());
+    }
     let up = updater(&app)?;
     let Some(u) = up.check().await.map_err(|e| format!("Не удалось проверить обновления: {e}"))? else {
         return Err("Обновлений нет".into());

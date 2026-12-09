@@ -39,6 +39,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -349,7 +350,10 @@ def python_candidates() -> list[list[str]]:
         out.append([sys.executable])          # запуск из исходников: тот же интерпретатор
     if sys.platform.startswith("win"):
         out.append(["py", f"-{tag}"])         # Python Launcher с python.org
-    out += [["python"], [f"python{tag}"], ["python3"]]
+        out += [["python"], [f"python{tag}"], ["python3"]]
+    else:
+        # Linux/macOS: «python» часто нет или это другая версия; python3.12 точнее всего.
+        out += [[f"python{tag}"], ["python3"], ["python"]]
     return out
 
 
@@ -410,14 +414,20 @@ def install_instructions(spec: ModuleSpec, data_dir: Path, auto: bool = False) -
     steps_pip = _pip_steps(spec)
 
     def one(pkgs_l: list[str], extra_l: list[str], win: bool) -> str:
+        extra = (" " + " ".join(extra_l)) if extra_l else ""
+        if linux:
+            # sh: < и > — перенаправление, пробелы в пути — всё в одинарных кавычках по правилам shlex
+            pkgs = " ".join(shlex.quote(x) for x in pkgs_l)
+            return f"python{_py_tag()} -m pip install --target {shlex.quote(str(target))} {pkgs}{extra}"
         # спецификаторы версий в кавычках: в cmd.exe символы < и > — перенаправление
         pkgs = " ".join(f'"{x}"' if any(c in x for c in "<>=!") else x for x in pkgs_l)
-        extra = (" " + " ".join(extra_l)) if extra_l else ""
         if win:
             return f'py -{_py_tag()} -m pip install --target "{target}" {pkgs}{extra}'
         return f"{Path(sys.executable).name} -m pip install {pkgs}{extra}"
 
     win = frozen and sys.platform.startswith("win")
+    # Собранное ядро на Linux (AppImage/.deb): своего pip нет, как и на Windows — ставим в папку модулей.
+    linux = frozen and sys.platform.startswith("linux")
     # По одной команде на строку: « && » не работает в Windows PowerShell 5.1, а строки подряд
     # выполняются по очереди и в «Командной строке», и в PowerShell (можно вставить все сразу).
     commands = [one(p, e, win) for p, e in steps_pip]
@@ -428,6 +438,16 @@ def install_instructions(spec: ModuleSpec, data_dir: Path, auto: bool = False) -
             ("Откройте «Командную строку» или PowerShell и выполните команды ниже по очереди — каждая на своей "
              "строке (можно вставить все строки сразу — они выполнятся одна за другой)."
              if many else "Откройте «Командную строку» или PowerShell и выполните команду ниже."),
+            "Перезапустите Clip Factory — модуль появится сам.",
+        ]
+    elif linux:
+        tag = _py_tag()
+        steps = [
+            f"Нужен Python {tag} с pip. Ubuntu 24.04: sudo apt install python3-pip (python3 там уже {tag}); "
+            f"Ubuntu 22.04: sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt install python{tag} "
+            f"python{tag}-venv, затем python{tag} -m ensurepip --user. Проверка: python{tag} -m pip --version.",
+            ("Откройте терминал и выполните команды ниже по очереди (можно вставить все строки сразу)."
+             if many else "Откройте терминал и выполните команду ниже."),
             "Перезапустите Clip Factory — модуль появится сам.",
         ]
     else:

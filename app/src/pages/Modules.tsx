@@ -1,7 +1,7 @@
-// Разделы настроек для приложения на Windows: «Обновления», «Папка данных» и «Модули».
+// Разделы настроек для приложения на Windows и Linux: «Обновления», «Папка данных» и «Модули».
 // Отдельный файл, чтобы не мешать редизайну страницы настроек.
 import { useEffect, useState } from "react";
-import { desktop, isDesktop, type DesktopInfo, type UpdateCheck } from "../desktop";
+import { desktop, examplePath, isDesktop, type DesktopInfo, type UpdateCheck } from "../desktop";
 import { ModuleInstallBody, ModulePill, useModuleInstaller } from "../moduleInstall";
 import { api } from "../api";
 import type { AsrStatus } from "../types";
@@ -65,9 +65,15 @@ export function UpdatesSection() {
         </div>
       )}
       {check && !check.available && <div className="muted small">Установлена последняя версия.</div>}
+      {check?.available && info?.self_update === false && (
+        <div className="muted small">
+          Пакет .deb обновляется новым пакетом: скачайте его со страницы релизов и выполните{" "}
+          <code>sudo apt install ./clip-factory_{check.version}_amd64.deb</code>
+        </div>
+      )}
       {info?.updates_configured && (
         <div className="row gap">
-          {check?.available ? (
+          {check?.available && info.self_update !== false ? (
             <button className="btn primary" disabled={!!busy} onClick={() => void install()}>
               {busy === "install" ? "Скачиваю и ставлю…" : "Обновить и перезапустить"}
             </button>
@@ -190,9 +196,9 @@ export function DataFolderSection() {
       </div>
       <Field
         label="Своя папка"
-        hint={`Пусто — по умолчанию (${info?.default_data_dir ?? "…"}). Для маленького SSD выберите диск D:. Старые данные не переносятся сами — скопируйте папку вручную.`}
+        hint={`Пусто — по умолчанию (${info?.default_data_dir ?? "…"}). ${info?.os === "linux" ? "Можно выбрать другой диск или раздел." : "Для маленького SSD выберите диск D:."} Старые данные не переносятся сами — скопируйте папку вручную.`}
       >
-        <input value={path} placeholder="D:\ClipFactory\data" onChange={(e) => setPath(e.target.value)} />
+        <input value={path} placeholder={examplePath(info)} onChange={(e) => setPath(e.target.value)} />
       </Field>
       <div className="row gap">
         <button className="btn primary" disabled={busy} onClick={() => void apply(path.trim() || null)}>

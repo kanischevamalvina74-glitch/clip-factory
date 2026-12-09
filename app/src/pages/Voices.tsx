@@ -177,7 +177,7 @@ export default function VoicesPage({ settings, onSaved }: { settings: Settings |
         <details>
           <summary>Свой голос и путь к Piper</summary>
           <div className="stack">
-            <Field label="Путь к piper" hint="piper.exe на Windows или просто piper, если он в PATH. Без него используется пакет piper-tts">
+            <Field label="Путь к piper" hint="piper.exe на Windows, /путь/к/piper на Linux или просто piper, если он в PATH. Без него используется пакет piper-tts">
               <input value={tts.piper_path} onChange={(e) => setTts({ ...tts, piper_path: e.target.value })} />
             </Field>
             <Field
