@@ -28,13 +28,18 @@ SKIP = re.compile(r"\.(png|jpg|wav|zip)$|/preview$|/video$|/search$|/(groq|nvidi
 
 def build() -> dict:
     data = Path(tempfile.mkdtemp())
-    app = create_app(data, llm_factory=lambda: FakeLLM([]), start_worker=False)
+    # сеть ПК для «Доступ с телефона» — постоянная, чтобы файл не зависел от машины
+    net = {"hostname": "home-pc", "addresses": [{"interface": "eth0", "address": "192.168.1.10",
+                                                 "mac": "AA:BB:CC:DD:EE:FF", "broadcast": "192.168.1.255",
+                                                 "tailscale": False, "private": True}],
+           "macs": ["AA:BB:CC:DD:EE:FF"], "broadcasts": ["192.168.1.255"]}
+    app = create_app(data, llm_factory=lambda: FakeLLM([]), start_worker=False, remote_net=lambda: net)
     st = app.state.store
     sr = st.create_series("Сон", 2, 30, None)
     p1 = st.create_project(title=GOOD["title"], theme="Сон", series_id=sr["id"], script=GOOD, length_s=30)
     p2 = st.create_project(title="Как засыпать быстрее", theme="Сон", series_id=sr["id"], state="draft", length_s=30)
     ids = {p1["id"]: "p1", p2["id"]: "p2", sr["id"]: "s1"}
-    c = TestClient(app)
+    c = TestClient(app, client=("127.0.0.1", 50000))  # как окно программы на ПК («Доступ с телефона» — только с ПК)
     paths = ["/api/health", "/api/settings", "/api/setup/status", "/api/templates", "/api/voices", "/api/music",
              "/api/series", "/api/series/{s1}", "/api/series/{s1}/export", "/api/projects", "/api/projects/{p1}",
              "/api/projects/{p2}", "/api/projects/{p1}/edit", "/api/projects/{p1}/export", "/api/projects/{p1}/timeline", "/api/projects/{p1}/hook",
@@ -42,7 +47,7 @@ def build() -> dict:
              "/api/editor/meta", "/api/jobs", "/api/workers", "/api/translate/langs", "/api/asr", "/api/modules",
              "/api/cloud", "/api/live/status", "/api/gpu", "/api/myvoice", "/api/characters",
              "/api/broll/status", "/api/llm/pull", "/api/auth/me", "/api/motion", "/api/motion/presets",
-             "/api/modules/motion-hyperframes", "/api/modules/motion-remotion"]
+             "/api/modules/motion-hyperframes", "/api/modules/motion-remotion", "/api/remote"]
     back = {v: k for k, v in ids.items()}
     out: dict = {}
     for tpl in paths:

@@ -1,5 +1,6 @@
 // Связь с оболочкой Tauri (установщик Windows, AppImage и .deb для Linux). В браузере всё это просто недоступно.
 import { CORE_URL } from "./api";
+import { IS_REMOTE } from "./remote";
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -8,7 +9,8 @@ function tauriInvoke(): Invoke | null {
   return t?.core?.invoke ?? null;
 }
 
-export const isDesktop = (): boolean => tauriInvoke() !== null;
+// Android-«пульт» тоже приложение Tauri, но ядра у него нет: разделы ПК (папка данных, обновления) не показываем.
+export const isDesktop = (): boolean => tauriInvoke() !== null && !IS_REMOTE;
 
 export interface DesktopInfo {
   version: string;

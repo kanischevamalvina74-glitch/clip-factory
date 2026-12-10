@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { LLMSettings, Settings } from "../types";
 import { Field } from "../ui";
 import DesktopSettings from "./Modules";
+import { RemoteAccessSection } from "../remoteUi";
 import { CloudSection } from "../live";
 import { liveApi } from "../liveApi";
 
@@ -171,6 +172,7 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
       </div>
       {status && <div className={status.ok ? "ok-msg" : "form-error"}>{status.message}</div>}
       <CloudSection />
+      <RemoteAccessSection />
       <DesktopSettings />
     </div>
   );

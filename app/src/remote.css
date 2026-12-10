@@ -1,0 +1,28 @@
+/* Android-«пульт» и раздел «Доступ с телефона». */
+.remote-pair { max-width: 420px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; }
+.remote-pair h1 { margin: 0; }
+.remote-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.remote-wrap { display: flex; flex-direction: column; height: 100%; }
+.remote-body { flex: 1; min-height: 0; }
+.remote-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; padding-top: max(6px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; }
+.remote-bar-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-bar-msg { flex-basis: 100%; color: #f0a8a3; overflow-wrap: anywhere; }
+.remote-menu { position: absolute; right: 8px; top: 100%; z-index: 30; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 4px; }
+.remote-toast { position: fixed; left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 40; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r2); font-size: 12px; overflow-wrap: anywhere; }
+.remote-code { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.remote-qr { width: 180px; height: 180px; background: #fff; border-radius: var(--r); padding: 4px; }
+.remote-qr svg { width: 100%; height: 100%; display: block; }
+.remote-code-text { font-size: 20px; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.remote-device { padding: 4px 0; border-bottom: 1px solid var(--line-soft); }
+.remote-device .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Телефон: боковое меню — внизу экрана, строкой иконок. */
+@media (max-width: 700px) {
+  body.cf-remote .shell { flex-direction: column-reverse; }
+  body.cf-remote .sidebar { width: 100%; flex-direction: row; border-right: 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  body.cf-remote .sidebar .logo, body.cf-remote .sidebar-foot, body.cf-remote .nav-sep { display: none; }
+  body.cf-remote .sidebar nav { flex-direction: row; overflow-x: auto; padding: 4px; flex: 1; }
+  body.cf-remote .nav-item { min-width: 44px; height: 44px; }
+  body.cf-remote .main { min-height: 0; }
+  body.cf-remote .page.pad { padding: 12px; }
+}

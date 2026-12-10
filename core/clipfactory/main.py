@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import threading
@@ -42,6 +43,7 @@ from .translate import LANG_TAGS, LANGS, langs_public, translate_script
 from .editor_api import make_router as editor_router, rendered_meta
 from .library_api import make_router as library_router, require_track, require_voice
 from .setup_api import make_router as setup_router
+from . import remote as rmt
 from .character.assemble import character_svg
 from .character.model import Arm, Character, Pose, catalog_info
 from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
@@ -198,7 +200,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                live_pipeline: Optional[LivePipeline] = None, webmusic=None, stock=None,
                preview_scale: float = 0.34, ollama_pull=None, module_installer=None,
                local_whisper: Optional[LocalWhisper] = None, worker_mode: bool = False,
-               lease_s: float = LEASE_S, motion: Optional[Motion] = None) -> FastAPI:
+               lease_s: float = LEASE_S, motion: Optional[Motion] = None,
+               lan_server: Optional[rmt.LanServer] = None, remote_net=None) -> FastAPI:
     """worker_mode=True — приложение для отдельного процесса рендера (`python -m clipfactory worker`):
     не трогает незавершённые генерации процесса API и не запускает свой воркер."""
     data = Path(data_dir or default_data_dir())
@@ -259,9 +262,18 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         return make_client(s_llm, keystore.get)
 
     app = FastAPI(title="Clip Factory Core", version=__version__)
+    # «Доступ с телефона»: сервер в локальной сети и токены устройств (remote.py). Прослойка с токенами
+    # добавляется ДО CORS, чтобы оказаться внутри неё: ответ 401 телефону тоже уходит с заголовками CORS.
+    remote = rmt.RemoteAccess(data, lan_server if lan_server is not None else rmt.UvicornLan(lambda: app),
+                              **({"net": remote_net} if remote_net else {}))
+    if worker_mode:
+        remote.lan = None
+    app.state.remote = remote
+    app.add_middleware(rmt.RemoteAuthMiddleware, remote=lambda: remote)
+    origin_re = r"^(https?://(127\.0\.0\.1|localhost)(:\d+)?|tauri://localhost|https?://tauri\.localhost)$"
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"^(https?://(127\.0\.0\.1|localhost)(:\d+)?|tauri://localhost|https?://tauri\.localhost)$",
+        allow_origin_regex=origin_re,
         allow_methods=["*"], allow_headers=["*"],
     )
     app.state.store = store
@@ -619,6 +631,17 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     auth_on = acc.enabled() and not worker_mode
     accounts = acc.Accounts(store) if auth_on else None
     app.state.accounts = accounts
+    if accounts is not None:
+        remote.disabled_reason = "В веб-версии с аккаунтами доступ с телефона не нужен: откройте сайт в браузере"
+
+    def remote_video(pid: str, kind: str):
+        must(pid)
+        if kind == "preview":
+            return store.preview_path(pid)
+        path = store.video_path(pid)
+        return Path(path) if path and not is_blob_ref(path) else None
+
+    app.include_router(rmt.make_router(remote, remote_video, lambda o: re.match(origin_re, o) is not None))
     open_paths = {"/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/register", "/api/auth/logout"}
 
     def session_token(request: Request) -> Optional[str]:
@@ -1273,9 +1296,12 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 def run() -> None:
     import uvicorn
     logging.basicConfig(level=logging.INFO)
+    rmt.install_log_redaction()  # токены телефона в пути (/r/<token>/…) не попадают в журнал
     if not shutil.which("ffmpeg"):
         log.info("Системный ffmpeg не найден — будет использован imageio-ffmpeg")
-    uvicorn.run(create_app(), host="127.0.0.1", port=8790, log_level="info")
+    app = create_app()
+    app.state.remote.apply()  # «Доступ с телефона» был включён — снова слушаем сеть
+    uvicorn.run(app, host="127.0.0.1", port=8790, log_level="info")
 
 
 if __name__ == "__main__":

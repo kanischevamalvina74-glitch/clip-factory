@@ -14,10 +14,19 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-single-instance = "2"
-tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# скачивание роликов с ПК на телефон; без TLS (ядро в домашней сети/Tailscale отвечает по http) — MIT/Apache-2.0
+ureq = { version = "2.12", default-features = false }
+
+# только ПК: один экземпляр и автообновление
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+
+# только Android-«пульт»: ссылка clipfactory://pair из QR открывает приложение — MIT/Apache-2.0
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-deep-link = "2"
 
 [features]
 default = ["custom-protocol"]

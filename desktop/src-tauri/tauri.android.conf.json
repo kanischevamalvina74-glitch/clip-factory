@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "app.clipfactory.remote",
+  "build": {
+    "beforeBuildCommand": "npm --prefix ../app run build:remote",
+    "frontendDist": "../../app/dist-remote",
+    "devUrl": null
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Clip Factory",
+        "url": "index.html"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; connect-src 'self' ipc: http://ipc.localhost http: https:"
+    }
+  },
+  "bundle": {
+    "resources": null,
+    "android": {
+      "minSdkVersion": 24
+    }
+  },
+  "plugins": {
+    "updater": null,
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["clipfactory"],
+          "appLink": false
+        }
+      ]
+    }
+  }
+}

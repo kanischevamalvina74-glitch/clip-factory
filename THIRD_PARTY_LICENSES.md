@@ -15,6 +15,9 @@
 | Шрифт Montserrat | `core\_internal\clipfactory\fonts\` | SIL OFL 1.1 | https://github.com/JulietaUla/Montserrat |
 | Tauri (+ плагины single-instance, updater), WebView2 (загрузчик) | `clipfactory.exe` | MIT / Apache-2.0; WebView2 — лицензия Microsoft | https://tauri.app |
 | keyring (хранение ключей Groq/NVIDIA в «Диспетчере учётных данных») | `core\_internal\keyring\` | MIT | https://pypi.org/project/keyring/ |
+| psutil («Доступ с телефона»: MAC и широковещательный адрес для Wake-on-LAN) | `core\_internal\psutil\` | BSD-3-Clause | https://github.com/giampaolo/psutil |
+| segno (QR-код сопряжения с телефоном) | `core\_internal\segno\` | BSD-3-Clause | https://github.com/heuer/segno |
+| ureq (скачивание роликов с ПК в пульте; без TLS) | `clipfactory.exe`, APK пульта | MIT / Apache-2.0 | https://github.com/algesten/ureq |
 
 Модели «Живых сцен» (Stable Diffusion 1.5, IP-Adapter, MuseTalk и др.), PyTorch и diffusers в установщик
 не входят — они качаются по требованию; их лицензии — в `LIVE_MODELS_LICENSES.md`.
@@ -57,3 +60,20 @@ FFmpeg-сборка с H.264 (libx264) и Piper распространяются
 В **.deb** своего ffmpeg нет: пакет зависит от системного `ffmpeg` (Depends: ffmpeg), который ставит apt
 из репозитория дистрибутива под его лицензией. WebView — системный WebKitGTK 4.1 (LGPL), в пакеты не входит.
 Ключи облачных сервисов на Linux хранятся через `keyring` в Secret Service (GNOME Keyring / KWallet).
+
+## Android-«пульт» (APK)
+
+В APK только интерфейс (React) и оболочка Tauri; ядро, ffmpeg, Piper и модели в него не входят.
+
+| Компонент | Лицензия | Источник |
+|---|---|---|
+| Tauri 2 (Android: wry, tao, tauri-android) | MIT / Apache-2.0 | https://tauri.app |
+| tauri-plugin-deep-link (ссылка `clipfactory://pair` из QR) | MIT / Apache-2.0 | https://github.com/tauri-apps/plugins-workspace |
+| ureq | MIT / Apache-2.0 | https://github.com/algesten/ureq |
+| React, React DOM | MIT | https://react.dev |
+| Шрифт Inter (@fontsource-variable/inter) | SIL OFL 1.1 | https://github.com/rsms/inter |
+| AndroidX (из шаблона Tauri) | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+
+Плагин Tauri для сканирования QR (`barcode-scanner`) **не используется**: на Android он тянет закрытую
+библиотеку Google ML Kit (`play-services-mlkit-barcode-scanning`). QR читает системная камера телефона.
+
