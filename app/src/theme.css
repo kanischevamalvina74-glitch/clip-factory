@@ -310,3 +310,7 @@ details.tech[open] > summary { margin-bottom: 4px; }
 .module-card .card-title { font-size: 15px; white-space: normal; }
 .bar.indeterminate > div { width: 35%; animation: cf-indet 1.4s ease-in-out infinite; }
 @keyframes cf-indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+/* плашка статуса поверх превью — читается на любом кадре и в любой теме */
+.thumb .pill { background: rgba(12, 8, 24, 0.72); color: #fff; border-color: rgba(255, 255, 255, 0.18); backdrop-filter: blur(4px); }
+.thumb .pill-done { color: #6ee7b7; }
+.thumb .pill-error { color: #fda4af; }
