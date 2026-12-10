@@ -1,4 +1,4 @@
-// Связь с оболочкой Tauri (установщик Windows). В браузере всё это просто недоступно.
+// Связь с оболочкой Tauri (установщик Windows, AppImage и .deb для Linux). В браузере всё это просто недоступно.
 import { CORE_URL } from "./api";
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -20,6 +20,15 @@ export interface DesktopInfo {
   port: number;
   /** В сборку зашит ключ подписи обновлений. */
   updates_configured?: boolean;
+  /** Система оболочки: "windows", "linux", "macos" (старые сборки поле не присылают). */
+  os?: string;
+  /** Может ли сборка поставить обновление сама: Windows и AppImage — да, .deb — нет (обновляется через apt). */
+  self_update?: boolean;
+}
+
+/** Пример пути для поля «Своя папка» под систему оболочки. */
+export function examplePath(info: DesktopInfo | null): string {
+  return info?.os === "linux" ? "/home/user/ClipFactory" : "D:\\ClipFactory\\data";
 }
 
 export interface UpdateCheck {
@@ -32,7 +41,7 @@ export interface UpdateCheck {
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const inv = tauriInvoke();
-  if (!inv) throw new Error("Доступно только в приложении для Windows");
+  if (!inv) throw new Error("Доступно только в приложении Clip Factory (Windows или Linux)");
   try {
     return (await inv(cmd, args)) as T;
   } catch (e) {

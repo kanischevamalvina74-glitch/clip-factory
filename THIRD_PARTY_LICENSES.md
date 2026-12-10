@@ -1,4 +1,4 @@
-# Сторонние компоненты установщика Windows
+# Сторонние компоненты установщика Windows и пакетов Linux
 
 Установщик Clip Factory кладёт рядом с программой несколько сторонних частей. Тексты лицензий
 копируются при сборке в папку `licenses\` внутри папки установки.
@@ -6,6 +6,7 @@
 | Компонент | Где лежит после установки | Лицензия | Источник |
 |---|---|---|---|
 | **FFmpeg** 8.1 (сборка BtbN, win64, GPL, static) | `bin\ffmpeg.exe` | GNU GPL v3 (сборка включает libx264 и другие GPL-библиотеки) | https://github.com/BtbN/FFmpeg-Builds, исходники: https://ffmpeg.org/download.html |
+| **FFmpeg** 8.1 (сборка BtbN, linux64, GPL, static; только в AppImage) | `bin/ffmpeg` | GNU GPL v3 (как и сборка для Windows) | https://github.com/BtbN/FFmpeg-Builds, исходники: https://ffmpeg.org/download.html |
 | **Piper** (`piper-tts` 1.9.0) с onnxruntime и espeak-ng | `piper\piper.exe`, `piper\_internal\` | GNU GPL v3 (Piper, espeak-ng); onnxruntime — MIT | https://github.com/OHF-Voice/piper1-gpl, https://pypi.org/project/piper-tts/ |
 | Python 3.12 и пакеты ядра (FastAPI, Starlette, Uvicorn, Pydantic, Pillow, httpx) | `core\_internal\` | PSF, MIT, BSD, HPND (Pillow) | https://www.python.org, https://pypi.org |
 | OpenCV (`opencv-python-headless`) | `core\_internal\cv2\` | Apache-2.0 (+ лицензии сторонних частей в `cv2\LICENSE-3RD-PARTY.txt`) | https://github.com/opencv/opencv-python |
@@ -48,3 +49,11 @@ FFmpeg-сборка с H.264 (libx264) и Piper распространяются
   - Шаблоны «Моушн» (`core/clipfactory/motion/templates.py`, `motion/remotion_project/`) написаны для Clip Factory.
   - «Пресеты моушна» (remotion-dev/skills, delphi-ai/animate-skill) **без лицензии**: в репозиторий не входят;
     программа по явному согласию скачивает их только в папку данных пользователя для личного использования.
+
+## Linux (AppImage и .deb)
+
+Раскладка та же, только без `.exe` и с прямыми слешами: `core/clipfactory-core`, `piper/piper`, `licenses/`.
+В **AppImage** лежит статический `bin/ffmpeg` (BtbN linux64, GPLv3, отдельная программа — как на Windows).
+В **.deb** своего ffmpeg нет: пакет зависит от системного `ffmpeg` (Depends: ffmpeg), который ставит apt
+из репозитория дистрибутива под его лицензией. WebView — системный WebKitGTK 4.1 (LGPL), в пакеты не входит.
+Ключи облачных сервисов на Linux хранятся через `keyring` в Secret Service (GNOME Keyring / KWallet).

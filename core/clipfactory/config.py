@@ -28,8 +28,14 @@ def default_data_dir() -> Path:
         return Path(base) / "ClipFactory"
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "ClipFactory"
+    # Linux: ~/.local/share/ClipFactory — та же папка, что у оболочки (AppImage/.deb). Раньше ядро
+    # из исходников писало в ~/.local/share/clip-factory: если там уже есть данные, а новой папки нет,
+    # остаёмся на старой, чтобы ничего не потерять.
     xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(xdg) / "clip-factory"
+    new, legacy = Path(xdg) / "ClipFactory", Path(xdg) / "clip-factory"
+    if not (new / "settings.json").is_file() and (legacy / "settings.json").is_file():
+        return legacy
+    return new
 
 
 class LLMSettings(BaseModel):

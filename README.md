@@ -104,6 +104,53 @@
   `pip install --no-deps -r packaging/requirements-desktop-nodeps.txt`, `python packaging/build_core.py --ffmpeg`, `cd app && npm ci && npm run build`,
   `cd desktop && npm ci && npx tauri build --bundles nsis`. Лицензии сторонних частей — [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
+## Установка на Linux
+
+Пакеты для Linux x86_64 собирает GitHub Actions (workflow «Linux packages», Ubuntu 22.04): последний зелёный
+запуск → **Artifacts** → `clip-factory-linux-packages`, а после релиза — файлы релиза на GitHub.
+Нужна система не старше Ubuntu 22.04 / Debian 12 (WebKitGTK 4.1). *Workflow пока ни разу не запускался
+(GitHub Actions на аккаунте остановлены из-за оплаты), поэтому пакеты ещё не проверены вживую.*
+
+**AppImage** — один файл, ставить ничего не нужно, ffmpeg внутри:
+
+```bash
+chmod +x ClipFactory_0.1.0_amd64.AppImage
+./ClipFactory_0.1.0_amd64.AppImage
+```
+
+Для запуска нужен FUSE 2: `sudo apt install libfuse2` (Ubuntu 24.04: `libfuse2t64`). Без него можно так:
+`./ClipFactory_0.1.0_amd64.AppImage --appimage-extract-and-run`. Обновления ставятся из приложения
+(«Настройки» → «Обновления»): файл AppImage заменяется на новый на месте, поэтому держите его в папке,
+куда у вас есть право записи (например, `~/Applications`).
+
+**.deb** (Ubuntu, Debian, Mint):
+
+```bash
+sudo apt install ./clip-factory_0.1.0_amd64.deb
+```
+
+apt сам поставит зависимости: WebKitGTK и **системный ffmpeg** (в .deb своего ffmpeg нет). Программа
+появится в меню как «Clip Factory», из терминала — `clipfactory`. Новая версия ставится тем же
+`sudo apt install ./<новый файл>.deb`; кнопка «Обновить» в приложении для .deb не скачивает пакет,
+а подсказывает эту команду. Удаление: `sudo apt remove clip-factory` (имя пакета покажет
+`dpkg -l | grep -i clip`).
+
+Что внутри обоих пакетов: ядро (Python не нужен), **Piper** для озвучки и OpenCV для персонажа по фото.
+**Ollama** ставится отдельно (`curl -fsSL https://ollama.com/install.sh | sh`), либо в «Настройках» выберите
+OpenAI-совместимый API.
+
+- **Папка данных** (проекты, ролики, голоса, музыка, модули, настройки): `~/.local/share/ClipFactory`
+  (точнее, `$XDG_DATA_HOME/ClipFactory`). Меняется в «Настройки» → «Папка данных». Удаление пакета её не трогает.
+- **Журналы**: `~/.local/share/ClipFactory/logs` (`desktop.log` — оболочка, `core.log` — ядро); кнопка «Журналы»
+  в настройках открывает папку через `xdg-open`.
+- **Модули** (PyTorch, «Живые сцены» и др.): кнопкой «Установить» — если в системе есть Python 3.12 с pip
+  (Ubuntu 24.04: `sudo apt install python3-pip`; Ubuntu 22.04: Python 3.12 из `ppa:deadsnakes/ppa`, затем
+  `python3.12 -m ensurepip --user`). Иначе раздел «Модули» покажет команды `python3.12 -m pip install --target …`
+  для терминала. Модули ставятся в папку данных, системный Python не меняется.
+- **Ключи облачных сервисов** хранятся в системном хранилище (GNOME Keyring / KWallet через Secret Service),
+  а если его нет — в зашифрованном файле в папке данных с доступом только для вас.
+- При закрытии окна ядро завершается вместе с запущенными им ffmpeg и Piper.
+
 ## Установка из исходников (Windows)
 
 1. **Python 3.11+** — https://www.python.org/downloads/ (при установке отметьте «Add python.exe to PATH»).
@@ -123,6 +170,55 @@
    ```
    Голоса скачиваются в разделе «Голоса» (см. ниже). Если пакет не стоит, можно указать путь к
    `piper.exe` из https://github.com/rhasspy/piper/releases.
+
+## Запуск из исходников на Linux
+
+Команды — для Ubuntu 22.04/24.04; на чистой системе они не проверялись.
+
+1. Системные пакеты:
+   ```bash
+   sudo apt install python3 python3-venv python3-pip ffmpeg git
+   ```
+   Нужен Python 3.11+ (в Ubuntu 22.04 — 3.10: поставьте `python3.12 python3.12-venv` из `ppa:deadsnakes/ppa`).
+   Node.js 20+ — с https://nodejs.org или через `nvm` (в apt Ubuntu 22.04 он слишком старый).
+2. **Ollama**: `curl -fsSL https://ollama.com/install.sh | sh`, затем `ollama pull qwen2.5:7b`.
+3. Ядро (терминал №1):
+   ```bash
+   cd core
+   python3 -m venv .venv
+   . .venv/bin/activate
+   pip install -r requirements.txt
+   pip install piper-tts      # озвучка Piper, по желанию
+   python -m clipfactory
+   ```
+   Данные — в `~/.local/share/ClipFactory` (та же папка, что у AppImage/.deb; если от старых версий осталась
+   `~/.local/share/clip-factory` с данными, ядро продолжит работать с ней). Сменить — переменной `CLIPFACTORY_DATA`.
+4. Интерфейс (терминал №2):
+   ```bash
+   cd app
+   npm install
+   npm run dev
+   ```
+   Откройте http://127.0.0.1:5180.
+5. Оболочка Tauri из исходников (по желанию). Нужны Rust (https://rustup.rs) и
+   ```bash
+   sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+     libayatana-appindicator3-dev librsvg2-dev
+   ```
+   При запущенном `npm run dev` в `app/`: `cd desktop && npm ci && CLIPFACTORY_PYTHON=$PWD/../core/.venv/bin/python npx tauri dev`
+   — оболочка сама поднимет ядро из `core/`.
+6. Собрать пакеты локально (x86_64):
+   ```bash
+   pip install -r core/requirements.txt -r packaging/requirements-desktop.txt
+   pip install --no-deps -r packaging/requirements-desktop-nodeps.txt
+   python packaging/build_core.py --ffmpeg      # ядро, Piper и статический ffmpeg (для AppImage)
+   python packaging/smoke_test.py               # проверка собранного
+   (cd app && npm ci && npm run build)
+   cd desktop && npm ci
+   npx tauri build --bundles deb --config linux-deb.conf.json   # .deb без своего ffmpeg
+   NO_STRIP=true npx tauri build --bundles appimage             # AppImage с ffmpeg
+   ```
+   Пакеты появятся в `desktop/src-tauri/target/release/bundle/{deb,appimage}/`.
 
 ## Голоса
 
@@ -339,7 +435,7 @@ pip install -r requirements.txt
 python -m clipfactory
 ```
 
-Ядро слушает `http://127.0.0.1:8790` (только локально). Данные — в `%APPDATA%\ClipFactory`
+Ядро слушает `http://127.0.0.1:8790` (только локально). Данные — в `%APPDATA%\ClipFactory` (на Linux — `~/.local/share/ClipFactory`)
 (настройки, база, рендеры, загруженные файлы). Папку можно сменить переменной `CLIPFACTORY_DATA`.
 
 Рендер сам выбирает аппаратный кодек (NVIDIA NVENC, Intel QSV, AMD AMF, macOS VideoToolbox), если он есть
