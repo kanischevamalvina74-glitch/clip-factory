@@ -24,7 +24,7 @@ import type {
   AuthMe,
   AuthUser,
 } from "./types";
-import { remoteCoreUrl } from "./remote";
+import { IS_REMOTE, remoteCoreUrl } from "./remote";
 
 // Android-«пульт» ходит к ядру на ПК (адрес и токен из сопряжения), остальные сборки — к локальному ядру.
 export const CORE_URL: string =
@@ -38,7 +38,11 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       headers: init?.body instanceof FormData ? init?.headers : { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new Error("Ядро не запущено: запустите core (python -m clipfactory)");
+    throw new Error(
+      IS_REMOTE
+        ? "ПК не отвечает: он спит или телефон не в той сети. Нажмите «Разбудить ПК» вверху"
+        : "Ядро не запущено: запустите core (python -m clipfactory)",
+    );
   }
   if (!r.ok) {
     let msg = `${r.status}`;

@@ -72,9 +72,12 @@ pub fn download_file(app: AppHandle, url: String, file_name: String) -> Result<S
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("Скачивать можно только с компьютера по http".into());
     }
-    let resp = ureq::get(&url)
+    let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(60))
+        .build();
+    let resp = agent
+        .get(&url)
         .call()
         .map_err(|e| match e {
             ureq::Error::Status(code, _) => format!("Компьютер ответил {code}"),

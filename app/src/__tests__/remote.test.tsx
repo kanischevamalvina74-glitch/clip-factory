@@ -79,7 +79,8 @@ describe("разбор сопряжения", () => {
 
 describe("сопряжение по сети", () => {
   it("первый адрес недоступен — берёт второй и сохраняет токен", async () => {
-    const f = vi.fn(async (url: string) => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) => {
+      void _init;
       if (url.startsWith("http://192.168.1.10")) throw new TypeError("network");
       if (url.endsWith("/api/remote/pair")) return json({ token: "cfr_new", device: { id: "dev" } });
       if (url.endsWith("/api/remote/me")) return json({ macs: ["11:22:33:44:55:66"], broadcasts: ["10.0.0.255"], hostname: "pc" });
@@ -91,7 +92,7 @@ describe("сопряжение по сети", () => {
     expect(p.token).toBe("cfr_new");
     expect(p.macs).toEqual(["11:22:33:44:55:66"]);
     expect(loadPairing()?.token).toBe("cfr_new");
-    const body = JSON.parse((f.mock.calls.find((c) => String(c[0]).endsWith("/pair"))![1] as RequestInit).body as string);
+    const body = JSON.parse(f.mock.calls.find((c) => String(c[0]).endsWith("/pair"))![1]!.body as string);
     expect(body).toEqual({ code: "ABCD2345", name: "Pixel" });
   });
 
