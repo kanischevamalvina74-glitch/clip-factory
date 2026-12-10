@@ -10,3 +10,5 @@ imageio-ffmpeg>=0.5
 numpy>=1.26
 opencv-python-headless>=4.8,<5
 keyring>=25
+psutil>=5.9  # «Доступ с телефона»: MAC и широковещательный адрес для Wake-on-LAN (BSD-3-Clause)
+segno>=1.6   # QR-код сопряжения с телефоном (BSD-3-Clause, без зависимостей)

@@ -21,7 +21,7 @@ for _pkg in ("silero_stress", "cv2", "keyring"):  # cv2: каскады Хаар
     datas += _d
     binaries += _b
     hiddenimports += _h
-hiddenimports += ["cv2", "numpy"]
+hiddenimports += ["cv2", "numpy", "psutil", "segno"]  # psutil, segno — «Доступ с телефона»
 # Данные пакета (шрифты, каталоги) берём прямо из исходников: все не-.py файлы.
 for f in (CORE / "clipfactory").rglob("*"):
     if f.is_file() and f.suffix not in (".py", ".pyc") and "__pycache__" not in f.parts:
