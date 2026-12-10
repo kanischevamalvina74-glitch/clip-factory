@@ -221,6 +221,19 @@ export function DataFolderSection() {
   );
 }
 
+/** Понятные названия и одна строка «что даёт и что нужно» для известных модулей; технические подробности — под «Подробнее». */
+const FRIENDLY: Record<string, { title: string; line: string }> = {
+  torch: { title: "Нейросетевые голоса", line: "Голоса Silero и «Мой голос». Работает на процессоре, ≈1 ГБ." },
+  whisper: { title: "Точные субтитры", line: "Распознаёт речь на компьютере, без интернета. ≈120 МБ + модель до 465 МБ." },
+  live: {
+    title: "Живые сцены",
+    line: "Кадры рисует видеокарта NVIDIA — нужна видеокарта от 4 ГБ. ≈3 ГБ + модели ≈4–5 ГБ.",
+  },
+  "live-hq": { title: "Живые сцены — высокое качество", line: "Красивее, но медленнее. Нужен модуль «Живые сцены», ≈5 ГБ." },
+  "motion-hyperframes": { title: "Анимированные вставки", line: "Моушн-графика в роликах (HyperFrames). ≈250 МБ с браузером." },
+  "motion-remotion": { title: "Анимированные вставки (Remotion)", line: "Другой движок моушн-графики. ≈350 МБ с браузером." },
+};
+
 export function ModulesSection() {
   const ctl = useModuleInstaller();
   const { st, err } = ctl;
@@ -232,26 +245,41 @@ export function ModulesSection() {
         Тяжёлые дополнения не входят в установщик и ставятся отдельно. Папка модулей: {st?.modules_dir ?? "…"}
       </div>
       {err && <div className="form-error">{err}</div>}
-      {st?.modules.map((m) => (
-        <div key={m.id} className="card" style={{ marginTop: 8 }}>
-          <div className="card-body">
-            <div className="row gap" style={{ justifyContent: "space-between" }}>
-              <span className="card-title">{m.name}</span>
-              <ModulePill m={m} inst={ctl.inst} />
-            </div>
-            <div className="card-meta">
-              {m.purpose}
-              {m.size_hint ? ` · ${m.size_hint}` : ""}
-            </div>
-            {m.notes?.map((n) => (
-              <div key={n} className="faint small">
-                {n}
+      {st?.modules.map((m) => {
+        const f = FRIENDLY[m.id];
+        return (
+          <div key={m.id} className="card module-card" style={{ marginTop: 8 }}>
+            <div className="card-body">
+              <div className="row gap" style={{ justifyContent: "space-between" }}>
+                <span className="card-title">{f?.title ?? m.name}</span>
+                <ModulePill m={m} inst={ctl.inst} />
               </div>
-            ))}
-            <ModuleInstallBody m={m} ctl={ctl} showError={false} />
+              <div className="muted">{f?.line ?? `${m.purpose}${m.size_hint ? ` · ${m.size_hint}` : ""}`}</div>
+              {f && (
+                <details className="tech">
+                  <summary>Подробнее</summary>
+                  <div className="faint small">
+                    {m.name}. {m.purpose}
+                    {m.size_hint ? ` · ${m.size_hint}` : ""}
+                  </div>
+                  {m.notes?.map((n) => (
+                    <div key={n} className="faint small">
+                      {n}
+                    </div>
+                  ))}
+                </details>
+              )}
+              {!f &&
+                m.notes?.map((n) => (
+                  <div key={n} className="faint small">
+                    {n}
+                  </div>
+                ))}
+              <ModuleInstallBody m={m} ctl={ctl} showError={false} />
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       <div className="row gap" style={{ marginTop: 8 }}>
         <button className="btn ghost small" onClick={() => void ctl.load(true)}>
           Проверить снова

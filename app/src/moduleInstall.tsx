@@ -271,7 +271,7 @@ export function ModuleInstallActions({
           onClick={() => void ctl.install(m.id)}
         >
           Установить{withName ? ` ${m.name}` : ""}
-          {m.size_hint ? ` (${m.size_hint})` : ""}
+          {m.size_hint ? ` (${shortSize(m.size_hint)})` : ""}
         </button>
         {running && inst?.module === m.id && (
           <button className="btn small ghost" onClick={() => void ctl.cancel()}>
@@ -403,4 +403,9 @@ export function modulesFor(
   return (
     st?.modules.filter((m) => m.used_by.some((u) => u.includes(feature))) ?? []
   );
+}
+
+/** Короткий размер для кнопки: «≈3 ГБ (PyTorch с CUDA) + веса…» → «≈3 ГБ». Полный — в описании модуля. */
+export function shortSize(hint: string): string {
+  return hint.split(/\s\+\s|\s\(/)[0].trim();
 }
