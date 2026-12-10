@@ -106,6 +106,11 @@ def _trash_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "modules" / "python.old"
 
 
+# Одна версия PyTorch на всю программу: CPU-модуль и «Живые сцены» (CUDA 12.4) ставят одну и ту же,
+# иначе в папке модулей встречаются файлы одной версии и метаданные другой (см. heal_dist_info).
+# 2.6.0 — последняя сборка под CUDA 12.4 (GTX 16xx); Silero и «Мой голос» с ней работают.
+TORCH_VERSION = "2.6.0"
+
 # Признак того, что установка в pending прошла до конца; внутри — id модулей.
 PENDING_MARK = ".cf-complete"
 # Общие папки pip --target (скрипты, данные): их содержимое сливается, а не заменяется целиком.
@@ -278,6 +283,143 @@ def apply_pending(data_dir: Path) -> dict:
     return out
 
 
+# ---------- лишние метаданные (*.dist-info) ----------
+# pip install --target --upgrade заменяет папки пакетов, но *.dist-info старой версии с другим именем
+# («torch-2.10.0+cpu.dist-info» рядом с новым «torch-2.6.0+cu124.dist-info») оставляет. Тогда
+# importlib.metadata видит обе версии и берёт первую по алфавиту: transformers решает, что torch ≥ 2.9,
+# и падает на «cannot import name 'AuxRequest'». Поэтому после каждой установки и при запуске ядра
+# для каждого дистрибутива остаётся одна запись метаданных — та, что совпадает с файлами пакета.
+
+_VERSION_RE = re.compile(r"""^__version__\s*(?::\s*str\s*)?=\s*['"]([^'"]+)['"]""", re.M)
+
+
+def _read_head(path: Path, limit: int = 65536) -> str:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read(limit)
+    except OSError:
+        return ""
+
+
+def _dist_version(d: Path) -> Optional[str]:
+    """Версия из METADATA (PKG-INFO у egg-info), иначе из имени папки «torch-2.6.0+cu124.dist-info»."""
+    meta = d / ("PKG-INFO" if d.name.lower().endswith(".egg-info") else "METADATA")
+    for line in _read_head(meta).splitlines():
+        if line.lower().startswith("version:"):
+            return line.split(":", 1)[1].strip() or None
+        if not line.strip():
+            break  # заголовки кончились
+    base = d.name.rsplit(".", 1)[0]
+    parts = base.split("-")
+    return parts[1] if len(parts) > 1 else None
+
+
+def _code_version(root: Path, key: str, dists: list[Path]) -> Optional[str]:
+    """__version__ из файлов самого пакета (torch/version.py, transformers/__init__.py…). None — не нашлась."""
+    names = [key]
+    for d in dists:
+        for line in _read_head(d / "top_level.txt").splitlines():
+            n = line.strip().replace("/", ".").split(".", 1)[0]
+            if n and n not in names:
+                names.append(n)
+    for n in names:
+        for f in (root / n / "version.py", root / n / "_version.py", root / n / "__init__.py"):
+            m = _VERSION_RE.search(_read_head(f))
+            if m:
+                return m.group(1).strip()
+    return None
+
+
+def _dist_groups(root: Path) -> dict[str, list[Path]]:
+    groups: dict[str, list[Path]] = {}
+    try:
+        items = list(root.iterdir())
+    except OSError:
+        return groups
+    for x in items:
+        key = _dist_key(x.name)
+        if key and x.is_dir():
+            groups.setdefault(key, []).append(x)
+    return groups
+
+
+def _stat_key(p: Path) -> tuple:
+    try:
+        st = p.stat()
+        return (st.st_mtime_ns, st.st_ino)
+    except OSError:
+        return ()
+
+
+def dist_snapshot(root: Path) -> dict[str, tuple]:
+    """Записи *.dist-info / *.egg-info в папке и их «отпечаток» (время изменения, inode) — до установки."""
+    return {d.name: _stat_key(d) for ds in _dist_groups(root).values() for d in ds}
+
+
+def stale_dist_info(root: Path, fresh: Optional[set[str]] = None) -> list[Path]:
+    """Лишние записи метаданных: у дистрибутива их несколько — остаётся одна.
+
+    Какая остаётся: (1) та, чья версия совпадает с __version__ в файлах пакета (для torch — torch/version.py);
+    (2) иначе — записанная этой установкой (fresh: имена новых или переписанных записей);
+    (3) иначе — самая новая по времени изменения.
+    """
+    out: list[Path] = []
+    for key, ds in sorted(_dist_groups(root).items()):
+        if len(ds) < 2:
+            continue
+        keep: list[Path] = []
+        code = _code_version(root, key, ds)
+        if code:
+            low = code.lower()
+            keep = [d for d in ds if (_dist_version(d) or "").lower() == low]
+            if not keep:  # 2.6.0+cu124 в файлах и 2.6.0 в метаданных — сравниваем без локальной метки
+                pub = low.split("+", 1)[0]
+                keep = [d for d in ds if (_dist_version(d) or "").lower().split("+", 1)[0] == pub]
+        if not keep and fresh:
+            keep = [d for d in ds if d.name in fresh]
+        newest = max(keep or ds, key=lambda d: (_stat_key(d)[:1] or (0,), d.name))
+        out += [d for d in ds if d != newest]
+    return out
+
+
+def prune_dist_info(root: Path, trash: Optional[Path] = None, fresh: Optional[set[str]] = None) -> list[str]:
+    """Убирает лишние *.dist-info из папки root. trash — корзина (для живой папки modules/python):
+    записи переносятся туда и сразу удаляются, а если не удалились — разберутся при следующем запуске.
+    Без trash (python.pending) — удаляются сразу. Возвращает имена убранных записей."""
+    stale = stale_dist_info(root, fresh)
+    if not stale:
+        return []
+    removed: list[str] = []
+    batch = trash / (time.strftime("%Y%m%d-%H%M%S") + "-meta") if trash is not None else None
+    for d in stale:
+        try:
+            if batch is not None:
+                batch.mkdir(parents=True, exist_ok=True)
+                os.replace(d, batch / d.name)
+            else:
+                _rm(d)
+            removed.append(d.name)
+        except OSError as e:
+            log.warning("Модули: не удалось убрать лишние метаданные %s: %s", d.name, e)
+    if batch is not None:
+        shutil.rmtree(batch, ignore_errors=True)
+        try:
+            batch.parent.rmdir()  # пустая корзина не нужна
+        except OSError:
+            pass
+    if removed:
+        log.warning("Модули: убраны устаревшие метаданные пакетов в %s: %s", root, ", ".join(removed))
+    return removed
+
+
+def heal_dist_info(data_dir: Path) -> list[str]:
+    """При запуске ядра: в modules/python у каждого дистрибутива одна запись *.dist-info (см. выше)."""
+    live = modules_dir(data_dir)
+    if not live.is_dir():
+        return []
+    return prune_dist_info(live, _trash_dir(data_dir))
+
+
 def ensure_on_path(data_dir: Path, apply_pending_install: bool = True) -> Path:
     """Создаёт папку модулей и добавляет её в sys.path (в конец: встроенные пакеты важнее).
 
@@ -290,6 +432,10 @@ def ensure_on_path(data_dir: Path, apply_pending_install: bool = True) -> Path:
             apply_pending(data_dir)
         except Exception as e:  # noqa: BLE001 — старт ядра важнее, перенос повторится в следующий раз
             log.error("Модули: перенос отложенной установки не удался: %s", e)
+        try:
+            heal_dist_info(data_dir)  # до импорта torch: transformers читает версию torch из метаданных
+        except Exception as e:  # noqa: BLE001 — старт ядра важнее
+            log.error("Модули: не удалось проверить метаданные пакетов: %s", e)
     try:
         d.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -527,6 +673,16 @@ def needs_staging(spec: ModuleSpec, data_dir: Path) -> bool:
     return sys.platform.startswith("win") and bool(_loaded_from(live))
 
 
+def _target_of(cmd: Sequence[str]) -> Optional[Path]:
+    """Папка из «pip install --target <папка>»; None — у команды её нет (npm и т. п.)."""
+    args = list(cmd)
+    if "--target" in args:
+        i = args.index("--target")
+        if i + 1 < len(args):
+            return Path(args[i + 1])
+    return None
+
+
 def _locked_error(lines: list[str]) -> bool:
     """pip не смог заменить занятый файл (Windows)."""
     pat = ("permissionerror", "winerror 5", "winerror 32", "отказано в доступе", "access is denied",
@@ -630,6 +786,8 @@ class Installer:
         """Выполняет команды по очереди. None — успех, "cancel" — отменено, иначе текст ошибки."""
         for i, cmd in enumerate(cmds, 1):
             self._set(step=i)
+            target = _target_of(cmd)
+            before = dist_snapshot(target) if target is not None else {}
             proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                encoding="utf-8", errors="replace", **_no_window())
             with self._lock:
@@ -654,7 +812,22 @@ class Installer:
                     return "locked"
                 tail = [x for x in log_lines if "error" in x.lower()][-3:]
                 return fail + (": " + " ".join(tail) if tail else "")
+            if target is not None:
+                self._prune(target, before)
         return None
+
+    def _prune(self, target: Path, before: dict[str, tuple]) -> None:
+        """После шага pip --target: убрать метаданные прежних версий, которые pip оставил рядом с новыми."""
+        try:
+            fresh = {n for n, st in dist_snapshot(target).items() if before.get(n) != st}
+            live = target == modules_dir(self.data_dir)
+            removed = prune_dist_info(target, _trash_dir(self.data_dir) if live else None, fresh)
+        except Exception as e:  # noqa: BLE001 — уборка не должна ломать установку; доделает запуск ядра
+            log.warning("Модули: не удалось убрать лишние метаданные в %s: %s", target, e)
+            return
+        if removed:
+            with self._lock:
+                self._log.append("Убраны метаданные прежних версий: " + ", ".join(removed))
 
     def _run(self, spec: ModuleSpec, python: Optional[list[str]], staged: bool) -> None:
         try:
@@ -773,7 +946,9 @@ register_module(ModuleSpec(
     name="PyTorch (CPU)",
     purpose="Нейросетевые голоса Silero (с ударениями silero-stress) и «Мой голос» (перенос тембра OpenVoice)",
     imports=["torch"],
-    pip=["torch"],
+    # версия закреплена та же, что у «Живых сцен» (TORCH_VERSION): без неё pip ставил последнюю CPU-сборку
+    # (2.9+), и после «Живых сцен» метаданные двух версий torch путали transformers
+    pip=[f"torch=={TORCH_VERSION}"],
     pip_extra_args=["--index-url", "https://download.pytorch.org/whl/cpu"],
     size_hint="≈1 ГБ",
     used_by=["Голоса Silero", "Мой голос"],

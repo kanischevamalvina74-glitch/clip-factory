@@ -31,7 +31,7 @@ from .assets import AssetFile
 
 SILERO_BASE = "https://models.silero.ai/models/tts/ru"
 SAMPLE_RATE = 24000
-TORCH_HINT = "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu"
+TORCH_HINT = "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu"
 STRESS_HINT = "нужно установить: pip install silero-stress"
 MAX_CHUNK = 800  # символов за один вызов модели
 

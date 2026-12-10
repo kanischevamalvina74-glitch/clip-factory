@@ -38,7 +38,7 @@ OV_FILES = [
 OV_DIRNAME = "openvoice_v2"
 SAMPLE_MIN_S, SAMPLE_MAX_S = 10.0, 60.0
 CONSENT_TEXT = "Это мой голос, или у меня есть разрешение владельца"
-CLONE_HINT = ("нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu "
+CLONE_HINT = ("нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu "
               "и pip install numpy")
 REC_EXT = (".wav", ".mp3", ".ogg", ".oga", ".webm", ".m4a", ".aac", ".flac", ".opus")
 

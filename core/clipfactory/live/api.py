@@ -19,14 +19,14 @@ from ..cloud import (GROQ_BASE, IMAGE_MODELS, NVIDIA_LLM_BASE, CloudError, Cloud
                      probe_image_models)
 from ..config import SettingsStore
 from ..keystore import SecretStore
-from ..modules import ModuleSpec, register_module
+from ..modules import TORCH_VERSION, ModuleSpec, register_module
 from .catalog import GROQ_TERMS, NVIDIA_TERMS, LiveModels
 from .gpu import GpuCache
 from .local_flux import deps_problem
 from .pipeline import DEPS, LivePipeline, deps_installed
 
 CUDA_INDEX = "https://download.pytorch.org/whl/cu124"
-TORCH_PIN = "torch==2.6.0"   # последняя сборка PyTorch под CUDA 12.4 (поддерживает GTX 16xx); accelerate 1.x просит ≥2.6
+TORCH_PIN = f"torch=={TORCH_VERSION}"   # последняя сборка PyTorch под CUDA 12.4 (поддерживает GTX 16xx); accelerate 1.x просит ≥2.6
 # Flux2KleinPipeline впервые вышел в diffusers 0.37.0 (2026-03-05); проверено на 0.43.0.
 # transformers 5: сжатый в 4 бита Qwen3 из набора «Высокое качество» сохранён в формате transformers 5.
 LIVE_PIP = [TORCH_PIN, "diffusers>=0.37,<0.44", "transformers>=5,<6", "accelerate>=1.0", "safetensors>=0.4",

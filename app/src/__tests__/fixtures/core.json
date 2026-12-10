@@ -3649,9 +3649,9 @@
     "id": "torch",
     "install": {
      "auto_install": true,
-     "command": "python -m pip install torch --index-url https://download.pytorch.org/whl/cpu",
+     "command": "python -m pip install \"torch==2.6.0\" --index-url https://download.pytorch.org/whl/cpu",
      "commands": [
-      "python -m pip install torch --index-url https://download.pytorch.org/whl/cpu"
+      "python -m pip install \"torch==2.6.0\" --index-url https://download.pytorch.org/whl/cpu"
      ],
      "python_version": "3.12",
      "steps": [
@@ -4158,7 +4158,7 @@
   "model_installed": false,
   "model_size_bytes": 131321328,
   "models_dir": "/data/models",
-  "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu и pip install numpy",
+  "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu и pip install numpy",
   "profiles": [],
   "sample_max_s": 60.0,
   "sample_min_s": 10.0,
@@ -4169,7 +4169,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796730838.2427907,
+   "created": 1796814470.5906105,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4189,13 +4189,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796730838.2427907,
+   "updated": 1796814470.5906105,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796730838.242375,
+   "created": 1796814470.590196,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4234,14 +4234,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796730838.242375,
+   "updated": 1796814470.590196,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796730838.242375,
+  "created": 1796814470.590196,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4280,7 +4280,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796730838.242375,
+  "updated": 1796814470.590196,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4409,7 +4409,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796730838.242375
+   "updated": 1796814470.590196
   },
   "voice": [],
   "words": [
@@ -4482,7 +4482,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796730838.2427907,
+  "created": 1796814470.5906105,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4502,13 +4502,13 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796730838.2427907,
+  "updated": 1796814470.5906105,
   "video_mtime": null
  },
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796730838.242134,
+   "created": 1796814470.5899339,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4516,7 +4516,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796730838.242375,
+     "created": 1796814470.590196,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4555,13 +4555,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796730838.242375,
+     "updated": 1796814470.590196,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796730838.2427907,
+     "created": 1796814470.5906105,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4581,7 +4581,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796730838.2427907,
+     "updated": 1796814470.5906105,
      "video_mtime": null
     }
    ],
@@ -4591,7 +4591,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796730838.242134,
+  "created": 1796814470.5899339,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4599,7 +4599,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796730838.242375,
+    "created": 1796814470.590196,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4638,13 +4638,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796730838.242375,
+    "updated": 1796814470.590196,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796730838.2427907,
+    "created": 1796814470.5906105,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4664,7 +4664,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796730838.2427907,
+    "updated": 1796814470.5906105,
     "video_mtime": null
    }
   ],
@@ -5279,7 +5279,7 @@
     "license_kind": "noncommercial",
     "model": "v5_6_ru",
     "name": "Айдар",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "только для личного использования · одна модель на 5 голосов",
     "personal_only": true,
     "size_bytes": 147664410
@@ -5305,7 +5305,7 @@
     "license_kind": "noncommercial",
     "model": "v5_6_ru",
     "name": "Бая",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "только для личного использования · одна модель на 5 голосов",
     "personal_only": true,
     "size_bytes": 147664410
@@ -5331,7 +5331,7 @@
     "license_kind": "noncommercial",
     "model": "v5_6_ru",
     "name": "Ксения",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "только для личного использования · одна модель на 5 голосов",
     "personal_only": true,
     "size_bytes": 147664410
@@ -5357,7 +5357,7 @@
     "license_kind": "noncommercial",
     "model": "v5_6_ru",
     "name": "Ксеня",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "только для личного использования · одна модель на 5 голосов",
     "personal_only": true,
     "size_bytes": 147664410
@@ -5383,7 +5383,7 @@
     "license_kind": "noncommercial",
     "model": "v5_6_ru",
     "name": "Евгений",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "только для личного использования · одна модель на 5 голосов",
     "personal_only": true,
     "size_bytes": 147664410
@@ -5409,7 +5409,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Айгуль",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5435,7 +5435,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Альбина",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (татарский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5461,7 +5461,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Александр",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (эрзянский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5487,7 +5487,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Альфия",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5513,7 +5513,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Альфия 2",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5539,7 +5539,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Богдан",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (удмуртский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5565,7 +5565,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Дмитрий",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (белорусский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5591,7 +5591,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Екатерина",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (чувашский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5617,7 +5617,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Вика",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (грузинский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5643,7 +5643,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Гамат",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (азербайджанский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5669,7 +5669,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Игорь",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (украинский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5695,7 +5695,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Карина",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (хакасский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5721,7 +5721,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Кеджилган",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (калмыцкий) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5747,7 +5747,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Кермен",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (калмыцкий) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5773,7 +5773,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Марат",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (татарский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5799,7 +5799,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Мияу",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5825,7 +5825,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Нургуль",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (киргизский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5851,7 +5851,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Оксана",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (мокшанский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5877,7 +5877,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Онаой",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (таджикский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5903,7 +5903,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Рамиля",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (башкирский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5929,7 +5929,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Роман",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (украинский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5955,7 +5955,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Сафархуджа",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (таджикский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -5981,7 +5981,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Саида",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (узбекский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6007,7 +6007,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Сибдай",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (хакасский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6033,7 +6033,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Зара",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (армянский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6059,7 +6059,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Жадыра",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (казахский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6085,7 +6085,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Жазира",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (казахский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6111,7 +6111,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Зинаида",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (якутский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6137,7 +6137,7 @@
     "license_kind": "free",
     "model": "v5_cis_base",
     "name": "Эдуард",
-    "needs": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "needs": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "note": "может быть акцент (кабардино-черкесский) · одна модель на 29 голосов",
     "personal_only": false,
     "size_bytes": 91680514
@@ -6162,7 +6162,7 @@
    },
    {
     "available": false,
-    "hint": "нужно установить: pip install torch --index-url https://download.pytorch.org/whl/cpu",
+    "hint": "нужно установить: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu",
     "id": "silero",
     "name": "Silero (локально, CPU)",
     "stress": false,

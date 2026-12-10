@@ -170,7 +170,7 @@
 Silero требует PyTorch — это необязательная зависимость (~200 МБ, CPU-сборка):
 
 ```powershell
-pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-voices.txt
 ```
 
@@ -205,7 +205,7 @@ pip install -r requirements-voices.txt
 Нужны PyTorch и numpy (необязательные зависимости; без них приложение подскажет команду):
 
 ```powershell
-pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-voices.txt
 ```
 
