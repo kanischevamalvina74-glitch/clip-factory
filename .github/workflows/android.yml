@@ -1,0 +1,128 @@
+name: Android remote (APK)
+
+# Android-«пульт» Clip Factory: только интерфейс, ядро работает на ПК (docs/android.md).
+# НЕ ПРОВЕРЕН: на момент добавления GitHub Actions в репозитории остановлен оплатой, workflow ни разу
+# не запускался. Первая сборка может потребовать правок (версии NDK/SDK, шаблон Gradle Tauri).
+#
+# Всегда собирается debug APK (подписан отладочным ключом — ставится на телефон как есть).
+# Release APK подписывается, если заданы секреты:
+#   ANDROID_KEYSTORE_BASE64   — keystore (.jks), закодированный base64
+#   ANDROID_KEYSTORE_PASSWORD — пароль хранилища и ключа (один пароль, как в шаблоне Tauri)
+#   ANDROID_KEY_ALIAS         — имя ключа
+# Без секретов release-сборка пропускается.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "app/**"
+      - "desktop/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK пульта (Tauri Android)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK и NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Пакеты SDK
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: android-cargo-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
+
+      - name: npm ci
+        run: |
+          npm ci --prefix app
+          npm ci --prefix desktop
+
+      - name: Тесты интерфейса
+        run: npm --prefix app test
+
+      - name: tauri android init
+        working-directory: desktop
+        run: npx tauri android init --ci
+
+      - name: Правки проекта Android (http к ПК, загрузки, подпись)
+        run: python3 desktop/scripts/android_patch.py
+
+      - name: Debug APK
+        working-directory: desktop
+        run: npx tauri android build --apk --debug --ci
+
+      - name: Ключ подписи release
+        id: keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
+            echo "Секретов подписи нет — release APK не собираем"
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          GEN=desktop/src-tauri/gen/android
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "password=$KS_PASS"
+            echo "keyAlias=$KS_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+          } > "$GEN/keystore.properties"
+          python3 desktop/scripts/android_patch.py
+          echo "sign=true" >> "$GITHUB_OUTPUT"
+
+      - name: Release APK (подписанный)
+        if: steps.keystore.outputs.sign == 'true'
+        working-directory: desktop
+        run: npx tauri android build --apk --ci
+
+      - name: Убрать ключ
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" desktop/src-tauri/gen/android/keystore.properties
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clipfactory-remote-apk
+          path: desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
