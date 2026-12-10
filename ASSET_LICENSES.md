@@ -9,4 +9,4 @@
 | Каскады Хаара для поиска лица | внутри пакета `opencv-python-headless` (не копируются в репозиторий) | Intel License Agreement (BSD-подобная), сама OpenCV 4.x — Apache 2.0 | https://github.com/opencv/opencv/tree/4.x/data/haarcascades |
 | NumPy | зависимость ядра | BSD-3-Clause | https://numpy.org |
 
-Музыка — см. [MUSIC_LICENSES.md](MUSIC_LICENSES.md). Голоса Piper — таблица в README.
+Музыка — см. [MUSIC_LICENSES.md](MUSIC_LICENSES.md). Голоса — см. [VOICE_LICENSES.md](VOICE_LICENSES.md).
