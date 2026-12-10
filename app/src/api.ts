@@ -24,8 +24,11 @@ import type {
   AuthMe,
   AuthUser,
 } from "./types";
+import { remoteCoreUrl } from "./remote";
 
-export const CORE_URL: string = (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
+// Android-«пульт» ходит к ядру на ПК (адрес и токен из сопряжения), остальные сборки — к локальному ядру.
+export const CORE_URL: string =
+  remoteCoreUrl() ?? (import.meta.env.VITE_CORE_URL as string | undefined) ?? "http://127.0.0.1:8790";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   let r: Response;

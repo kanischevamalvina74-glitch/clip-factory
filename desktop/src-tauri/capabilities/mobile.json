@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android-«пульт»: окно интерфейса и ссылка сопряжения из QR (clipfactory://pair)",
+  "windows": ["main"],
+  "platforms": ["android", "iOS"],
+  "permissions": ["core:default", "core:event:default", "deep-link:default"]
+}
