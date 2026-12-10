@@ -71,7 +71,7 @@ export default function CreatePage({
   const voices = (voicesInfo?.catalog ?? []).filter((v) => v.installed && voiceLang(v) === "ru");
   const defVoice = voicesInfo?.catalog.find((v) => v.id === voicesInfo.default_voice);
   const voiceText =
-    voice === "none" ? "Без голоса" : voice ? (voices.find((v) => v.id === voice)?.name ?? voice) : `${defVoice?.name ?? "По умолчанию"} (по умолчанию)`;
+    voice === "none" ? "Без голоса" : voice ? (voices.find((v) => v.id === voice)?.name ?? voice) : defVoice ? `${defVoice.name} (по умолчанию)` : "Голос по умолчанию";
   const ok = theme.trim().length >= 2;
 
   async function create() {
@@ -104,7 +104,7 @@ export default function CreatePage({
       <header>
         <h1>Новый ролик</h1>
       </header>
-      <ol className="steps" aria-label="Шаги">
+      <ol className="wz-steps" aria-label="Шаги">
         {STEPS.map((s, i) => (
           <li key={s} className={i === step ? "on" : i < step ? "past" : ""}>
             <button disabled={i > 0 && !ok} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined}>
@@ -116,7 +116,7 @@ export default function CreatePage({
       </ol>
 
       {step === 0 && (
-        <section className="step" aria-label="Тема">
+        <section className="wz-step" aria-label="Тема">
           <h2>О чём ролик?</h2>
           <p className="hint">Пара слов или готовый текст — ИИ напишет сценарий, подберёт сцены и озвучит.</p>
           <textarea
@@ -185,7 +185,7 @@ export default function CreatePage({
       )}
 
       {step === 1 && (
-        <section className="step" aria-label="Шаблон">
+        <section className="wz-step" aria-label="Шаблон">
           <h2>Как будет выглядеть?</h2>
           <p className="hint">Выберите оформление. Не уверены — оставьте «Подберу сама»: сменить можно в монтаже.</p>
           <div className="pick-grid">
@@ -214,11 +214,18 @@ export default function CreatePage({
       )}
 
       {step === 2 && (
-        <section className="step" aria-label="Голос">
+        <section className="wz-step" aria-label="Голос">
           <h2>Кто озвучит?</h2>
           <p className="hint">Нажмите ▶, чтобы послушать. Новые голоса — в «Мой стиль → Голоса».</p>
           <div className="voice-list">
-            <VoiceOption id="" name={`${defVoice?.name ?? "Голос"} — по умолчанию`} note="Как в настройках" on={voice === ""} onPick={setVoice} sample={defVoice?.id} />
+            <VoiceOption
+              id=""
+              name={defVoice ? `${defVoice.name} — по умолчанию` : "Голос по умолчанию"}
+              note={defVoice ? "Как в настройках" : "Голоса ещё не скачаны — ролик будет без озвучки"}
+              on={voice === ""}
+              onPick={setVoice}
+              sample={defVoice?.id}
+            />
             {voices
               .filter((v) => v.id !== defVoice?.id)
               .map((v) => (
@@ -230,7 +237,7 @@ export default function CreatePage({
       )}
 
       {step === 3 && (
-        <section className="step" aria-label="Готово">
+        <section className="wz-step" aria-label="Готово">
           <h2>Всё готово к запуску</h2>
           <div className="summary">
             <Row k="Тема" v={theme.trim()} onEdit={() => setStep(0)} />

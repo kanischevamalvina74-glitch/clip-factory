@@ -143,21 +143,21 @@ a { color: var(--accent-text); }
 @keyframes cf-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(260px) rotate(540deg); } }
 
 /* ---------- мастер «Новый ролик» ---------- */
-.wizard { max-width: 880px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
-.steps { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; counter-reset: st; }
-.steps li { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--faint); font-weight: 500; font-size: 13px; }
-.steps li button { all: unset; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
-.steps li button:disabled { cursor: default; }
-.steps li .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line-strong); flex: none; font-weight: 700; transition: background 0.2s, border-color 0.2s, color 0.2s; }
-.steps li .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.steps li.on { color: var(--text); }
-.steps li.on .num { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4); }
-.steps li.past .num { border-color: var(--accent); color: var(--accent-text); }
-.steps li:not(:last-child)::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 2px; min-width: 8px; }
-.steps li.past:not(:last-child)::after { background: var(--accent); }
-.step { display: flex; flex-direction: column; gap: 16px; animation: cf-page 0.28s ease-out both; }
-.step h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
-.step .hint { color: var(--muted); margin-top: -10px; }
+.wizard { width: 100%; max-width: 880px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.wz-steps { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; counter-reset: st; }
+.wz-steps li { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--faint); font-weight: 500; font-size: 13px; }
+.wz-steps li button { all: unset; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+.wz-steps li button:disabled { cursor: default; }
+.wz-steps li .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line-strong); flex: none; font-weight: 700; transition: background 0.2s, border-color 0.2s, color 0.2s; }
+.wz-steps li .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wz-steps li.on { color: var(--text); }
+.wz-steps li.on .num { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4); }
+.wz-steps li.past .num { border-color: var(--accent); color: var(--accent-text); }
+.wz-steps li:not(:last-child)::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 2px; min-width: 8px; }
+.wz-steps li.past:not(:last-child)::after { background: var(--accent); }
+.wz-step { display: flex; flex-direction: column; gap: 16px; animation: cf-page 0.28s ease-out both; }
+.wz-step h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.wz-step .hint { color: var(--muted); margin-top: -10px; }
 .topic { font-size: 16px !important; min-height: 120px; padding: 14px 16px !important; border-radius: 16px !important; border: 2px solid var(--line) !important; background: var(--panel) !important; }
 .topic:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 4px var(--accent-weak) !important; }
 .ideas { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -202,7 +202,7 @@ details.more > .more-body { padding: 4px 16px 16px; display: flex; flex-directio
 .summary-row .v { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 
 /* ---------- настройки ---------- */
-.settings { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.settings { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .s-card { border: 1px solid var(--line-soft); background: var(--panel); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .s-card > h3 { display: flex; align-items: center; gap: 10px; }
 .s-card > .hint { color: var(--muted); font-size: 13px; margin-top: -6px; }
@@ -242,14 +242,18 @@ details.advanced > .adv-body { padding: 0 18px 18px; display: flex; flex-directi
   .subtabs { padding: 12px 16px 0; overflow-x: auto; flex-wrap: nowrap; }
   .subtab { flex: none; }
   .wizard, .settings { padding: 16px; }
-  .steps li .lbl { display: none; }
-  .steps li.on .lbl { display: inline; }
+  .wz-steps li .lbl { display: none; }
+  .wz-steps li.on .lbl { display: inline; }
+  .wz-steps li.on { flex: 0 0 auto; }
+  .wz-steps li.on:not(:last-child)::after { min-width: 16px; }
   .btn, .chip, .subtab { min-height: 44px; }
   .btn.small { min-height: 40px; }
   .wizard-foot .btn { flex: 1; }
   .wizard-foot { flex-direction: column-reverse; align-items: stretch; }
   .wizard-foot .row { width: 100%; }
   .pick-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .choice-grid { grid-template-columns: repeat(2, 1fr); }
+  details.advanced > summary .faint { display: none; }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .series-head { flex-wrap: wrap; }
   .hero { padding: 18px; }
@@ -258,6 +262,18 @@ details.advanced > .adv-body { padding: 0 18px 18px; display: flex; flex-directi
   .opt-row > .opt-label { width: 100%; }
   .segmented { flex-wrap: wrap; }
   h1 { font-size: 22px; }
+}
+
+
+/* Редакторы монтажа и персонажа — всегда тёмные, как в видеоредакторах: превью и стили титров рассчитаны на тёмный фон. */
+.st-root, .cc {
+  --bg: #0f0b1a; --panel: #161127; --raised: #1f1836; --hover: #2a2147; --sunken: #0b0814;
+  --line: #2f2650; --line-soft: #221b3a; --line-strong: #3f3468;
+  --text: #f1ecfe; --muted: #b0a7cf; --faint: #8279a3;
+  --accent: #7c3aed; --accent-hover: #8b5cf6; --accent-text: #c4b5fd;
+  --accent-weak: rgba(139, 92, 246, 0.16); --accent-line: rgba(167, 139, 250, 0.6);
+  --danger-text: #ffaab3; --danger-bg: #2b1424; --danger-line: #57233a; --ok: #34d399;
+  color-scheme: dark;
 }
 
 /* меньше движения — по настройке системы */

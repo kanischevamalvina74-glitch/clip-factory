@@ -31,6 +31,7 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
   const [llm, setLlm] = useState<LLMSettings | null>(settings?.llm ?? null);
   const [models, setModels] = useState<string[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [advStatus, setAdvStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [cloudModels, setCloudModels] = useState<string[]>([]);
   const [cloudErr, setCloudErr] = useState<string | null>(null);
@@ -60,16 +61,18 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
   if (!llm) return <div className="page pad">Нет связи с ядром</div>;
   const set = (p: Partial<LLMSettings>) => setLlm({ ...llm, ...p });
 
-  async function save() {
+  async function save(report = setStatus) {
     if (!llm) return;
     setBusy(true);
+    setStatus(null);
+    setAdvStatus(null);
     try {
       const s = await api.saveSettings({ llm });
       onSaved(s);
       setLlm(s.llm);
-      setStatus({ ok: true, message: "Сохранено" });
+      report({ ok: true, message: "Сохранено" });
     } catch (e) {
-      setStatus({ ok: false, message: (e as Error).message });
+      report({ ok: false, message: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -254,7 +257,12 @@ export default function SettingsPage({ settings, onSaved }: { settings: Settings
                 onChange={(e) => set({ temperature: Number(e.target.value) })}
               />
             </Field>
-            {buttons}
+            <div className="row gap">
+              <button className="btn" disabled={busy} onClick={() => void save(setAdvStatus)}>
+                Сохранить подключение
+              </button>
+              {advStatus && <span className={advStatus.ok ? "ok-msg" : "form-error"}>{advStatus.message}</span>}
+            </div>
           </section>
           <section className="adv-group">
             <CloudSection />

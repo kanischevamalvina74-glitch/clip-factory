@@ -519,7 +519,10 @@ export function DoneCard({
       </div>
       {project?.script?.scenes.length ? <img className="done-thumb" src={api.previewUrl(project.id, 0, Math.round(project.updated))} alt="" /> : null}
       <div className="grow" style={{ minWidth: 200 }}>
-        <h3>Готово! 🎉</h3>
+        <h3 className="row gap">
+          <Icon name="sparkle" size={20} />
+          Готово!
+        </h3>
         <div className="muted">«{title}» собран и ждёт вас.</div>
         {note && <div className="faint small">{note}</div>}
       </div>
