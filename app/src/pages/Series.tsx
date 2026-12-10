@@ -88,6 +88,22 @@ export default function SeriesPage({
             onClose={() => setJustDone(null)}
           />
         )}
+        {projects
+          .filter((p) => p.status === "generating")
+          .slice(0, 3)
+          .map((p) => (
+            <section key={p.id} className="now" aria-label={`Пишу сценарий «${p.theme ?? p.title}»`}>
+              <div className="now-head">
+                <div className="grow">
+                  <div className="now-title">{p.title || p.theme}</div>
+                  <span className="now-stage">ИИ пишет сценарий и подбирает сцены</span>
+                </div>
+              </div>
+              <div className="bar indeterminate">
+                <div />
+              </div>
+            </section>
+          ))}
         {active.map((j) => (
           <NowRendering key={j.id} job={j} project={projects.find((p) => p.id === j.project_id)} onOpen={onOpen} />
         ))}

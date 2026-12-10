@@ -308,3 +308,5 @@ details.advanced > .adv-body { padding: 0 18px 18px; display: flex; flex-directi
 details.tech > summary { cursor: pointer; color: var(--accent-text); font-size: 12px; width: fit-content; }
 details.tech[open] > summary { margin-bottom: 4px; }
 .module-card .card-title { font-size: 15px; white-space: normal; }
+.bar.indeterminate > div { width: 35%; animation: cf-indet 1.4s ease-in-out infinite; }
+@keyframes cf-indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
