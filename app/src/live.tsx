@@ -254,7 +254,7 @@ export function CloudSection() {
         : "в локальном файле с доступом только для вас";
   return (
     <>
-      <h3>Облачные сервисы</h3>
+      <h3>Облачные сервисы (ключи)</h3>
       <div className="muted small">Ключи хранятся только на этом компьютере {storage} и уходят только своему сервису.</div>
       <Field label="Groq — ключ" hint={st.groq.key_set ? "Ключ сохранён. Введите новый, чтобы заменить." : "console.groq.com → API Keys"}>
         <input type="password" autoComplete="off" value={groq} placeholder={st.groq.key_set ? "••••••••" : "gsk_…"} onChange={(e) => setGroq(e.target.value)} />

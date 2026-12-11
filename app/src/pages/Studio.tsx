@@ -414,7 +414,7 @@ export default function StudioPage({
           <span className="st-mu">Монтаж откроется, когда сценарий будет готов.</span>
           <div className="st-row st-g8">
             <button className="st-btn" onClick={onBack}>
-              <I n="back" /> Серии
+              <I n="back" /> Ролики
             </button>
             <button className="st-btn pr" onClick={onScript}>
               <I n="doc" /> Сценарий
@@ -440,7 +440,7 @@ export default function StudioPage({
         <nav className="st-row st-g8 st-mu st-crumbs" aria-label="Навигация">
           <button className="st-link" onClick={onBack}>
             <I n="back" />
-            Серии
+            Ролики
           </button>
           <span className="st-mu2">/</span>
           <span className="st-title" title={doc.script.title}>

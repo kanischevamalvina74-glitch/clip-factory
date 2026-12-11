@@ -30,6 +30,9 @@ export interface Job {
   progress: number;
   error?: string | null;
   title?: string;
+  /** Этап рендера, если ядро его сообщает («Моушн», «Сборка видео»…). */
+  stage?: string | null;
+  eta_s?: number | null;
 }
 
 /** Воркер рендера (GET /api/workers): встроенный в ядро или отдельный процесс `python -m clipfactory worker`. */

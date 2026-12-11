@@ -14,9 +14,11 @@ import MyVoicePage from "./myvoice";
 import StudioPage from "./pages/Studio";
 import FirstRun from "./pages/FirstRun";
 import SkillsPage from "./pages/Skills";
+import CreatePage from "./pages/Create";
 
 export type Route =
   | { page: "series" }
+  | { page: "create" }
   | { page: "templates" }
   | { page: "skills" }
   | { page: "voices" }
@@ -27,34 +29,39 @@ export type Route =
   | { page: "editor"; id: string }
   | { page: "script"; id: string };
 
-const NAV: ({ page: Route["page"]; label: string; icon: string } | "sep")[] = [
-  { page: "series", label: "Серии", icon: "series" },
-  { page: "character", label: "Персонаж", icon: "character" },
-  { page: "voices", label: "Голоса", icon: "voice" },
-  { page: "myvoice", label: "Мой голос", icon: "myvoice" },
-  "sep",
-  { page: "skills", label: "Скилы", icon: "skills" },
-  { page: "templates", label: "Шаблоны", icon: "templates" },
-  { page: "brand", label: "Бренд", icon: "brand" },
-  { page: "settings", label: "Настройки", icon: "settings" },
+type Page = Route["page"];
+
+/** Пять разделов вместо восьми пунктов: редкие страницы живут вкладками внутри «Шаблонов» и «Моего стиля». */
+export const SECTIONS: { id: string; label: string; icon: string; pages: Page[]; create?: boolean }[] = [
+  { id: "videos", label: "Ролики", icon: "videos", pages: ["series", "script", "editor"] },
+  { id: "create", label: "Создать", icon: "plus", pages: ["create"], create: true },
+  { id: "templates", label: "Шаблоны", icon: "templates", pages: ["templates", "skills"] },
+  { id: "style", label: "Мой стиль", icon: "palette", pages: ["character", "voices", "myvoice", "brand"] },
+  { id: "settings", label: "Настройки", icon: "settings", pages: ["settings"] },
 ];
+
+const SUBTABS: Partial<Record<string, { page: Page; label: string; icon: string }[]>> = {
+  templates: [
+    { page: "templates", label: "Шаблоны роликов", icon: "templates" },
+    { page: "skills", label: "Скилы", icon: "skills" },
+  ],
+  style: [
+    { page: "character", label: "Персонаж", icon: "character" },
+    { page: "voices", label: "Голоса", icon: "voice" },
+    { page: "myvoice", label: "Мой голос", icon: "myvoice" },
+    { page: "brand", label: "Бренд", icon: "brand" },
+  ],
+};
+
+const sectionOf = (p: Page) => SECTIONS.find((s) => s.pages.includes(p)) ?? SECTIONS[0];
+
+const SIMPLE_PAGES: Page[] = ["create", "templates", "skills", "voices", "brand", "settings", "character", "myvoice"];
 
 function initialRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   if (h.startsWith("editor/")) return { page: "editor", id: h.slice(7) };
   if (h.startsWith("script/")) return { page: "script", id: h.slice(7) };
-  if (
-    [
-      "templates",
-      "skills",
-      "voices",
-      "brand",
-      "settings",
-      "character",
-      "myvoice",
-    ].includes(h)
-  )
-    return { page: h as Route["page"] } as Route;
+  if ((SIMPLE_PAGES as string[]).includes(h)) return { page: h as Page } as Route;
   return { page: "series" };
 }
 
@@ -140,8 +147,8 @@ export default function App() {
       />
     ) : null;
 
-  const active =
-    route.page === "editor" || route.page === "script" ? "series" : route.page;
+  const section = sectionOf(route.page);
+  const subtabs = SUBTABS[section.id];
 
   if (route.page === "editor") {
     // монтаж (E2) — на весь экран, как в макете
@@ -166,22 +173,19 @@ export default function App() {
           </span>
           <span>Clip Factory</span>
         </div>
-        <nav>
-          {NAV.map((n, i) =>
-            n === "sep" ? (
-              <div key={i} className="nav-sep" />
-            ) : (
-              <button
-                key={n.page}
-                title={n.label}
-                className={"nav-item" + (active === n.page ? " active" : "")}
-                onClick={() => go({ page: n.page } as Route)}
-              >
-                <Icon name={n.icon} />
-                <span className="nav-label">{n.label}</span>
-              </button>
-            ),
-          )}
+        <nav aria-label="Разделы">
+          {SECTIONS.map((n) => (
+            <button
+              key={n.id}
+              title={n.label}
+              aria-current={section.id === n.id ? "page" : undefined}
+              className={"nav-item" + (n.create ? " create" : "") + (section.id === n.id ? " active" : "")}
+              onClick={() => go({ page: n.pages[0] } as Route)}
+            >
+              <Icon name={n.icon} size={20} />
+              <span className="nav-label">{n.label}</span>
+            </button>
+          ))}
         </nav>
         <div
           className="sidebar-foot"
@@ -212,10 +216,28 @@ export default function App() {
       </aside>
       <main className="main">
         {coreError && <div className="banner error">{coreError}</div>}
+        {subtabs && (
+          <div className="subtabs" role="tablist" aria-label={section.label}>
+            {subtabs.map((t) => (
+              <button
+                key={t.page}
+                role="tab"
+                aria-selected={route.page === t.page}
+                className={"subtab" + (route.page === t.page ? " on" : "")}
+                onClick={() => go({ page: t.page } as Route)}
+              >
+                <Icon name={t.icon} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div key={route.page} className="page-anim">
         {route.page === "series" && (
           <SeriesPage
             settings={settings}
             onOpen={(id) => go({ page: "editor", id })}
+            onCreate={() => go({ page: "create" })}
           />
         )}
         {route.page === "script" && (
@@ -244,6 +266,10 @@ export default function App() {
           <BrandPage settings={settings} onSaved={setSettings} />
         )}
         {route.page === "character" && <CharacterPage />}
+        {route.page === "create" && (
+          <CreatePage settings={settings} onCreated={() => go({ page: "series" })} onOpen={(id) => go({ page: "editor", id })} />
+        )}
+        </div>
       </main>
       {firstRun}
     </div>

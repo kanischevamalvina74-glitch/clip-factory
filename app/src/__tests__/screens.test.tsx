@@ -57,16 +57,28 @@ function healthy(allowMissing: string[] = []) {
 describe("Оболочка приложения", () => {
   it("открывает серии и переходит по меню", async () => {
     open("");
-    expect(await screen.findByRole("heading", { name: "Серии" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ролики" })).toBeTruthy();
     expect(screen.getByText("Локально · бесплатно")).toBeTruthy();
+    // пять разделов вместо восьми пунктов
+    expect(within(screen.getByRole("navigation", { name: "Разделы" })).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Ролики",
+      "Создать",
+      "Шаблоны",
+      "Мой стиль",
+      "Настройки",
+    ]);
     fireEvent.click(screen.getByRole("button", { name: "Настройки" }));
     expect(
       await screen.findByRole("heading", { name: "Настройки" }),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#settings");
-    fireEvent.click(screen.getByRole("button", { name: "Голоса" }));
+    fireEvent.click(screen.getByRole("button", { name: "Мой стиль" }));
+    const tabs = await screen.findByRole("tablist", { name: "Мой стиль" });
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Голоса" }));
     expect(await screen.findByRole("heading", { name: "Голоса" })).toBeTruthy();
-    healthy(["GET /api/llm/models"]); // список Ollama: ядро ходит в Ollama, в фикстуре его нет
+    expect(window.location.hash).toBe("#voices");
+    // список Ollama: ядро ходит в Ollama, в фикстуре его нет; «Мой стиль» открывается на персонаже — он создаёт персонажа по умолчанию
+    healthy(["GET /api/llm/models", "POST /api/character/default"]);
   });
 
   it("без ядра показывает понятную ошибку", async () => {
@@ -143,30 +155,31 @@ describe("Аккаунты веб-версии", () => {
   });
 });
 
-describe("Серии", () => {
-  it("показывает серии ядра и создаёт новую", async () => {
-    const created: unknown[] = [];
-    core.on("POST /api/series", (c) => {
-      created.push(c.body);
-      return fix("GET /api/series/s1");
-    });
+describe("Ролики", () => {
+  it("показывает серии ядра и ведёт к «Новому ролику»", async () => {
     open("series");
     expect(await screen.findByText("Сон")).toBeTruthy();
     expect(screen.getByText(/2 видео · 30 сек/)).toBeTruthy();
-    const theme = screen.getByPlaceholderText(/Опишите тему серии/);
-    fireEvent.change(theme, { target: { value: "Привычки для учёбы" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Сгенерировать серию/ }),
-    );
-    await waitFor(() => expect(created).toHaveLength(1));
-    expect(created[0]).toMatchObject({
-      theme: "Привычки для учёбы",
-      length_s: 30,
-    });
-    await waitFor(() => expect((theme as HTMLTextAreaElement).value).toBe(""));
+    fireEvent.click(screen.getByRole("button", { name: /Новый ролик/ }));
+    expect(await screen.findByRole("heading", { name: "О чём ролик?" })).toBeTruthy();
+    expect(window.location.hash).toBe("#create");
     healthy();
   });
 
+  it("ролик готов — праздник с «Скачать / Поделиться / Сделать ещё»", async () => {
+    let done = false;
+    const job = { id: "j1", project_id: "p1", status: "rendering", progress: 0.5, title: "Три факта о сне", stage: "Сборка видео" };
+    core.on("GET /api/jobs", () => [done ? { ...job, status: "done", progress: 1 } : job]);
+    open("series");
+    expect(await screen.findByRole("region", { name: "Собираю «Три факта о сне»" })).toBeTruthy();
+    expect(screen.getByText(/Сборка видео/)).toBeTruthy();
+    done = true;
+    const card = await screen.findByRole("region", { name: "Ролик готов" }, { timeout: 4000 });
+    expect(within(card).getByRole("link", { name: /Скачать/ }).getAttribute("href")).toMatch(/\/api\/projects\/p1\/video/);
+    expect(within(card).getByRole("button", { name: /Поделиться/ })).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: /Сделать ещё/ }));
+    expect(await screen.findByRole("heading", { name: "Новый ролик" })).toBeTruthy();
+  });
   it("показывает воркеров рендера и предупреждает, когда очередь некому брать", async () => {
     const now = Date.now() / 1000;
     const w = { pid: 1, threads: 2, started: now - 600, jobs_done: 3 };
@@ -213,16 +226,53 @@ describe("Серии", () => {
     ).toBeTruthy();
   });
 
+});
+
+describe("Новый ролик", () => {
+  it("три нажатия: тема → «Создать сразу» с разумными значениями", async () => {
+    const created: unknown[] = [];
+    core.on("POST /api/series", (c) => {
+      created.push(c.body);
+      return fix("GET /api/series/s1");
+    });
+    open("create");
+    const theme = await screen.findByPlaceholderText(/Например/);
+    fireEvent.change(theme, { target: { value: "Привычки для учёбы" } });
+    fireEvent.click(screen.getByRole("button", { name: "Создать сразу" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toEqual({ theme: "Привычки для учёбы", count: 1, length_s: 30, auto_render: true });
+    expect(await screen.findByRole("heading", { name: "Ролики" })).toBeTruthy();
+    healthy();
+  });
+
+  it("по шагам: шаблон-карточка и голос попадают в запрос", async () => {
+    const created: Record<string, unknown>[] = [];
+    core.on("POST /api/series", (c) => {
+      created.push(c.body as Record<string, unknown>);
+      return fix("GET /api/series/s1");
+    });
+    open("create");
+    fireEvent.change(await screen.findByPlaceholderText(/Например/), { target: { value: "Python или Java" } });
+    fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
+    expect(await screen.findByRole("heading", { name: "Как будет выглядеть?" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Сравнение/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
+    expect(await screen.findByRole("heading", { name: "Кто озвучит?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Без голоса/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
+    expect(await screen.findByRole("heading", { name: "Всё готово к запуску" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Создать ролик/ }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ theme: "Python или Java", count: 1, template_id: "compare", voice: "none", auto_render: true });
+  });
+
   it("ошибка ядра при создании видна пользователю", async () => {
     core.on("POST /api/series", fail(502, "Модель не ответила"));
-    open("series");
-    await screen.findByText("Сон");
-    fireEvent.change(screen.getByPlaceholderText(/Опишите тему серии/), {
+    open("create");
+    fireEvent.change(await screen.findByPlaceholderText(/Например/), {
       target: { value: "Тема" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Сгенерировать серию/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Создать сразу" }));
     expect(await screen.findByText("Модель не ответила")).toBeTruthy();
   });
 });
@@ -237,9 +287,7 @@ describe("Настройки", () => {
     core.on("GET /api/llm/models", { models: ["qwen2.5:7b"] });
     open("settings");
     await screen.findByRole("heading", { name: "Настройки" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "API (OpenAI-совместимый)" }),
-    );
+    fireEvent.click(screen.getByRole("radio", { name: /Другой сервис/ }));
     fireEvent.change(screen.getByPlaceholderText("sk-…"), {
       target: { value: "sk-test" },
     });
@@ -371,7 +419,7 @@ describe("Монтаж", () => {
     });
     fireEvent.click(within(dlg).getByRole("button", { name: "Перевести" }));
     await waitFor(() => expect(sent).toEqual([{ lang: "de" }]));
-    expect(await screen.findByRole("heading", { name: "Серии" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ролики" })).toBeTruthy();
     healthy();
   });
 });
