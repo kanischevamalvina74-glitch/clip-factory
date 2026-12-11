@@ -218,7 +218,7 @@ export default function EditorPage({
       <div className="page pad">
         <div className="row gap">
           <button className="btn ghost" onClick={onBack}>
-            <Icon name="back" /> Серии
+            <Icon name="back" /> Ролики
           </button>
           <span className="grow" />
           {menu}
@@ -249,7 +249,7 @@ export default function EditorPage({
     <div className="editor">
       <header className="editor-head">
         <button className="btn ghost" onClick={onBack}>
-          <Icon name="back" /> Серии
+          <Icon name="back" /> Ролики
         </button>
         <div className="head-sep" />
         <input

@@ -70,7 +70,7 @@ describe("Шаблоны", () => {
     expect(within(videos).getAllByRole("article")).toHaveLength(14);
   });
 
-  it("создаёт ролик по шаблону и уводит в «Серии»", async () => {
+  it("создаёт ролик по шаблону и уводит в «Ролики»", async () => {
     core.on("POST /api/series", (c) => ({ ...fix<object[]>("GET /api/series")[0], body: c.body }));
     open();
     const videos = await screen.findByRole("region", { name: "Шаблоны роликов" });
@@ -87,7 +87,7 @@ describe("Шаблоны", () => {
         { theme: "Python или Java", count: 1, length_s: 15, template_id: "compare" },
       ]),
     );
-    expect(await screen.findByRole("heading", { name: "Серии" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ролики" })).toBeTruthy();
   });
 
   it("показывает ошибку ядра и не закрывает окно", async () => {

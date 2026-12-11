@@ -1,23 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { voiceLang } from "../lib/langs";
 import { modelBadge, modelName } from "../lib/modelLabel";
 import type { Job, Project, RenderWorker, Series, Settings, WorkersInfo } from "../types";
 import { ConfirmDialog, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
-import { useVoices } from "../audio";
 import { Icon } from "../icons";
 import { editorApi } from "../editorApi";
-import type { Character } from "../types";
-import { StoryboardDialog } from "./StoryboardImport";
-
-const COUNTS = [1, 3, 5, 10];
-const LENGTHS = [15, 30, 45, 60];
-
-// последний выбор «сколько видео» и длительности запоминается, чтобы чип совпадал с тем, что вы создавали
-function stored(key: string, list: number[], dflt: number): number {
-  const v = Number(window.localStorage.getItem(key));
-  return list.includes(v) ? v : dflt;
-}
 
 type Dialog =
   | { kind: "regen"; p: Project }
@@ -25,45 +12,35 @@ type Dialog =
   | { kind: "delete-series"; s: Series }
   | null;
 
-export default function SeriesPage({ settings, onOpen }: { settings: Settings | null; onOpen: (id: string) => void }) {
-  const [theme, setTheme] = useState("");
-  const [count, setCountRaw] = useState(() => stored("cf.series.count", COUNTS, 3));
-  const [length, setLengthRaw] = useState(() => stored("cf.series.length", LENGTHS, 30));
-  const setCount = (n: number) => {
-    setCountRaw(n);
-    window.localStorage.setItem("cf.series.count", String(n));
-  };
-  const setLength = (n: number) => {
-    setLengthRaw(n);
-    window.localStorage.setItem("cf.series.length", String(n));
-  };
+export default function SeriesPage({
+  settings,
+  onOpen,
+  onCreate,
+}: {
+  settings: Settings | null;
+  onOpen: (id: string) => void;
+  onCreate?: () => void;
+}) {
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [storyboard, setStoryboard] = useState(false);
   const [actionErr, setActionErr] = useState<string | null>(null);
-  const submitting = useRef(false);
-  const [voice, setVoice] = useState<string>("");
-  const { info: voicesInfo } = useVoices(false);
-  const voiceOptions: { id: string; label: string }[] = [
-    { id: "", label: "Голос: по умолчанию" },
-    ...(voicesInfo?.catalog ?? []).filter((v) => v.installed && voiceLang(v) === "ru").map((v) => ({ id: v.id, label: `Голос: ${v.name}` })),
-    { id: "none", label: "Без голоса" },
-  ];
-  const voiceLabel = voiceOptions.find((o) => o.id === voice)?.label ?? "Голос: по умолчанию";
-  const [charId, setCharId] = useState<string>("");
-  const [chars, setChars] = useState<Character[]>([]);
-  useEffect(() => {
-    api.characters().then(setChars).catch(() => undefined);
-  }, []);
-  const charLabel = chars.find((c) => c.id === charId)?.name;
   const [series, setSeries] = useState<Series[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
   const [workers, setWorkers] = useState<WorkersInfo | null>(null);
+  // ролики, что закончили рендер, пока экран открыт, — для праздника «Готово»
+  const seen = useRef<Map<string, Job["status"]>>(new Map());
+  const [justDone, setJustDone] = useState<Job | null>(null);
   const load = useCallback(() => {
     api.series().then(setSeries).catch(() => undefined);
-    api.jobs().then(setJobs).catch(() => undefined);
+    api
+      .jobs()
+      .then((list) => {
+        const before = seen.current;
+        const fresh = list.find((j) => j.status === "done" && (before.get(j.id) === "rendering" || before.get(j.id) === "queued"));
+        if (fresh) setJustDone(fresh);
+        seen.current = new Map(list.map((j) => [j.id, j.status]));
+        setJobs(list);
+      })
+      .catch(() => undefined);
     api.workers().then(setWorkers).catch(() => setWorkers(null));
   }, []);
 
@@ -73,36 +50,12 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     return () => window.clearInterval(t);
   }, [load]);
 
-  async function create() {
-    if (theme.trim().length < 2 || submitting.current) return; // защита от двойного запуска (Ctrl+↵ и кнопка)
-    submitting.current = true;
-    setBusy(true);
-    setErr(null);
-    try {
-      await api.createSeries({
-        theme: theme.trim(),
-        count,
-        length_s: length,
-        voice: voice || undefined,
-        character: charId ? { character_id: charId } : undefined,
-      });
-      setTheme("");
-      load();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  }
-
   async function regenerate(p: Project, hint = "") {
     setActionErr(null);
     await api.regenerate(p.id, hint || undefined);
     load();
   }
 
-  const cycle = <T,>(list: T[], v: T) => list[(list.indexOf(v) + 1) % list.length];
   const projects: Project[] = series.flatMap((s) => s.projects);
   const active = jobs.filter((j) => j.status === "queued" || j.status === "rendering");
   const recent = jobs.filter((j) => j.status === "done" || j.status === "error").slice(0, 6);
@@ -111,73 +64,58 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
     <div className="page with-right">
       <section className="content">
         <header className="page-head">
-          <h1>Серии</h1>
+          <h1>Ролики</h1>
           <span className="badge" title={modelName(settings)}>
             <span className="dot" /> {modelBadge(settings)}
           </span>
         </header>
-        <div className="prompt-box">
-          <textarea
-            value={theme}
-            placeholder="Опишите тему серии: например, «5 привычек, которые помогают учить Python каждый день»"
-            onChange={(e) => setTheme(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void create();
-            }}
-          />
-          <div className="prompt-row">
-            <div className="chips">
-              <button className="chip" title="Сколько видео будет в новой серии" onClick={() => setCount(cycle(COUNTS, count))}>
-                <Icon name="series" size={14} />
-                {count} видео
-              </button>
-              <button className="chip" onClick={() => setLength(cycle(LENGTHS, length))}>
-                {length} сек
-              </button>
-              <label className={"chip chip-select" + (voice && voice !== "none" ? " on" : "")} title="Голос для серии">
-                {voiceLabel}
-                <select value={voice} onChange={(e) => setVoice(e.target.value)} aria-label="Голос">
-                  {voiceOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={"chip chip-select" + (charId ? " on" : "")} title="Персонаж для всех роликов серии">
-                <Icon name="character" size={14} />
-                {charLabel ? `Персонаж: ${charLabel}` : "Без персонажа"}
-                <select value={charId} onChange={(e) => setCharId(e.target.value)} aria-label="Персонаж">
-                  <option value="">Без персонажа</option>
-                  {chars.map((c) => (
-                    <option key={c.id} value={c.id ?? ""}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <span className="row gap">
-              <button
-                className="btn ghost"
-                title="Ролик по готовой таблице «секунды | визуал | действие | озвучка | титр»"
-                onClick={() => setStoryboard(true)}
-              >
-                <Icon name="storyboard" size={14} />
-                Вставить раскадровку
-              </button>
-              <kbd>Ctrl ↵</kbd>
-              <button className="btn primary" disabled={busy || theme.trim().length < 2} onClick={() => void create()}>
-                <Icon name="sparkle" />
-                {busy ? "Создаю…" : "Сгенерировать серию"}
-              </button>
-            </span>
+        <div className="hero">
+          <div className="grow">
+            <h2>Новый ролик за три шага</h2>
+            <p>Тема → шаблон → голос. Остальное сделает Clip Factory.</p>
           </div>
-          {err && <div className="form-error">{err}</div>}
+          <button className="btn big" onClick={onCreate}>
+            <Icon name="plus" />
+            Новый ролик
+          </button>
         </div>
+        {justDone && (
+          <DoneCard
+            job={justDone}
+            project={projects.find((p) => p.id === justDone.project_id)}
+            onOpen={onOpen}
+            onMore={onCreate}
+            onClose={() => setJustDone(null)}
+          />
+        )}
+        {projects
+          .filter((p) => p.status === "generating")
+          .slice(0, 3)
+          .map((p) => (
+            <section key={p.id} className="now" aria-label={`Пишу сценарий «${p.theme ?? p.title}»`}>
+              <div className="now-head">
+                <div className="grow">
+                  <div className="now-title">{p.title || p.theme}</div>
+                  <span className="now-stage">ИИ пишет сценарий и подбирает сцены</span>
+                </div>
+              </div>
+              <div className="bar indeterminate">
+                <div />
+              </div>
+            </section>
+          ))}
+        {active.map((j) => (
+          <NowRendering key={j.id} job={j} project={projects.find((p) => p.id === j.project_id)} onOpen={onOpen} />
+        ))}
 
         {projects.length === 0 ? (
-          <div className="empty">Пока пусто. Опишите тему — ИИ напишет сценарии, а вы откроете любой ролик в редакторе.</div>
+          <div className="empty friendly">
+            <div className="empty-art" aria-hidden>
+              <Icon name="videos" size={40} />
+            </div>
+            <b>Здесь появятся ваши ролики</b>
+            <span>Нажмите «Новый ролик», напишите тему — ИИ сделает сценарий, сцены и озвучку.</span>
+          </div>
         ) : (
           series.map((s) => (
             <div key={s.id} className="series-block">
@@ -222,8 +160,8 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
         {actionErr && <div className="form-error">{actionErr}</div>}
       </section>
       <aside className="right">
-        <h3>Очередь рендера</h3>
-        {active.length === 0 && <div className="muted small">Очередь пуста</div>}
+        <h3>Очередь</h3>
+        {active.length === 0 && <div className="muted small">Сейчас ничего не собирается</div>}
         {active.map((j) => (
           <QueueRow key={j.id} j={j} onOpen={onOpen} />
         ))}
@@ -231,7 +169,14 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
         {recent.map((j) => (
           <QueueRow key={j.id} j={j} onOpen={onOpen} />
         ))}
-        {workers && <WorkersBlock info={workers} jobs={jobs} />}
+        {workers && (
+          <details className="more">
+            <summary>Для опытных: кто рендерит</summary>
+            <div className="more-body">
+              <WorkersBlock info={workers} jobs={jobs} />
+            </div>
+          </details>
+        )}
       </aside>
       {dialog?.kind === "regen" && (
         <RegenerateDialog title={dialog.p.title} onRun={(hint) => regenerate(dialog.p, hint)} onClose={() => setDialog(null)} />
@@ -258,15 +203,6 @@ export default function SeriesPage({ settings, onOpen }: { settings: Settings | 
             load();
           }}
           onClose={() => setDialog(null)}
-        />
-      )}
-      {storyboard && (
-        <StoryboardDialog
-          onClose={() => {
-            setStoryboard(false);
-            load();
-          }}
-          onCreated={(p) => onOpen(p.id)}
         />
       )}
     </div>
@@ -498,5 +434,136 @@ function QueueRow({ j, onOpen }: { j: Job; onOpen: (id: string) => void }) {
         </div>
       )}
     </button>
+  );
+}
+
+const STAGE_FALLBACK: Record<string, string> = { queued: "Жду своей очереди", rendering: "Рисую кадры и собираю видео" };
+
+function eta(s: number): string {
+  if (s < 60) return "меньше минуты";
+  return `≈${Math.round(s / 60)} мин`;
+}
+
+/** «Сейчас делаю»: этап от ядра (если сообщает), прогресс и кадры сцен — текущая подсвечена примерно по прогрессу. */
+export function NowRendering({ job, project, onOpen }: { job: Job; project?: Project; onOpen: (id: string) => void }) {
+  const scenes = project?.script?.scenes.length ?? 0;
+  const cur = Math.min(scenes - 1, Math.floor(job.progress * scenes));
+  const pct = Math.round(job.progress * 100);
+  return (
+    <section className="now" aria-label={`Собираю «${job.title ?? project?.title ?? "ролик"}»`}>
+      <div className="now-head">
+        <div className="grow">
+          <div className="now-title">{job.title ?? project?.title ?? "Ролик"}</div>
+          <span className="now-stage">
+            {job.stage || STAGE_FALLBACK[job.status] || "Собираю"}
+            {job.eta_s != null ? ` · осталось ${eta(job.eta_s)}` : ""}
+          </span>
+        </div>
+        <b className="now-pct">{job.status === "rendering" ? `${pct}%` : ""}</b>
+        <button className="btn small" onClick={() => onOpen(job.project_id)}>
+          Открыть
+        </button>
+      </div>
+      <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div style={{ width: `${Math.max(3, pct)}%` }} />
+      </div>
+      {project && scenes > 0 && (
+        <div className="now-frames">
+          {project.script!.scenes.map((_, i) => (
+            <img
+              key={i}
+              className={i < cur ? "done" : i === cur && job.status === "rendering" ? "cur" : ""}
+              src={api.previewUrl(project.id, i, Math.round(project.updated))}
+              alt={`Сцена ${i + 1}`}
+              loading="lazy"
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const CONFETTI = ["#a78bfa", "#e879f9", "#22d3ee", "#facc15", "#34d399", "#f472b6"];
+
+/** Ролик готов: конфетти (если система не просит меньше движения) и три главных действия. */
+export function DoneCard({
+  job,
+  project,
+  onOpen,
+  onMore,
+  onClose,
+}: {
+  job: Job;
+  project?: Project;
+  onOpen: (id: string) => void;
+  onMore?: () => void;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState<string | null>(null);
+  const url = api.videoUrl(job.project_id, Math.round(project?.updated ?? Date.now() / 1000));
+  const title = job.title ?? project?.title ?? "ролик";
+  async function share() {
+    setNote(null);
+    try {
+      if (navigator.share) {
+        const blob = await fetch(url).then((r) => r.blob());
+        const file = new File([blob], `${title}.mp4`, { type: "video/mp4" });
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title });
+        else await navigator.share({ title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setNote("Ссылка на видео скопирована");
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setNote("Не получилось поделиться — скачайте файл и отправьте его");
+    }
+  }
+  return (
+    <section className="done-card" aria-label="Ролик готов">
+      <div className="confetti" aria-hidden>
+        {Array.from({ length: 24 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: `${(i * 41) % 100}%`,
+              background: CONFETTI[i % CONFETTI.length],
+              animationDelay: `${(i % 8) * 0.08}s`,
+            }}
+          />
+        ))}
+      </div>
+      {project?.script?.scenes.length ? <img className="done-thumb" src={api.previewUrl(project.id, 0, Math.round(project.updated))} alt="" /> : null}
+      <div className="grow" style={{ minWidth: 200 }}>
+        <h3 className="row gap">
+          <Icon name="sparkle" size={20} />
+          Готово!
+        </h3>
+        <div className="muted">«{title}» собран и ждёт вас.</div>
+        {note && <div className="faint small">{note}</div>}
+      </div>
+      <div className="done-actions">
+        <a className="btn primary" href={url} download={`${title}.mp4`}>
+          <Icon name="download" />
+          Скачать
+        </a>
+        <button className="btn" onClick={() => void share()}>
+          <Icon name="share" />
+          Поделиться
+        </button>
+        <button className="btn" onClick={() => onOpen(job.project_id)}>
+          Открыть
+        </button>
+        {onMore && (
+          <button className="btn ghost" onClick={onMore}>
+            <Icon name="plus" />
+            Сделать ещё
+          </button>
+        )}
+        <button className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </div>
+    </section>
   );
 }

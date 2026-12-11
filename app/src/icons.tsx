@@ -143,6 +143,34 @@ const paths: Record<string, React.ReactNode> = {
   ),
   regenerate: <path d="M13 8a5 5 0 0 1-8.6 3.5M3 8a5 5 0 0 1 8.6-3.5M11.6 1.8v2.7H8.9M4.4 14.2v-2.7h2.7" />,
   reset: <path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.8h2.8" />,
+  videos: (
+    <>
+      <rect x="2.5" y="1.8" width="7" height="12.4" rx="1.6" />
+      <path d="M12 3.5v9M14 5v6" />
+      <path d="M5 6.2v3.6L8 8z" />
+    </>
+  ),
+  share: <path d="M8 2v8M5 4.8 8 2l3 2.8M3.5 8.5v4.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V8.5" />,
+  phone: (
+    <>
+      <rect x="4.5" y="1.5" width="7" height="13" rx="1.6" />
+      <path d="M7 12.2h2" />
+    </>
+  ),
+  folder: <path d="M2 4.2a1 1 0 0 1 1-1h3.2l1.4 1.6H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />,
+  palette: (
+    <>
+      <path d="M8 2a6 6 0 1 0 0 12c.9 0 1.3-.6 1.1-1.3-.3-.9.3-1.7 1.2-1.7H12a2 2 0 0 0 2-2A6 6 0 0 0 8 2z" />
+      <circle cx="5" cy="7" r=".8" fill="currentColor" />
+      <circle cx="8" cy="5" r=".8" fill="currentColor" />
+      <circle cx="11" cy="7" r=".8" fill="currentColor" />
+    </>
+  ),
+  brain: <path d="M6 2.5a2 2 0 0 0-2 2 2 2 0 0 0-1.5 3.2A2.2 2.2 0 0 0 4 11.5a2 2 0 0 0 2 2V2.5zM10 2.5a2 2 0 0 1 2 2 2 2 0 0 1 1.5 3.2 2.2 2.2 0 0 1-1.5 3.8 2 2 0 0 1-2 2V2.5zM6 8h1.5M10 8H8.5" />,
+  gauge: <path d="M2.5 11a5.5 5.5 0 1 1 11 0M8 11l2.5-3.5M2.5 11h1.5M12 11h1.5" />,
+  update: <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8M8 5.5V8l1.8 1.2" />,
+  check: <path d="M3 8.5 6.5 12 13 4.5" />,
+  wrench: <path d="M10.5 2.2a3.2 3.2 0 0 0-3.9 4.3L2.4 10.7a1.4 1.4 0 0 0 2 2l4.2-4.2a3.2 3.2 0 0 0 4.3-3.9l-1.9 1.9-1.6-.4-.4-1.6z" />,
 };
 
 export function Icon({ name, size = 16, className, title }: P & { name: keyof typeof paths | string }) {
