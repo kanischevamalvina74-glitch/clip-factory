@@ -164,7 +164,7 @@ class ProjectEdit(BaseModel):
 def scene_roles(script: Script) -> list[str]:
     """Хук → Проблема → Демонстрация → Поворот → Призыв; явная роль сцены важнее положения."""
     n = len(script.scenes)
-    out = []
+    out: list[str] = []
     for i, s in enumerate(script.scenes):
         if s.role:
             out.append(s.role)
@@ -313,9 +313,9 @@ def word_timeline(script: Script, edit: ProjectEdit, durations: Sequence[float],
         else:  # без голоса — титры идут по длине сцены
             a, d = starts[i] + 0.2, max(0.5, durations[i] - 0.5)
         seq = (timed or {}).get(i) if i in by_scene else None
-        for w, x, y in seq or even_words(scene_speech(s), d):
-            out.append({"scene": i, "text": w, "start": round(a + x, 3), "end": round(a + y, 3),
-                        "key": is_key(w, keys)})
+        for text, x, y in seq or even_words(scene_speech(s), d):
+            out.append({"scene": i, "text": text, "start": round(a + x, 3), "end": round(a + y, 3),
+                        "key": is_key(text, keys)})
     return out
 
 

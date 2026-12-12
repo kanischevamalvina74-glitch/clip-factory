@@ -119,7 +119,9 @@ class Store:
         sid = _id()
         self._x("INSERT INTO series (id, theme, count, length_s, voice, created, owner) VALUES (?,?,?,?,?,?,?)",
                 (sid, theme, count, length_s, voice, time.time(), OWNER.get()))
-        return self.get_series(sid)
+        row = self.get_series(sid)
+        assert row is not None  # строку только что вставили
+        return row
 
     @staticmethod
     def _mine(alias: str = "") -> tuple[str, tuple]:
@@ -156,7 +158,9 @@ class Store:
                 (pid, series_id, theme, title, json.dumps(script, ensure_ascii=False) if script else None,
                  state, now, now, json.dumps(audio, ensure_ascii=False) if audio else None,
                  json.dumps(character, ensure_ascii=False) if character else None, length_s, owner))
-        return self.get_project(pid)
+        row = self.get_project(pid)
+        assert row is not None  # строку только что вставили
+        return row
 
     def get_project(self, pid: str) -> Optional[dict]:
         cond, args = self._mine()
@@ -212,8 +216,8 @@ class Store:
         if blobs_mod.is_ref(vp):  # в S3 ссылка пишется только после удачной загрузки
             row["has_video"], row["video_mtime"] = True, row.get("updated")
         else:
-            row["has_video"] = bool(vp) and Path(vp).is_file()
-            row["video_mtime"] = Path(vp).stat().st_mtime if row["has_video"] else None
+            row["has_video"] = bool(vp and Path(vp).is_file())
+            row["video_mtime"] = Path(vp).stat().st_mtime if vp and row["has_video"] else None
         prev = self.preview_path(row["id"])
         row["preview_mtime"] = prev.stat().st_mtime if prev.is_file() else None
         if row.get("error") and ("validation error" in row["error"] or "Модель дважды" in row["error"]):  # старые записи с дампом pydantic
@@ -249,7 +253,9 @@ class Store:
         jid, now = _id(), time.time()
         self._x("INSERT INTO jobs (id, project_id, status, progress, error, created, updated, kind) "
                 "VALUES (?,?,?,?,?,?,?,?)", (jid, pid, "queued", 0.0, None, now, now, kind))
-        return self.get_job(jid)
+        row = self.get_job(jid)
+        assert row is not None  # строку только что вставили
+        return row
 
     def get_job(self, jid: str) -> Optional[dict]:
         rows = self._q("SELECT * FROM jobs WHERE id=?", (jid,))

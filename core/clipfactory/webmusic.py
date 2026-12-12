@@ -121,8 +121,8 @@ class WebMusic:
     # ---------- Openverse ----------
     def search_openverse(self, q: str, page: int = 1, allow_nc: bool = False) -> list[WebTrack]:
         lic = "cc0,pdm,by,by-sa" + (",by-nc,by-nc-sa" if allow_nc else "")
-        params = {"q": q, "page": page, "page_size": 20, "license": lic,
-                  "mature": "false"}
+        params: dict[str, str | int] = {"q": q, "page": page, "page_size": 20, "license": lic,
+                                        "mature": "false"}
         try:
             with self.http() as c:
                 r = c.get(OPENVERSE, params=params)
@@ -158,8 +158,9 @@ class WebMusic:
     def search_jamendo(self, q: str, client_id: str, page: int = 1, allow_nc: bool = False) -> list[WebTrack]:
         if not client_id:
             raise WebMusicError("Jamendo: укажите client_id в «Настройках» → «Музыка из интернета»")
-        params = {"client_id": client_id, "format": "json", "limit": 20, "offset": (page - 1) * 20,
-                  "search": q, "include": "licenses musicinfo", "audioformat": "mp32", "order": "popularity_total"}
+        params: dict[str, str | int] = {
+            "client_id": client_id, "format": "json", "limit": 20, "offset": (page - 1) * 20,
+            "search": q, "include": "licenses musicinfo", "audioformat": "mp32", "order": "popularity_total"}
         try:
             with self.http() as c:
                 r = c.get(JAMENDO, params=params)

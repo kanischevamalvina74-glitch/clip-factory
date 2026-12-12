@@ -74,7 +74,7 @@ def hook_punch(img: Image.Image, t: float) -> Image.Image:
     w, h = img.size
     if k > 1.002:
         nw, nh = int(w * k) // 2 * 2, int(h * k) // 2 * 2
-        big = img.resize((nw, nh), Image.BILINEAR)
+        big = img.resize((nw, nh), Image.Resampling.BILINEAR)
         x, y = (nw - w) // 2, (nh - h) // 2
         img = big.crop((x, y, x + w, y + h))
     flash = 0.55 * max(0.0, 1 - t / 0.15)
@@ -218,6 +218,8 @@ class Composer:
         b = self._broll(ctx, index, t)
         self._broll_on = b is not None  # split: верхняя половина показывает вставку вместо своего фона
         frame = b if b is not None else self._background(ctx, global_t)
+        # Composer создают только для проекта с выбранным форматом (см. editor_api.composer_for)
+        assert self.fmt is not None
         draw = {"talking": self._talking, "split": self._split, "list": self._list, "dialog": self._dialog,
                 "tutorial": self._tutorial}[self.fmt]
         # векторная графика формата рисуется на отдельном слое: ImageDraw не смешивает полупрозрачное с фоном
@@ -292,10 +294,12 @@ class Composer:
 
     def _background(self, ctx: Ctx, global_t: float) -> Image.Image:
         frame = ctx.background().copy()
-        bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - ctx._blob.width / 2)
-        by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - ctx._blob.height / 2)
+        blob = ctx._blob
+        assert blob is not None  # background() создаёт пятно вместе с фоном
+        bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - blob.width / 2)
+        by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - blob.height / 2)
         sx, sy = max(0, -bx), max(0, -by)
-        frame.alpha_composite(ctx._blob, (max(0, bx), max(0, by)), (sx, sy))
+        frame.alpha_composite(blob, (max(0, bx), max(0, by)), (sx, sy))
         return frame
 
     def _pulse(self, img: Image.Image, t: float) -> Image.Image:
@@ -309,7 +313,7 @@ class Composer:
             return img
         w, h = img.size
         nw, nh = int(w * (1 + amp)) // 2 * 2, int(h * (1 + amp)) // 2 * 2
-        big = img.resize((nw, nh), Image.BILINEAR)
+        big = img.resize((nw, nh), Image.Resampling.BILINEAR)
         x, y = (nw - w) // 2, (nh - h) // 2
         return big.crop((x, y, x + w, y + h))
 
@@ -336,7 +340,7 @@ class Composer:
         k = min(max_scale, bw / max(1, sx1 - sx0), bh / max(1, sy1 - sy0))
         crop = lay.crop((sx0, sy0, sx1, sy1))
         nw, nh = max(1, int((sx1 - sx0) * k)), max(1, int((sy1 - sy0) * k))
-        crop = crop.resize((nw, nh), Image.BILINEAR)
+        crop = crop.resize((nw, nh), Image.Resampling.BILINEAR)
         x = box[0] + (bw - nw) // 2
         y = box[1] + (bh - nh) // 2
         _paste(frame, crop, x, y)
@@ -557,15 +561,16 @@ class Composer:
             id_.rounded_rectangle((4, 4, w + 4, h + 4), radius=int(h * 0.18), fill=rgb(st.color) + (_a(out),))
             id_.text(((w + 8) / 2, (h + 8) / 2), st.text, font=f, fill=rgb(st.fg) + (_a(out),), anchor="mm")
             wob = st.rot + 3 * math.sin((gt - st.start) * 6) * math.exp(-(gt - st.start) * 2)
-            img = img.rotate(wob, resample=Image.BICUBIC, expand=True)
+            img = img.rotate(wob, resample=Image.Resampling.BICUBIC, expand=True)
             _paste(ov, img, int(cx - img.width / 2), int(cy - img.height / 2))
 
     # ---------- субтитры ----------
     def _cap_pos(self, ctx: Ctx) -> float:
-        pos = self.edit.captions.position
+        pos: str = self.edit.captions.position
         if pos == "auto":
-            pos = {"split": "top_split", "talking": "talk", "tutorial": "bottom", "list": "bottom"}.get(self.fmt,
-                                                                                                         "bottom")
+            # без формата (None) — как у неизвестного: снизу
+            pos = {"split": "top_split", "talking": "talk", "tutorial": "bottom", "list": "bottom"}.get(
+                self.fmt or "", "bottom")
         y = {"top": 0.16, "center": 0.5, "bottom": 0.8, "seam": 0.5, "top_split": 0.075,
              "talk": 0.465}[pos] * ctx.h
         if self.edit.platform:
@@ -593,6 +598,7 @@ class Composer:
         col, hl = rgb(c.color), rgb(c.highlight)
         stroke = ctx.u(c.outline) if c.outline else 0
         p = prog(gt, cur["start"], 0.18)
+        dy: float
         if c.animation == "pop":
             sc, dy, al = 0.75 + 0.25 * ease_back(p), 0, clamp(p * 2)
         elif c.animation == "bounce":
@@ -630,7 +636,9 @@ class Composer:
         f = caption_font(self.edit, int(base * (0.8 if c.style == "two_lines" else 0.9)), ctx)
         words = [_text_case(w["text"], c.case) for w in group]
         maxw = self._cap_maxw(ctx)
-        lines, cur_line, widths = [], [], []
+        lines: list[list[int]] = []
+        cur_line: list[int] = []
+        widths: list[float] = []
         space = f.getlength(" ")
         for i, w in enumerate(words):
             ww = f.getlength(w)
@@ -656,15 +664,15 @@ class Composer:
             x = ctx.w / 2 - tw / 2
             yy = y0 + li * lh
             for j in ln:
-                w = group[j]
-                on = w["start"] <= gt <= w["end"] + 0.05
+                gw = group[j]
+                on = gw["start"] <= gt <= gw["end"] + 0.05
                 if c.style == "plate":
                     light = sum(hl) / 3 > 170
-                    fill = ((44, 92, 220) if light else hl) if (w["key"] or on) else INK
+                    fill: tuple[int, ...] = ((44, 92, 220) if light else hl) if (gw["key"] or on) else INK
                     d.text((x, yy), words[j], font=f, fill=fill + (_a(ga2),), anchor="la")
                 else:
                     fill = hl if on else col
-                    if w["key"] and not on:
+                    if gw["key"] and not on:
                         fill = tuple(int(0.55 * a + 0.45 * b) for a, b in zip(hl, col))
                     if c.shadow:
                         d.text((x + ctx.u(5), yy + ctx.u(6)), words[j], font=f, fill=(0, 0, 0, _a(0.5 * ga2)),

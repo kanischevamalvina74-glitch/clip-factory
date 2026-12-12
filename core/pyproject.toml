@@ -39,10 +39,7 @@ module = [
     "clipfactory.character.photo",
     "clipfactory.character.randomize",
     "clipfactory.character.store",
-    "clipfactory.config",
-    "clipfactory.edit",
     "clipfactory.editor_api",
-    "clipfactory.formats",
     "clipfactory.live.catalog",
     "clipfactory.live.compose",
     "clipfactory.live.lipsync",
@@ -50,12 +47,7 @@ module = [
     "clipfactory.live.pipeline",
     "clipfactory.live.prompts",
     "clipfactory.main",
-    "clipfactory.myvoice",
     "clipfactory.render",
-    "clipfactory.scenes_extra",
-    "clipfactory.store",
-    "clipfactory.voices",
-    "clipfactory.webmusic",
 ]
 ignore_errors = true
 

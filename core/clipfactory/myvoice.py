@@ -105,12 +105,13 @@ class Recordings:
     def list(self, pid: str) -> dict:
         from .tts import wav_duration
         d = self._dir(pid)
-        out = {"full": None, "scenes": {}}
+        full: Optional[float] = None
+        scenes: dict[str, float] = {}
         if (d / "full.wav").is_file():
-            out["full"] = round(wav_duration(d / "full.wav"), 2)
+            full = round(wav_duration(d / "full.wav"), 2)
         for p in sorted(d.glob("scene_*.wav")):
-            out["scenes"][p.stem.split("_")[1]] = round(wav_duration(p), 2)
-        return out
+            scenes[p.stem.split("_")[1]] = round(wav_duration(p), 2)
+        return {"full": full, "scenes": scenes}
 
     def for_render(self, pid: str, mode: str) -> Optional[dict]:
         d = self._dir(pid)
