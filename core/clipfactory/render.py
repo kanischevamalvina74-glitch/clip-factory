@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from threading import Lock
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
@@ -69,8 +69,8 @@ def _probe_encoder(exe: str, enc: tuple) -> bool:
 @lru_cache(maxsize=4)
 def _detect_encoder(exe: str, pref: str) -> tuple:
     try:
-        listed = subprocess.run([exe, "-hide_banner", "-encoders"], capture_output=True, timeout=20).stdout
-        listed = listed.decode("utf-8", "replace")
+        raw = subprocess.run([exe, "-hide_banner", "-encoders"], capture_output=True, timeout=20).stdout
+        listed = raw.decode("utf-8", "replace")
     except (OSError, subprocess.SubprocessError):
         return SOFTWARE_ENCODER
     names = {ln.split()[1] for ln in listed.splitlines() if len(ln.split()) > 1}
@@ -160,7 +160,7 @@ class Ctx:
             for y in range(256):
                 k = y / 255
                 grad.putpixel((0, y), tuple(int(c1[i] + (c2[i] - c1[i]) * k) for i in range(3)))
-            self._bg = grad.resize((self.w, self.h), Image.BILINEAR).convert("RGBA")
+            self._bg = grad.resize((self.w, self.h), Image.Resampling.BILINEAR).convert("RGBA")
             size = self.u(900)
             blob = Image.new("RGBA", (size, size), (0, 0, 0, 0))
             ImageDraw.Draw(blob).ellipse((size * 0.2, size * 0.2, size * 0.8, size * 0.8), fill=self.accent + (38,))
@@ -481,10 +481,12 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
         frame = bg
     else:
         frame = ctx.background().copy()
-        bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - ctx._blob.width / 2)
-        by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - ctx._blob.height / 2)
+        blob = ctx._blob
+        assert blob is not None  # background() создаёт пятно вместе с фоном
+        bx = int(ctx.w * 0.55 + ctx.u(160) * math.sin(global_t * 0.35) - blob.width / 2)
+        by = int(ctx.h * 0.3 + ctx.u(220) * math.cos(global_t * 0.27) - blob.height / 2)
         sx, sy = max(0, -bx), max(0, -by)
-        frame.alpha_composite(ctx._blob, (max(0, bx), max(0, by)), (sx, sy))
+        frame.alpha_composite(blob, (max(0, bx), max(0, by)), (sx, sy))
     if character is not None:
         # персонаж под текстом: титры всегда читаются, даже если заходят на персонажа
         character.draw(frame, global_t)
@@ -520,7 +522,7 @@ def render_frame(ctx: Ctx, scene: Scene, t: float, dur: float, global_t: float, 
 
 
 def make_character_layer(character, ctx: "Ctx", script: Script, durations: list[float], fps: int,
-                         voice: list = (), still: bool = False):
+                         voice: Sequence = (), still: bool = False):
     """character = (Character, CharacterUse) или None."""
     if character is None:
         return None
@@ -600,11 +602,13 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
                             backdrop=backdrop, overlay=overlay, composer=composer).tobytes()
 
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    stdin, stderr = proc.stdin, proc.stderr
+    assert stdin is not None and stderr is not None  # оба открыты как PIPE
     done = 0
 
     def write(data: bytes) -> None:
         nonlocal done
-        proc.stdin.write(data)
+        stdin.write(data)
         done += 1
         if cb and done % 10 == 0:
             cb(min(0.95, done / n_total * 0.95))
@@ -630,14 +634,14 @@ def _encode(ctx: Ctx, script: Script, durations: list[float], out: Path, fps: in
                     for f in pending:
                         f.cancel()
                     raise
-        proc.stdin.close()
+        stdin.close()
     except BrokenPipeError:
         pass
     except BaseException:  # отмена или ошибка кадра: не оставляем ffmpeg висеть
         proc.kill()
         proc.wait()
         raise
-    err = proc.stderr.read().decode("utf-8", "replace")
+    err = stderr.read().decode("utf-8", "replace")
     if proc.wait() != 0:
         raise EncoderError("ffmpeg: " + err[-400:])
 

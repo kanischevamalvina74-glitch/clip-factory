@@ -11,6 +11,7 @@ from . import kinds as K
 CANVAS_W, CANVAS_H = 512, 1024
 
 StyleId = Literal["anime", "flat", "sketch", "comic"]
+HandId = Literal["rest", "point", "open"]
 
 STYLES = [
     {"id": "anime", "name": "Аниме", "available": True, "short": "Большие глаза, острые пряди",
@@ -363,7 +364,7 @@ class Arm:
     """Рука: угол плеча от вертикали наружу (°), сгиб локтя наружу (°), кисть."""
     upper: float = 7.0
     fore: float = -6.0
-    hand: Literal["rest", "point", "open"] = "rest"
+    hand: HandId = "rest"
 
 
 @dataclass
