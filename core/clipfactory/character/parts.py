@@ -674,8 +674,8 @@ class Style(WardrobeMixin):
                 ex + side * w * 0.5, ey + 6).Q(ex, ey - 1, ex - side * w * 0.5, ey + 9).Z()
             out = self.both([p.poly()], self.brow_c, "eyes", shadow=False)
         else:  # thin
-            p = P().M(ex - side * w * 0.5, ey + 3).Q(ex, ey - 6, ex + side * w * 0.55, ey + 1).done()[0]
-            out = self.line(p, self.brow_c, 3, "eyes")
+            pts = P().M(ex - side * w * 0.5, ey + 3).Q(ex, ey - 6, ex + side * w * 0.55, ey + 1).done()[0]
+            out = self.line(pts, self.brow_c, 3, "eyes")
         k = (bp.val("thick", 100) / 100) if bp else 1.0
         if abs(k - 1) > 0.01:
             for sh in out:
@@ -859,7 +859,7 @@ class Style(WardrobeMixin):
             out += self.line([(x, d["sy"] - 2), (x + s * 6, d["sy"] + 170)], col, 11, "clothes")
         return out
 
-    def hat_extra(self, shape: str, color: str) -> list[Shape]:
+    def hat_extra(self, shape: str, color: Optional[str]) -> list[Shape]:
         """Головные уборы без аналога в v1 (корона, бант и каталог WardrobeMixin.hat_v3)."""
         v3 = self.hat_v3(shape, color)
         if v3 is not None:
@@ -967,13 +967,13 @@ class Style(WardrobeMixin):
         head += [b for b in beard if b.alpha >= 0.999 and self._is_mustache(b, mouth_y)]
         eyes = self.eye_positions()
         e = ch.eyes
-        o = max(0.0, min(1.0, pose.eye_open))
+        eo = max(0.0, min(1.0, pose.eye_open))
         for (ex, ey), side in zip(eyes, (-1, 1)):
-            oo = o
+            oo = eo
             if emo == "wink" and side > 0:
                 oo = 0.0
             elif emo == "angry":
-                oo = min(o, 0.75)
+                oo = min(eo, 0.75)
             eye = self.eye(ex, ey, side, oo)
             if emo == "surprised":
                 eye = [Group(eye, scale(1.12, 1.12, ex, ey))]

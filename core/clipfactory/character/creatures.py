@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import math
-from typing import Optional
+from typing import Optional, overload
 
 from . import kinds as K
 from .geom import (P, Group, Poly, Shape, bbox, capsule, clip_convex, ellipse, mat_mul, mix, rotate, rrect, scale,
@@ -60,13 +60,14 @@ class Creature:
         self.sp = ch.species
         self.spec = K.SPECIES.get(ch.species, K.SPECIES["fox"])
         self.skel = self.spec.get("build", "animal")
-        main_pid = {"animal": "head", "robot": "chassis"}.get(self.skel)
+        # build у всех видов — animal, robot или mono (см. kinds.SPECIES), так что id главной части есть всегда
+        main_pid: str = {"animal": "head", "robot": "chassis"}.get(self.skel, "")
         if self.skel == "mono":
             main_pid = next(p for p in ("vessel", "book", "phone", "ghost", "blob") if p in ch.parts)
         self.main_pid = main_pid
         self.main = self.col(main_pid) or "#e0622a"
         if self.skel == "animal":
-            fur = self.part("fur")
+            fur = self.must("fur")
             self.body_c = fur.color or self.main
         else:
             self.body_c = self.main
@@ -82,9 +83,24 @@ class Creature:
     def part(self, pid: str) -> Optional[Part]:
         return self.ch.parts.get(pid)
 
+    def must(self, pid: str) -> Part:
+        """Часть, которая точно есть: основная часть скелета или уже проверенная через on()."""
+        p = self.ch.parts.get(pid)
+        assert p is not None, pid
+        return p
+
     def on(self, pid: str) -> bool:
         p = self.ch.parts.get(pid)
         return bool(p and p.on and p.shape != "none")
+
+    @overload
+    def col(self, pid: str, key: str = "color", default: None = None) -> Optional[str]: ...
+
+    @overload
+    def col(self, pid: str, key: str = "color", *, default: str) -> str: ...
+
+    @overload
+    def col(self, pid: str, key: str, default: str) -> str: ...
 
     def col(self, pid: str, key: str = "color", default: Optional[str] = None) -> Optional[str]:
         p = self.ch.parts.get(pid)
@@ -131,7 +147,7 @@ class Creature:
             out.append(tag(Group(st.mouth_emo(pose.mouth, emo), mat_mul(translate(m.dx, mouth_y + m.dy * 0.6),
                                                                           scale(0.85))), "mouth"))
             if self.on("fangs") and pose.mouth == 0 and emo not in ("surprised",):
-                big = self.part("fangs").shape == "big"
+                big = self.must("fangs").shape == "big"
                 fw = 6 if big else 4.5
                 fh = 12 if big else 8
                 fy = mouth_y + 1
@@ -240,13 +256,13 @@ class Creature:
         st.head_rx, st.head_ry = head_rx, head_ry
         out: list = []
         if self.on("headphones"):
-            out += tag(st.headphones_any(self.part("headphones").shape, self.col("headphones", default="#2a2b2f"),
+            out += tag(st.headphones_any(self.must("headphones").shape, self.col("headphones", default="#2a2b2f"),
                                          eyes_local), "headphones")
         if self.on("glasses"):
-            out += tag(st.glasses_any(self.part("glasses").shape, self.col("glasses", default="#2a2b2f"), eyes_local),
+            out += tag(st.glasses_any(self.must("glasses").shape, self.col("glasses", default="#2a2b2f"), eyes_local),
                        "glasses")
         if self.on("hat"):
-            h = self.part("hat")
+            h = self.must("hat")
             if h.shape in ("beanie", "cap"):
                 out += tag(st.accessory(h.shape, h.color or "#b8483a", eyes_local), "hat")
             else:
@@ -256,7 +272,7 @@ class Creature:
     def scarf(self, cx, y, half_w) -> list:
         if not self.on("scarf"):
             return []
-        p = self.part("scarf")
+        p = self.must("scarf")
         c = p.color or "#d9a42e"
         st = self.st
         if p.shape == "bow":
@@ -279,7 +295,7 @@ class Creature:
     def backpack(self, cx, top, half_w, front: bool) -> list:
         if not self.on("backpack"):
             return []
-        p = self.part("backpack")
+        p = self.must("backpack")
         c = p.color or "#2f8f86"
         k = 0.8 if p.shape == "mini" else 1.0
         if not front:
@@ -295,7 +311,7 @@ class Creature:
         """Кофточка на туловище: тот же силуэт, вырезанный по плечи и бёдра."""
         if not self.on("shirt"):
             return []
-        p = self.part("shirt")
+        p = self.must("shirt")
         x0, y0, x1, y1 = bbox(polys)
         cut = rrect(x0 - 4, y0 + (y1 - y0) * 0.02, x1 + 4, y0 + (y1 - y0) * 0.62, 0)
         pcs = [q for q in (clip_convex(poly, cut) for poly in polys) if len(q) > 2]
@@ -316,7 +332,7 @@ class Creature:
     def glow(self, cx, cy, rx, ry, pose: Pose, pid: str = "glow") -> list:
         if not self.on(pid):
             return []
-        p = self.part(pid)
+        p = self.must(pid)
         c = p.color or "#9fe3ff"
         pw = p.val("power", 55) / 100
         puls = (0.75 + 0.25 * math.sin(2 * math.pi * pose.phase)) if p.on_anim("pulse", 1) else 1.0
@@ -338,7 +354,7 @@ class Creature:
     def wings(self, cx, y, spread_base, pose: Pose) -> list:
         if not self.on("wings"):
             return []
-        p = self.part("wings")
+        p = self.must("wings")
         c = p.color or shade(self.main, -0.2)
         c2 = p.color2 or mix(c, "#ffffff", 0.4)
         k = p.val("size", 100) / 100
@@ -388,7 +404,7 @@ class Creature:
     def horns(self, hr: float) -> list:
         if not self.on("horns"):
             return []
-        p = self.part("horns")
+        p = self.must("horns")
         c = p.color or "#f2e2b8"
         k = p.val("size", 100) / 100
         tilt = p.val("tilt")
@@ -433,7 +449,7 @@ class Creature:
     def crest(self, hr: float) -> list:
         if not self.on("crest"):
             return []
-        p = self.part("crest")
+        p = self.must("crest")
         c = p.color or shade(self.main, -0.25)
         k = p.val("size", 100) / 100
         n = int(p.val("count", 5))
@@ -490,7 +506,7 @@ class Creature:
         """(позади головы, спереди головы)."""
         if not self.on("ears"):
             return [], []
-        p = self.part("ears")
+        p = self.must("ears")
         c = p.color or self.main
         c2 = p.color2 or mix(c, "#ffd6dc", 0.6)
         k = p.val("size", 100) / 100
@@ -568,7 +584,7 @@ class Creature:
     def whiskers(self, rx, ry) -> list:
         if not self.on("whiskers"):
             return []
-        p = self.part("whiskers")
+        p = self.must("whiskers")
         c = p.color or "#ffffff"
         L = 56 * p.val("length", 100) / 100
         n = int(p.val("count", 3))
@@ -586,7 +602,7 @@ class Creature:
         return out
 
     def head_pattern(self, poly, rx, ry) -> list:
-        p = self.part("head")
+        p = self.must("head")
         c2 = p.color2 or mix(self.main, "#ffffff", 0.6)
         out: list = []
         if p.pattern == "mask":
@@ -619,7 +635,7 @@ class Creature:
     def tail(self, pose: Pose, base: tuple[float, float]) -> list:
         if not self.on("tail"):
             return []
-        p = self.part("tail")
+        p = self.must("tail")
         c = p.color or self.body_c
         c2 = p.color2 or mix(c, "#ffffff", 0.75)
         L = 90 + 3.2 * p.val("length", 70)
@@ -728,8 +744,8 @@ class Creature:
     def build_animal(self, pose: Pose) -> list:
         st, ch = self.st, self.ch
         emo = self.emo
-        hp = self.part("head")
-        fur = self.part("fur")
+        hp = self.must("head")
+        fur = self.must("fur")
         hk = 1.36 * hp.val("size", 100) / 100
         W = 100 * fur.val("width", 100) / 100
         legk = fur.val("legs", 100) / 100
@@ -794,7 +810,7 @@ class Creature:
             if len(band) > 2:
                 extra.append(Shape([band], st.tone(c2), None, 0, 1, True, "fur"))
         if self.on("scales"):
-            sp = self.part("scales")
+            sp = self.must("scales")
             scol = sp.color or mix(c2, "#ffffff", 0.2)
             dens = sp.val("density", 60) / 100
             if sp.shape == "belly":
@@ -847,9 +863,9 @@ class Creature:
     def build_robot(self, pose: Pose) -> list:
         st = self.st
         emo = self.emo
-        cp = self.part("chassis")
-        sp = self.part("screen")
-        lg = self.part("legs")
+        cp = self.must("chassis")
+        sp = self.must("screen")
+        lg = self.must("legs")
         jt = self.part("joints")
         metal = cp.color or "#cfd5dd"
         acc = cp.color2 or "#4c7dff"
@@ -926,7 +942,7 @@ class Creature:
                     tor.append(Shape([ellipse(x, y, 5, 5, 10)], shade(metal, -0.35), None, 0, 1, True, "chassis"))
         # подсветка
         if self.on("lights"):
-            lp = self.part("lights")
+            lp = self.must("lights")
             lc = lp.color or "#5fe0ff"
             pw = lp.val("power", 70) / 100
             puls = (0.6 + 0.4 * math.sin(2 * math.pi * pose.phase)) if lp.on_anim("pulse", 1) else 1.0
@@ -969,7 +985,7 @@ class Creature:
             outer, inner, rx, ry = rrect(-118, -82, 118, 82, 40), rrect(-96, -60, 96, 62, 28), 118, 82
         # антенна
         if self.on("antenna"):
-            ap = self.part("antenna")
+            ap = self.must("antenna")
             alen = 70 * ap.val("length", 100) / 100
             bob = 10 * math.sin(2 * math.pi * pose.phase) if ap.on_anim("bob", 1) else 0
             ac = ap.color or "#ff5a4e"
@@ -997,8 +1013,8 @@ class Creature:
         head += self.surf([inner], scr, "screen", 0.12, shadow=False)
         head.append(Shape([P().M(-rx * 0.6, -ry * 0.55).Q(-rx * 0.2, -ry * 0.75, rx * 0.25, -ry * 0.6).done()[0]], None,
                           "#ffffff", 4, 0.35, False, "screen"))
-        if self.on("lights") and self.part("lights").shape == "ears":
-            lc = self.part("lights").color or "#5fe0ff"
+        if self.on("lights") and self.must("lights").shape == "ears":
+            lc = self.must("lights").color or "#5fe0ff"
             for s in (-1, 1):
                 head.append(Shape([ellipse(s * rx, 0, 10, 16, 16)], lc, None, 0, 0.95, True, "lights"))
         head += self.face(pose, emo, 1.0, eye_gap=40, eye_y=-6, mouth_y=30, brows=False, glow=True)
@@ -1011,7 +1027,7 @@ class Creature:
     def mono_shape(self) -> tuple[list[Poly], float, float, float, float, list]:
         """(полигоны тела, центр лица x/y, полуширина, низ тела, детали поверх)."""
         pid = self.main_pid
-        p = self.part(pid)
+        p = self.must(pid)
         wk = p.val("width", 100) / 100
         hk = p.val("height", 100) / 100
         top = 300.0 + (1 - hk) * 260
@@ -1099,7 +1115,7 @@ class Creature:
         st = self.st
         emo = self.emo
         pid = self.main_pid
-        mp = self.part(pid)
+        mp = self.must(pid)
         polys, fx, fy, W, bot, extras = self.mono_shape()
         lp = self.part("limbs")
         limb_shape = lp.shape if lp else "sticks"
@@ -1136,7 +1152,7 @@ class Creature:
         # ручка кружки — позади
         body_nodes: list = []
         if pid == "vessel" and self.on("handle"):
-            hp_ = self.part("handle")
+            hp_ = self.must("handle")
             hkk = hp_.val("size", 100) / 100
             hcx = CX + W * (0.95 if mp.shape != "takeaway" else 0.92)
             ring = ellipse(hcx + 20 * hkk, fy + 10, 46 * hkk, 64 * hkk, 40) if hp_.shape == "round" else \
@@ -1202,7 +1218,7 @@ class Creature:
         # крышка и пар
         top_nodes: list = []
         if pid == "vessel" and self.on("lid"):
-            lpp = self.part("lid")
+            lpp = self.must("lid")
             lcol = lpp.color or "#3b2a22"
             if mp.shape == "takeaway" or mp.shape == "jar":
                 if lpp.shape == "dome":
@@ -1219,7 +1235,7 @@ class Creature:
                 drink = ellipse(CX, y0 + (40 if mp.shape == "mug" else -20) + 6, W * 0.86, 18, 30)
                 top_nodes += self.surf([drink], lcol, "lid", 0.2, shadow=False)
         if pid == "vessel" and self.on("steam"):
-            spp = self.part("steam")
+            spp = self.must("steam")
             scol = spp.color or "#ffffff"
             sk = spp.val("size", 100) / 100
             drift = 8 * math.sin(2 * math.pi * pose.phase) if spp.on_anim("drift", 1) else 0
