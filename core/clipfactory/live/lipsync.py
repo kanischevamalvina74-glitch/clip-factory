@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 from PIL import Image
@@ -74,7 +74,13 @@ class MuseTalkLite:
         self.libs, self.fps = libs, fps
         self.cancel = cancel or (lambda: False)
         self.batch = 4 if profile_id == "4gb" else 8
-        self._m = None
+        self._m: Optional[dict[str, Any]] = None
+
+    @property
+    def _mods(self) -> dict[str, Any]:
+        """Загруженные модели: методы ниже зовут только внутри with (после _load)."""
+        assert self._m is not None, "MuseTalk не загружен"
+        return self._m
 
     # ---------- загрузка/выгрузка ----------
     def __enter__(self):
@@ -127,7 +133,7 @@ class MuseTalkLite:
     def audio_prompts(self, wav: Path):
         from ..character.animate import read_wav_mono
         torch = self.libs.torch
-        m = self._m
+        m = self._mods
         a = read_wav_mono(Path(wav))
         dur = len(a) / SR
         feats = []
@@ -151,7 +157,7 @@ class MuseTalkLite:
     # ---------- лицо ----------
     def _latents(self, crop256: np.ndarray):
         torch = self.libs.torch
-        vae = self._m["vae"]
+        vae = self._mods["vae"]
         x = torch.from_numpy(crop256.astype(np.float32) / 255.0).permute(2, 0, 1)  # [3,256,256]
         masked = x.clone()
         masked[:, 128:, :] = 0
@@ -166,7 +172,7 @@ class MuseTalkLite:
         torch = self.libs.torch
         x1, y1, x2, y2 = box
         crop = still.convert("RGB").crop((x1, y1, x2, y2))
-        c256 = np.asarray(crop.resize((256, 256), Image.LANCZOS))
+        c256 = np.asarray(crop.resize((256, 256), Image.Resampling.LANCZOS))
         try:
             return self._run(c256, crop.size, wav, progress)
         except _Nan:
@@ -186,7 +192,7 @@ class MuseTalkLite:
 
     def _run(self, c256: np.ndarray, size: tuple[int, int], wav: Path, progress) -> np.ndarray:
         torch = self.libs.torch
-        m = self._m
+        m = self._mods
         audio = self.audio_prompts(wav)
         if audio is None:
             return np.zeros((0, size[1], size[0], 3), np.uint8)
@@ -206,7 +212,7 @@ class MuseTalkLite:
                 img = m["vae"].decode(pred.float() / m["vae"].config.scaling_factor).sample
             arr = ((img / 2 + 0.5).clamp(0, 1) * 255).round().permute(0, 2, 3, 1).to("cpu").numpy().astype(np.uint8)
             for k, fr in enumerate(arr):
-                out[i + k] = np.asarray(Image.fromarray(fr, "RGB").resize(size, Image.LANCZOS))
+                out[i + k] = np.asarray(Image.fromarray(fr, "RGB").resize(size, Image.Resampling.LANCZOS))
             if progress:
                 progress(min(1.0, (i + self.batch) / n))
         return out
