@@ -1,0 +1,42 @@
+# Единые настройки редактора для всего репозитория. Описывают то, как код уже отформатирован.
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Python: 4 пробела, длина строки как в [tool.ruff] core/pyproject.toml.
+[*.{py,spec}]
+indent_size = 4
+max_line_length = 120
+
+# Rust (desktop/src-tauri): 4 пробела, как у rustfmt по умолчанию.
+[*.rs]
+indent_size = 4
+
+[*.toml]
+indent_size = 4
+
+# Markdown: два пробела в конце строки — это перенос строки, их не трогаем.
+[*.md]
+trim_trailing_whitespace = false
+
+# Сгенерированные lock-файлы оставляем как их пишут npm и cargo.
+[{package-lock.json,Cargo.lock}]
+indent_size = unset
+
+# Чужой код и тексты лицензий не переформатируем.
+[core/clipfactory/third_party/**]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset
+
+[core/clipfactory/fonts/**]
+trim_trailing_whitespace = unset
+insert_final_newline = unset

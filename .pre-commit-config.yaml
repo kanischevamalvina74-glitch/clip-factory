@@ -1,0 +1,52 @@
+# Проверки перед коммитом — те же, что в CI (.github/workflows/ci.yml).
+# Установка: pip install pre-commit && pre-commit install  (подробнее — docs/development.md).
+# Ruff, mypy, ESLint и tsc не переформатируют код, а только проверяют его.
+exclude: ^core/clipfactory/(third_party|fonts)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+  # Версия совпадает с core/requirements-lint.txt. Только `ruff check`:
+  # `ruff format` в проекте не используется (код не приведён к его стилю).
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        files: ^core/(clipfactory|tests)/
+
+  # mypy, ESLint и tsc запускаются из локального окружения: им нужны зависимости проекта
+  # (pydantic-плагин mypy, node_modules в app/). Перед коммитом активируйте venv ядра
+  # с core/requirements-lint.txt и выполните `npm ci` в app/.
+  - repo: local
+    hooks:
+      - id: mypy-core
+        name: mypy (ядро)
+        # mypy читает [tool.mypy] из core/pyproject.toml, поэтому запускаем его из core/.
+        entry: python -c "import os, subprocess, sys; os.chdir('core'); sys.exit(subprocess.call([sys.executable, '-m', 'mypy']))"
+        language: system
+        files: ^core/(clipfactory/.*\.py|pyproject\.toml)$
+        pass_filenames: false
+      - id: tsc-app
+        name: tsc (UI)
+        entry: npm --prefix app run typecheck
+        language: system
+        files: ^app/.*\.(ts|tsx)$|^app/tsconfig\.json$
+        pass_filenames: false
+      - id: eslint-app
+        name: ESLint (UI)
+        entry: npm --prefix app run lint
+        language: system
+        files: ^app/.*\.(ts|tsx|js)$|^app/eslint\.config\.js$
+        pass_filenames: false

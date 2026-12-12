@@ -6,6 +6,10 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 data/
 renders/
 *.mp4

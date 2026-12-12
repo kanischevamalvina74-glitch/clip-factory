@@ -1,0 +1,17 @@
+# Покрытие ядра тестами: python -m pytest --cov  (см. docs/development.md).
+# Конфиг лежит отдельно от pyproject.toml, чтобы не пересекаться с правками настроек mypy.
+[run]
+source = clipfactory
+# sys.monitoring (Python 3.12+) почти не замедляет тяжёлые тесты рендера; на 3.11 coverage сам откатится на обычный трассировщик.
+core = sysmon
+omit =
+    clipfactory/third_party/*
+    tests/*
+
+[report]
+skip_empty = true
+precision = 1
+exclude_also =
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
+    raise NotImplementedError
