@@ -24,7 +24,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 from PIL import Image
@@ -47,10 +47,11 @@ DEPS = ("torch", "diffusers", "transformers", "accelerate", "safetensors", "peft
 STAGES = [("prompts", "Описания кадров", 0.03), ("voice", "Озвучка сцен", 0.07), ("stills", "Кадры сцен", 0.45),
           ("lips", "Губы под голос", 0.33), ("words", "Субтитры", 0.02)]
 PREP_SHARE = 0.85
-# априорные секунды на единицу работы (уточняются по факту); это оценки, не замеры
-PRIOR = {"4gb": {"still": 40.0, "lips_per_s": 35.0}, "6gb+": {"still": 12.0, "lips_per_s": 12.0},
-         "cloud": {"still": 6.0}, "voice": 2.0, "render_per_s": 1.2,
-         "flux": {"4gb": 75.0, "6gb+": 20.0}}   # FLUX.2 klein NF4, 4 шага — тоже оценки
+# априорные секунды на единицу работы (уточняются по факту); это оценки, не замеры.
+# Значения разнородные (числа и словари по профилю), поэтому Any — как PRIOR в character/generate.py
+PRIOR: dict[str, Any] = {"4gb": {"still": 40.0, "lips_per_s": 35.0}, "6gb+": {"still": 12.0, "lips_per_s": 12.0},
+                         "cloud": {"still": 6.0}, "voice": 2.0, "render_per_s": 1.2,
+                         "flux": {"4gb": 75.0, "6gb+": 20.0}}   # FLUX.2 klein NF4, 4 шага — тоже оценки
 SD_TAG = "dreamshaper-8+lcm+ipa-plus"
 FLUX_TAG = "flux2-klein-4b-nf4+ref"
 ENGINE_NAMES = {"sd15": "«Быстро» (SD 1.5)", "flux2_klein": "«Высокое качество» (FLUX.2 klein)"}
@@ -85,7 +86,7 @@ def file_sha(path: Path) -> str:
 def fit_9x16(img: Image.Image, w: int = W, h: int = H) -> Image.Image:
     img = img.convert("RGB")
     k = max(w / img.width, h / img.height)
-    r = img.resize((max(w, round(img.width * k)), max(h, round(img.height * k))), Image.LANCZOS)
+    r = img.resize((max(w, round(img.width * k)), max(h, round(img.height * k))), Image.Resampling.LANCZOS)
     x0, y0 = (r.width - w) // 2, (r.height - h) // 2
     return r.crop((x0, y0, x0 + w, y0 + h))
 
@@ -389,7 +390,7 @@ class LivePipeline:
         def tag_of(eng: str) -> str:
             return FLUX_TAG if eng == "flux2_klein" else SD_TAG
 
-        def path_of(tag: str, i: int) -> Path:
+        def path_of(tag: Optional[str], i: int) -> Path:  # None — облачная модель не выбрана
             return sdir / f"{_sha(tag, prompts_full[i], seed, live.look, chash, W, H)}.png"
 
         model_tag = self.cloud_image_model() if backend == "nvidia" else tag_of(engine)
@@ -490,7 +491,8 @@ class LivePipeline:
         from ..cloud import IMAGE_MODELS
         tags = ([FLUX_TAG, SD_TAG] if getattr(live, "engine", "sd15") == "flux2_klein" else [SD_TAG, FLUX_TAG]) + \
             [m.id for m in IMAGE_MODELS]
-        out, any_found = [], False
+        out: list[SceneVisual] = []
+        any_found = False
         for p in prompts:
             found = None
             for speaking in (True, False):
@@ -586,6 +588,7 @@ class LivePipeline:
             if sv.still is None or i not in wavs:
                 continue
             img = sv.image()
+            assert img is not None  # still проверен выше и указывает на готовый кадр
             box = face_box(img)
             if not box:
                 no_face.append(i + 1)

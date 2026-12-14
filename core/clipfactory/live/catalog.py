@@ -253,7 +253,7 @@ class LiveModels:
 
     def installed(self, pid: str) -> bool:
         p = self.get(pid)
-        return bool(p) and all(self.model_installed(m) for m in p.models)
+        return p is not None and all(self.model_installed(m) for m in p.models)
 
     def _files(self, p: Pack) -> list[tuple[ModelInfo, list[AssetFile]]]:
         return [(m, m.files) for m in p.models]

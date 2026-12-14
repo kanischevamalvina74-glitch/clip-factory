@@ -60,7 +60,7 @@ IMAGE_MODELS: list[ImageModel] = [
 ]
 
 
-def image_model(mid: str) -> Optional[ImageModel]:
+def image_model(mid: Optional[str]) -> Optional[ImageModel]:
     return next((m for m in IMAGE_MODELS if m.id == mid), None)
 
 
@@ -168,7 +168,7 @@ def looks_blank(jpeg: bytes) -> bool:
         return False
 
 
-def nvidia_image(http: CloudHTTP, key: str, model: str, prompt: str, seed: int = 0,
+def nvidia_image(http: CloudHTTP, key: str, model: Optional[str], prompt: str, seed: int = 0,
                  steps: Optional[int] = None) -> bytes:
     """JPEG/PNG-байты. ContentFiltered — если сработал фильтр (в т.ч. «200 + белая картинка»)."""
     m = image_model(model)

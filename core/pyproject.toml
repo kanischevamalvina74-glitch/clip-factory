@@ -33,12 +33,6 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = [
     "clipfactory.editor_api",
-    "clipfactory.live.catalog",
-    "clipfactory.live.compose",
-    "clipfactory.live.lipsync",
-    "clipfactory.live.local_flux",
-    "clipfactory.live.pipeline",
-    "clipfactory.live.prompts",
     "clipfactory.main",
     "clipfactory.render",
 ]
