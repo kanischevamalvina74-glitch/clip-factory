@@ -24,7 +24,7 @@ from .textlayout import fit_text, get_font, wrap
 
 W, H, FPS = 1080, 1920, 30
 FADE_IN, FADE_OUT, WIPE = 0.3, 0.25, 0.4
-DEFAULT_ANIM = {"title": "pop", "bullets": "slide", "bar_chart": "fade", "quote": "typewriter",
+DEFAULT_ANIM: dict[str, str] = {"title": "pop", "bullets": "slide", "bar_chart": "fade", "quote": "typewriter",
                 "cta": "pop", "icon_text": "slide"}
 
 
@@ -377,7 +377,7 @@ def tpl_icon_text(d, ctx: Ctx, s: Scene, t: float, ga: float):
         draw_lines(d, ctx, lines, f, lh, ctx.w / 2, bottom + ctx.u(50), ctx.muted, pa * ga)
 
 
-TEMPLATE_DRAW = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_bar_chart, "quote": tpl_quote,
+TEMPLATE_DRAW: dict[str, Callable[..., None]] = {"title": tpl_title, "bullets": tpl_bullets, "bar_chart": tpl_bar_chart, "quote": tpl_quote,
                  "cta": tpl_cta, "icon_text": tpl_icon_text}
 try:
     from .scenes_extra import EXTRA_ANIM, EXTRA_DRAW  # noqa: E402 — шаблоны галереи редактора (используют функции выше)

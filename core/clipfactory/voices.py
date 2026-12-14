@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import builtins
 import dataclasses
 import hashlib
 import json
@@ -236,14 +237,14 @@ class VoiceManager:
         v = self._must(voice_id)
         return self.dl.run(*self._dl_args(v)).public()
 
-    def siblings(self, voice_id: str) -> list[str]:
+    def siblings(self, voice_id: str) -> builtins.list[str]:  # list здесь — метод класса
         """Голоса, которые пропадут вместе с этим при удалении (общая модель)."""
         v = self._must(voice_id)
         if isinstance(v, SileroVoice):
             return [x.id for x in self.catalog if isinstance(x, SileroVoice) and x.model == v.model]
         return [v.id]
 
-    def delete(self, voice_id: str) -> list[str]:
+    def delete(self, voice_id: str) -> builtins.list[str]:
         v = self._must(voice_id)
         gone = self.siblings(voice_id)
         if isinstance(v, SileroVoice):
