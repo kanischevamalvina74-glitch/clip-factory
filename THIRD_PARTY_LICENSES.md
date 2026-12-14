@@ -76,4 +76,3 @@ FFmpeg-сборка с H.264 (libx264) и Piper распространяются
 
 Плагин Tauri для сканирования QR (`barcode-scanner`) **не используется**: на Android он тянет закрытую
 библиотеку Google ML Kit (`play-services-mlkit-barcode-scanning`). QR читает системная камера телефона.
-

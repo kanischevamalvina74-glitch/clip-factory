@@ -414,6 +414,10 @@ cd app && npm run lint       # ESLint
 
 То же запускает [ci.yml](.github/workflows/ci.yml) (тесты ядра на Ubuntu и Windows, на PostgreSQL, линтеры, UI).
 
+Чтобы линтеры запускались сами перед каждым коммитом: `pip install pre-commit && pre-commit install`.
+Подробнее, а также покрытие тестами — [docs/development.md](docs/development.md); история изменений —
+[CHANGELOG.md](CHANGELOG.md).
+
 ### Устройство
 
 ```
@@ -432,9 +436,8 @@ docs/                        документация по отдельным т
 Веб-версия (несколько пользователей на сервере) пока заготовка: [воркеры](docs/workers.md),
 [аккаунты](docs/accounts.md), [PostgreSQL](docs/postgres.md), [S3](docs/s3.md).
 
-API ядра — под `/api/…` (`/api/health`, `/api/settings`, `/api/series`, `/api/projects/{id}`, `/api/jobs`,
-`/api/voices`, `/api/music`, `/api/characters`, `/api/templates`, `/api/modules`, `/api/motion` и др.);
-полный список с параметрами — на http://127.0.0.1:8790/docs при запущенном ядре.
+API ядра — под `/api/…`: все маршруты по разделам — [docs/api.md](docs/api.md), схема с полями — на
+http://127.0.0.1:8790/docs при запущенном ядре.
 
 ## Лицензия
 
