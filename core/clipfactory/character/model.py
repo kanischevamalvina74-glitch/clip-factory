@@ -347,9 +347,9 @@ def legacy_from_parts(ch: "Character") -> None:
         ch.body.color = ch.parts["shoes"].color
     accs = []
     for pid, m in ACC_LEGACY.items():
-        pt = ch.parts.get(pid)
-        if pt and pt.on and pt.shape in m:
-            accs.append(Accessory(id=m[pt.shape], color=pt.color or "#2a2b2f"))
+        ap = ch.parts.get(pid)
+        if ap and ap.on and ap.shape in m:
+            accs.append(Accessory(id=m[ap.shape], color=ap.color or "#2a2b2f"))
     ch.accessories = accs
 
 

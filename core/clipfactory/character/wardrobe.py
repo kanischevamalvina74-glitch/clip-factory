@@ -628,7 +628,7 @@ class WardrobeMixin:
         return out
 
     # ================= головные уборы =================
-    def hat_v3(self, shape: str, color: str) -> Optional[list[Shape]]:
+    def hat_v3(self, shape: str, color: Optional[str]) -> Optional[list[Shape]]:
         rx, ry = self.head_rx, self.head_ry
         pad = self.hair_pad()
         R = rx + pad
