@@ -28,29 +28,6 @@ ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 warn_unused_ignores = true
 
-# Модули, которые пока не проходят mypy. Остальные проверяются в CI, а новые модули — сразу.
-# Починили модуль — уберите его из списка.
-[[tool.mypy.overrides]]
-module = [
-    "clipfactory.character.creatures",
-    "clipfactory.character.geom",
-    "clipfactory.character.model",
-    "clipfactory.character.parts",
-    "clipfactory.character.photo",
-    "clipfactory.character.randomize",
-    "clipfactory.character.store",
-    "clipfactory.editor_api",
-    "clipfactory.live.catalog",
-    "clipfactory.live.compose",
-    "clipfactory.live.lipsync",
-    "clipfactory.live.local_flux",
-    "clipfactory.live.pipeline",
-    "clipfactory.live.prompts",
-    "clipfactory.main",
-    "clipfactory.render",
-]
-ignore_errors = true
-
 # Чужой код (OpenVoice) не проверяем.
 [[tool.mypy.overrides]]
 module = ["clipfactory.third_party.*"]

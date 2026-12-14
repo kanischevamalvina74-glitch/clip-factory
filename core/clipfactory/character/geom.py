@@ -475,5 +475,5 @@ def rasterize(shapes: list[Shape], w: int, h: int, view: tuple[float, float, flo
             img.alpha_composite(layer, (x0, y0))
         i = j
     if ss > 1:
-        img = img.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
+        img = img.convert("RGBa").resize((w, h), Image.Resampling.LANCZOS).convert("RGBA")
     return img

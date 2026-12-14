@@ -78,11 +78,12 @@ class CharacterStore:
     def save(self, ch: Character) -> Character:
         now = time.time()
         with self._lock:
-            if not ch.id or not self.get(ch.id):
-                ch = ch.model_copy(update={"id": ch.id if ch.id and ch.id.isalnum() else uuid.uuid4().hex[:12],
-                                           "created": ch.created or now})
+            cid = ch.id
+            if not cid or not self.get(cid):
+                cid = cid if cid and cid.isalnum() else uuid.uuid4().hex[:12]
+                ch = ch.model_copy(update={"id": cid, "created": ch.created or now})
             ch = ch.model_copy(update={"updated": now})
-            p = self._path(ch.id)
+            p = self._path(cid)
             if p.is_file():
                 try:
                     self._backup_v1(p, p.read_text("utf-8"))

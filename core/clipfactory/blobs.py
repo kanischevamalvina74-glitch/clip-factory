@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, TypeGuard
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ SCHEME = "s3://"
 URL_TTL_S = 3600  # сколько живёт ссылка на скачивание
 
 
-def is_ref(path: Optional[str]) -> bool:
+def is_ref(path: Optional[str]) -> TypeGuard[str]:
     return bool(path) and str(path).startswith(SCHEME)
 
 

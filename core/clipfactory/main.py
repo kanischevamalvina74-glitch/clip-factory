@@ -11,7 +11,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, cast
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -45,7 +45,7 @@ from .library_api import make_router as library_router, require_track, require_v
 from .setup_api import make_router as setup_router
 from . import remote as rmt
 from .character.assemble import character_svg
-from .character.model import Arm, Character, Pose, catalog_info
+from .character.model import Arm, Character, HandId, Pose, catalog_info
 from .character.photo import PhotoError, analyze as analyze_photo, character_from_features
 from .character.store import CharacterStore
 from .cloud import CloudHTTP
@@ -111,7 +111,8 @@ class PoseIn(BaseModel):
 
     def to_pose(self) -> Pose:
         def arm(a: ArmIn) -> Arm:
-            return Arm(a.upper, a.fore, a.hand if a.hand in ("rest", "point", "open") else "rest")
+            # cast оправдан: принадлежность HandId проверена тут же
+            return Arm(a.upper, a.fore, cast(HandId, a.hand) if a.hand in ("rest", "point", "open") else "rest")
         return Pose(eye_open=self.eye_open, mouth=self.mouth, head_rot=self.head_rot, head_dy=self.head_dy,
                     arm_l=arm(self.arm_l), arm_r=arm(self.arm_r))
 
@@ -960,7 +961,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             fields["script"] = body.script.model_dump()
             fields["state"] = "draft"
         if body.audio is not None:
-            merged = {**(store.get_project(pid).get("audio") or {}), **body.audio}
+            merged = {**(must(pid).get("audio") or {}), **body.audio}
             try:
                 audio = ProjectAudio.model_validate(merged)
             except ValidationError as e:
@@ -975,13 +976,13 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
                 require_track(music_lib, audio.music_id)
             fields["audio"] = audio.model_dump(exclude_none=True)
         if body.live is not None:
-            merged = {**(store.get_project(pid).get("live") or {}), **body.live}
+            merged = {**(must(pid).get("live") or {}), **body.live}
             try:
                 fields["live"] = ProjectLive.model_validate(merged).model_dump()
             except ValidationError as e:
                 raise HTTPException(422, f"Неверные настройки «Живых сцен»: {e.errors()[0].get('msg')}") from None
         if body.character is not None:
-            merged = {**(store.get_project(pid).get("character") or {}), **body.character}
+            merged = {**(must(pid).get("character") or {}), **body.character}
             # второй персонаж (partner_id) можно выбрать и при встроенном главном — для форматов редактора
             fields["character"] = valid_use(merged) if (merged.get("character_id") or merged.get("partner_id")) else {}
         return store.update_project(pid, **fields)
@@ -1006,7 +1007,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(400, "У проекта нет темы")
         if p.get("state") == "generating":
             raise HTTPException(409, "Сценарий уже пишется")
-        if store.active_job(pid) and store.active_job(pid)["status"] == "rendering":
+        if (job := store.active_job(pid)) and job["status"] == "rendering":
             raise HTTPException(409, "Идёт рендер: дождитесь окончания")
         hint = clean_text(body.hint, 300) if body and body.hint else None
         series = store.get_series(p["series_id"]) if p.get("series_id") else None
@@ -1115,7 +1116,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         for old in (data / "uploads").glob(f"music_{pid}.*"):
             old.unlink(missing_ok=True)
         await save_upload(file, dst, 60_000_000, "Музыка")
-        audio = {**(store.get_project(pid).get("audio") or {}), "music_source": "upload",
+        audio = {**(must(pid).get("audio") or {}), "music_source": "upload",
                  "music_name": Path(file.filename or dst.name).name[:120]}
         for k in ("music_license", "music_attribution", "music_page"):  # свой файл — без чужой атрибуции
             audio.pop(k, None)
@@ -1157,7 +1158,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             raise HTTPException(400, str(e)) from None
         finally:
             tmp.unlink(missing_ok=True)
-        p = store.get_project(pid)
+        p = must(pid)
         audio = {**(p.get("audio") or {}), "voice_id": "recorded",
                  "recording_mode": "full" if key == "full" else "scenes"}
         store.update_project(pid, audio=audio)

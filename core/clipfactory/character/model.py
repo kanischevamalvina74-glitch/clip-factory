@@ -11,6 +11,7 @@ from . import kinds as K
 CANVAS_W, CANVAS_H = 512, 1024
 
 StyleId = Literal["anime", "flat", "sketch", "comic"]
+HandId = Literal["rest", "point", "open"]
 
 STYLES = [
     {"id": "anime", "name": "Аниме", "available": True, "short": "Большие глаза, острые пряди",
@@ -347,9 +348,9 @@ def legacy_from_parts(ch: "Character") -> None:
         ch.body.color = ch.parts["shoes"].color
     accs = []
     for pid, m in ACC_LEGACY.items():
-        pt = ch.parts.get(pid)
-        if pt and pt.on and pt.shape in m:
-            accs.append(Accessory(id=m[pt.shape], color=pt.color or "#2a2b2f"))
+        ap = ch.parts.get(pid)
+        if ap and ap.on and ap.shape in m:
+            accs.append(Accessory(id=m[ap.shape], color=ap.color or "#2a2b2f"))
     ch.accessories = accs
 
 
@@ -363,7 +364,7 @@ class Arm:
     """Рука: угол плеча от вертикали наружу (°), сгиб локтя наружу (°), кисть."""
     upper: float = 7.0
     fore: float = -6.0
-    hand: Literal["rest", "point", "open"] = "rest"
+    hand: HandId = "rest"
 
 
 @dataclass

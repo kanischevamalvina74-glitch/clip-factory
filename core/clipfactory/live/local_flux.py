@@ -254,7 +254,7 @@ class LocalFlux:
         img = pipe(**kw).images[0]
         if not a.fp32 and _is_black(img):
             raise _BadFp16()
-        return img.convert("RGB").resize((W, H), Image.LANCZOS) if img.size != (W, H) else img.convert("RGB")
+        return img.convert("RGB").resize((W, H), Image.Resampling.LANCZOS) if img.size != (W, H) else img.convert("RGB")
 
     def generate(self, jobs: list[StillJob], ref_path: Optional[Path],
                  on_done: Optional[Callable[[StillJob], None]] = None) -> None:
@@ -334,4 +334,4 @@ def _fit_ref(img: Image.Image, side: int) -> Image.Image:
     k = side / max(img.width, img.height)
     w = max(16, int(round(img.width * k / 16)) * 16)
     h = max(16, int(round(img.height * k / 16)) * 16)
-    return img.resize((w, h), Image.LANCZOS)
+    return img.resize((w, h), Image.Resampling.LANCZOS)

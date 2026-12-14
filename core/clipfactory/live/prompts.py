@@ -10,18 +10,19 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from ..script import Script
 
-LOOKS = {
-    "character": None,  # стиль берётся из персонажа
+# Готовые подсказки стиля; «character» — без своей подсказки: стиль берётся из персонажа.
+LOOK_PROMPTS: dict[str, str] = {
     "cinematic": "cinematic film still, realistic, natural skin, soft key light, shallow depth of field, 35mm",
     "anime": "anime style, cel shading, clean lineart, vibrant colors, detailed background",
     "cartoon3d": "3d cartoon render, pixar-like, soft global illumination, rounded shapes, vivid colors",
 }
-CHAR_STYLE_LOOK = {
-    "anime": LOOKS["anime"],
+LOOKS: dict[str, Optional[str]] = {"character": None, **LOOK_PROMPTS}
+CHAR_STYLE_LOOK: dict[str, str] = {
+    "anime": LOOK_PROMPTS["anime"],
     "flat": "flat vector illustration, clean shapes, soft shading, sitcom background",
     "sketch": "pencil sketch illustration, hand-drawn lines, light watercolor wash",
     "comic": "comic book art, bold ink outlines, halftone shading, vivid colors",
@@ -53,6 +54,10 @@ def color_name(hexs: str, table=BASIC) -> str:
     return min(table, key=lambda t: (t[0][0] - r) ** 2 + (t[0][1] - g) ** 2 + (t[0][2] - b) ** 2)[1]
 
 
+def _as_dict(v: Any) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
 def _attr(obj, *names, default=None):
     for n in names:
         if obj is None:
@@ -69,10 +74,10 @@ def character_tokens(ch) -> str:
     if d.get("kind") and d.get("kind") != "human":
         return creature_tokens(d)
     parts = []
-    lay = lambda k: d.get(k) if isinstance(d.get(k), dict) else {}  # noqa: E731
+    lay = lambda k: _as_dict(d.get(k))  # noqa: E731
     skin, hair_v, hair_c = lay("head").get("color"), lay("hair").get("variant"), lay("hair").get("color")
     clothes, top = lay("clothes").get("variant"), lay("clothes").get("color")
-    acc = d.get("accessories") if isinstance(d.get("accessories"), list) else []
+    acc = accs if isinstance(accs := d.get("accessories"), list) else []
     parts.append("one person")
     if skin:
         parts.append(f"{color_name(skin, COLOR_NAMES)} skin")
@@ -96,7 +101,7 @@ def character_tokens(ch) -> str:
         if aid in names:
             parts.append(names[aid])
     # части v2 без слоя v1: борода, новые очки и головные уборы
-    pv = d.get("parts") if isinstance(d.get("parts"), dict) else {}
+    pv = _as_dict(d.get("parts"))
 
     def on(pid: str) -> str:
         pt = pv.get(pid) or {}
@@ -126,7 +131,7 @@ BODY_PART = {"cat": "head", "fox": "head", "dog": "head", "rabbit": "head", "pan
 def creature_tokens(d: dict) -> str:
     """Описание не-человека: вид, основной цвет, заметные части (одинаково во всех сценах)."""
     sp = str(d.get("species") or "")
-    parts = d.get("parts") if isinstance(d.get("parts"), dict) else {}
+    parts = _as_dict(d.get("parts"))
     on = lambda pid: bool((parts.get(pid) or {}).get("on")) and (parts.get(pid) or {}).get("shape") != "none"  # noqa: E731
     main = (parts.get(BODY_PART.get(sp, "")) or {}).get("color")
     noun = SPECIES_EN.get(sp, "cartoon creature")
@@ -155,9 +160,9 @@ def creature_tokens(d: dict) -> str:
 
 def look_tokens(look: str, ch=None) -> str:
     if look != "character":
-        return LOOKS.get(look) or LOOKS["cinematic"]
+        return LOOK_PROMPTS.get(look) or LOOK_PROMPTS["cinematic"]
     style = _attr(ch.model_dump() if hasattr(ch, "model_dump") else ch, "style") if ch is not None else None
-    return CHAR_STYLE_LOOK.get(str(style), LOOKS["cartoon3d"])
+    return CHAR_STYLE_LOOK.get(str(style), LOOK_PROMPTS["cartoon3d"])
 
 
 SYSTEM = """You write short English image prompts for a vertical AI sitcom video.

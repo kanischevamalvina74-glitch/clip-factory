@@ -9,12 +9,12 @@
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, cast
 
 import numpy as np
 
 from .geom import hexc, mix
-from .model import SKIN_TONES, Accessory, Character, Layer
+from .model import SKIN_TONES, Accessory, Character, Layer, StyleId
 
 FACE_SHAPES = {"oval": "овальное", "round": "круглое", "square": "квадратное", "heart": "сердечком",
                "long": "вытянутое"}
@@ -61,7 +61,8 @@ def detect_face(cv2, gray: np.ndarray) -> Optional[tuple[int, int, int, int]]:
         casc = cv2.CascadeClassifier(cv2.data.haarcascades + name)
         faces = casc.detectMultiScale(gray, scaleFactor=1.08, minNeighbors=neigh, minSize=(m, m))
         if len(faces):
-            return tuple(int(v) for v in max(faces, key=lambda f: f[2] * f[3]))
+            fx, fy, fw, fh = (int(v) for v in max(faces, key=lambda f: f[2] * f[3]))
+            return fx, fy, fw, fh
     return None
 
 
@@ -123,6 +124,7 @@ def analyze(data: bytes) -> dict:
     lum = px.mean(axis=1)
     px = px[(lum > np.percentile(lum, 15)) & (lum < np.percentile(lum, 92))]
     skin_bgr = _median_color(px)
+    assert skin_bgr is not None  # без пикселей кожи дальше всё равно не посчитать (раньше падало на .reshape)
     skin_lab = _lab(cv2, skin_bgr.reshape(1, 1, 3).astype(np.uint8))[0, 0]
 
     # --- форма лица по маске кожи ---
@@ -186,6 +188,7 @@ def analyze(data: bytes) -> dict:
         hair_len, hair_hex = "none", None
     else:
         hair_bgr = _median_color(hb)
+        assert hair_bgr is not None  # hb не пуст: выше проверено len(hb) >= 30
         hair_l = np.median(hl, axis=0)
         hair_hex = _to_hex(hair_bgr)
 
@@ -240,7 +243,8 @@ def character_from_features(features: dict, style: str = "flat", base: Optional[
                             name: Optional[str] = None) -> Character:
     """Подбирает части и цвета под найденные признаки; остальное берёт из base."""
     ch = (base.model_copy(deep=True) if base else Character())
-    ch.style = style if style in ("anime", "flat", "sketch", "comic") else "flat"
+    # cast оправдан: принадлежность StyleId проверена тут же
+    ch.style = cast(StyleId, style) if style in ("anime", "flat", "sketch", "comic") else "flat"
     if name:
         ch.name = name
     skin = features.get("skin")

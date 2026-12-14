@@ -84,7 +84,7 @@ class LiveBackdrop:
             for y in range(256):
                 k = y / 255
                 g.putpixel((0, y), int(200 * max(0.0, k - 0.55) / 0.45) if k > 0.55 else int(90 * max(0.0, 0.18 - k) / 0.18))
-            a = g.resize((self.w, self.h), Image.BILINEAR)
+            a = g.resize((self.w, self.h), Image.Resampling.BILINEAR)
             self._scrim = Image.merge("RGBA", (Image.new("L", (self.w, self.h), 0),) * 3 + (a,))
         return self._scrim
 
@@ -113,7 +113,7 @@ class LiveBackdrop:
         cx, cy = iw / 2 + dx * iw, ih / 2 + dy * ih
         x0 = min(max(0.0, cx - cw / 2), iw - cw)
         y0 = min(max(0.0, cy - ch / 2), ih - ch)
-        out = img.resize((self.w, self.h), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch)).convert("RGBA")
+        out = img.resize((self.w, self.h), Image.Resampling.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch)).convert("RGBA")
         out.alpha_composite(self.scrim())
         return out
 
@@ -134,7 +134,8 @@ def even_words(text: str, dur: float) -> list[dict]:
 
 
 def chunks(words: list[dict], max_words: int = 4, max_chars: int = 26) -> list[list[dict]]:
-    out, cur = [], []
+    out: list[list[dict]] = []
+    cur: list[dict] = []
     for w in words:
         if cur and (len(cur) >= max_words or sum(len(x["word"]) + 1 for x in cur) + len(w["word"]) > max_chars):
             out.append(cur)
