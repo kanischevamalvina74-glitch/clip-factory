@@ -439,3 +439,9 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; }
 .login-card input { width: 100%; }
 .voice-grid-wide { grid-column: 1 / -1; }
 .module-banner .row + * { margin-top: 6px; }
+
+/* поля макетов «Карта шагов» и «Сетка карточек» в редакторе сценария */
+.layout-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.layout-row { display: flex; gap: 8px; align-items: flex-start; }
+.layout-num { flex: none; width: 24px; height: 24px; margin-top: 6px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-weak); color: var(--accent); font-weight: 700; font-size: 12px; }
+.layout-icon { flex: none; width: 52px; text-align: center; font-size: 18px; }

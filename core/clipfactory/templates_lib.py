@@ -1,4 +1,4 @@
-"""Галерея «Шаблоны» редактора: 14 готовых основ ролика.
+"""Галерея «Шаблоны» редактора: 16 готовых основ ролика.
 
 Шаблон = формат ролика + стиль субтитров + шаблоны сцен. Применение к проекту меняет только
 раскладку и стиль, тексты сценария остаются (по желанию ИИ-режиссёр переписывает их под шаблон).
@@ -72,6 +72,23 @@ GALLERY: list[dict] = [
      "format": None, "captions": {"style": "karaoke", "position": "bottom"}, "middle": "timeline",
      "sample": {"template": "timeline", "text": "История Python",
                 "items": ["1991: первая версия", "2008: Python 3", "2020: бум ИИ", "2026: №1 язык"]}},
+    {"id": "step_map", "name": "Карта шагов", "description": "Пронумерованные шаги на дорожке появляются по ходу озвучки, текущий подсвечен. Для инструкций и планов.",
+     "short": "Шаги по озвучке · 15–40 с", "category": "tutorials",
+     "format": None, "captions": {"style": "two_lines", "position": "bottom"}, "middle": "step_map", "new": True,
+     "sample": {"template": "step_map", "text": "Как начать бегать", "duration_s": 6,
+                "steps": [{"title": "Купи кроссовки", "subtitle": "Удобные, по размеру"},
+                          {"title": "Начни с ходьбы", "subtitle": "20 минут в день"},
+                          {"title": "Добавь пробежки", "subtitle": "Минута бега, две ходьбы"},
+                          {"title": "Беги 5 км"}],
+                "voiceover": "Купи удобные кроссовки. Начни с ходьбы. Добавь пробежки. И через месяц беги пять километров."}},
+    {"id": "card_grid", "name": "Сетка карточек", "description": "Карточки с эмодзи или картинкой выходят лесенкой: варианты, идеи, инструменты на одном экране.",
+     "short": "2–6 карточек · 10–30 с", "category": "lists",
+     "format": None, "captions": {"style": "plate", "position": "bottom"}, "middle": "card_grid", "new": True,
+     "sample": {"template": "card_grid", "text": "Чем заменить кофе", "duration_s": 4,
+                "cards": [{"icon": "🍵", "title": "Зелёный чай", "text": "Мягкий кофеин"},
+                          {"icon": "💧", "title": "Вода с лимоном", "text": "Сразу после сна"},
+                          {"icon": "🏃", "title": "Зарядка", "text": "Пять минут"},
+                          {"icon": "☀", "title": "Солнце", "text": "Прогулка утром"}]}},
     {"id": "quiz", "name": "Опрос / Викторина", "description": "Вопрос, варианты ответа и таймер — зритель отвечает в комментариях.",
      "short": "Таймер ответа · 10–20 с", "category": "polls",
      "format": None, "captions": {"style": "karaoke", "position": "top"}, "middle": "quiz",
@@ -94,6 +111,10 @@ REWRITE_HINTS: dict[str, str] = {
     "kinetic": "все сцены template kinetic: text — короткая фраза 3–7 слов, которую видно по одному слову",
     "meme": "все сцены template meme: text — подпись сверху, subtext — неожиданная подпись снизу",
     "quote": "сцены template quote: text — цитата, subtext — автор",
+    "step_map": "в средних сценах template step_map: text — о чём шаги, steps — 3–6 шагов {title до 28 символов, "
+                "subtitle до 50}, voiceover называет шаги по порядку",
+    "card_grid": "в средних сценах template card_grid: text — общий заголовок, cards — 2–6 карточек {icon — один "
+                 "эмодзи, title до 24 символов, text до 60}",
 }
 
 
@@ -118,8 +139,21 @@ def apply_to_script(g: dict, script: Script) -> Script:
             tpl = g["all"]
         elif g.get("middle") and 0 < i < n - 1:
             tpl = g["middle"]
-        scenes.append(s.model_copy(update={"template": tpl}))
+        scenes.append(retemplate(s, tpl))
     return script.model_copy(update={"scenes": scenes})
+
+
+def retemplate(s: Scene, tpl: str) -> Scene:
+    """Сцена с другим макетом. «Карте шагов» и «Сетке карточек» нужны свои поля: берём их из items
+    (или из того, что уже есть). Если пунктов не хватает — сцена остаётся со своим макетом."""
+    if tpl == s.template:
+        return s
+    if tpl in ("step_map", "card_grid"):
+        try:
+            return Scene.model_validate({**s.model_dump(), "template": tpl})
+        except ValueError:
+            return s
+    return s.model_copy(update={"template": tpl})
 
 
 def apply_to_edit(g: dict, edit: ProjectEdit) -> ProjectEdit:
@@ -152,7 +186,8 @@ SCENE_NAMES: dict[str, str] = {
     "title": "Заголовок", "bullets": "Список", "bar_chart": "Диаграмма", "quote": "Цитата", "cta": "Призыв",
     "icon_text": "Иконка + текст", "kinetic": "Кинетические титры", "compare": "Сравнение",
     "before_after": "До / После", "stat": "Статистика", "timeline": "Таймлайн", "quiz": "Опрос / Викторина",
-    "meme": "Мем", "fact": "Факт дня", "step": "Шаг туториала",
+    "meme": "Мем", "fact": "Факт дня", "step": "Шаг туториала", "step_map": "Карта шагов",
+    "card_grid": "Сетка карточек",
 }
 _SCENE_EXTRA: dict[str, dict] = {
     "title": {"template": "title", "text": "Зачем учить Python в 2026?", "subtext": "Разбираем за 30 секунд"},

@@ -3309,6 +3309,26 @@
     "short": "Даты по очереди · 20–40 с"
    },
    {
+    "category": "tutorials",
+    "category_name": "Туториалы",
+    "description": "Пронумерованные шаги на дорожке появляются по ходу озвучки, текущий подсвечен. Для инструкций и планов.",
+    "format": null,
+    "id": "step_map",
+    "name": "Карта шагов",
+    "new": true,
+    "short": "Шаги по озвучке · 15–40 с"
+   },
+   {
+    "category": "lists",
+    "category_name": "Списки",
+    "description": "Карточки с эмодзи или картинкой выходят лесенкой: варианты, идеи, инструменты на одном экране.",
+    "format": null,
+    "id": "card_grid",
+    "name": "Сетка карточек",
+    "new": true,
+    "short": "2–6 карточек · 10–30 с"
+   },
+   {
     "category": "polls",
     "category_name": "Опросы",
     "description": "Вопрос, варианты ответа и таймер — зритель отвечает в комментариях.",
@@ -4169,7 +4189,7 @@
   {
    "audio": {},
    "character": {},
-   "created": 1796891433.737329,
+   "created": 1797291320.003834,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4189,13 +4209,13 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Как засыпать быстрее",
-   "updated": 1796891433.737329,
+   "updated": 1797291320.003834,
    "video_mtime": null
   },
   {
    "audio": {},
    "character": {},
-   "created": 1796891433.736889,
+   "created": 1797291320.0034037,
    "edit": {},
    "error": null,
    "has_video": false,
@@ -4234,14 +4254,14 @@
    "status": "draft",
    "theme": "Сон",
    "title": "Три факта о сне",
-   "updated": 1796891433.736889,
+   "updated": 1797291320.0034037,
    "video_mtime": null
   }
  ],
  "GET /api/projects/p1": {
   "audio": {},
   "character": {},
-  "created": 1796891433.736889,
+  "created": 1797291320.0034037,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4280,7 +4300,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Три факта о сне",
-  "updated": 1796891433.736889,
+  "updated": 1797291320.0034037,
   "video_mtime": null
  },
  "GET /api/projects/p1/beats": {
@@ -4409,7 +4429,7 @@
   "video": {
    "full": null,
    "preview": null,
-   "updated": 1796891433.736889
+   "updated": 1797291320.0034037
   },
   "voice": [],
   "words": [
@@ -4482,7 +4502,7 @@
  "GET /api/projects/p2": {
   "audio": {},
   "character": {},
-  "created": 1796891433.737329,
+  "created": 1797291320.003834,
   "edit": {},
   "error": null,
   "has_video": false,
@@ -4502,7 +4522,7 @@
   "status": "draft",
   "theme": "Сон",
   "title": "Как засыпать быстрее",
-  "updated": 1796891433.737329,
+  "updated": 1797291320.003834,
   "video_mtime": null
  },
  "GET /api/remote": {
@@ -4537,7 +4557,7 @@
  "GET /api/series": [
   {
    "count": 2,
-   "created": 1796891433.7366192,
+   "created": 1797291320.0031433,
    "id": "s1",
    "length_s": 30,
    "owner": null,
@@ -4545,7 +4565,7 @@
     {
      "audio": {},
      "character": {},
-     "created": 1796891433.736889,
+     "created": 1797291320.0034037,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4584,13 +4604,13 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Три факта о сне",
-     "updated": 1796891433.736889,
+     "updated": 1797291320.0034037,
      "video_mtime": null
     },
     {
      "audio": {},
      "character": {},
-     "created": 1796891433.737329,
+     "created": 1797291320.003834,
      "edit": {},
      "error": null,
      "has_video": false,
@@ -4610,7 +4630,7 @@
      "status": "draft",
      "theme": "Сон",
      "title": "Как засыпать быстрее",
-     "updated": 1796891433.737329,
+     "updated": 1797291320.003834,
      "video_mtime": null
     }
    ],
@@ -4620,7 +4640,7 @@
  ],
  "GET /api/series/s1": {
   "count": 2,
-  "created": 1796891433.7366192,
+  "created": 1797291320.0031433,
   "id": "s1",
   "length_s": 30,
   "owner": null,
@@ -4628,7 +4648,7 @@
    {
     "audio": {},
     "character": {},
-    "created": 1796891433.736889,
+    "created": 1797291320.0034037,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4667,13 +4687,13 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Три факта о сне",
-    "updated": 1796891433.736889,
+    "updated": 1797291320.0034037,
     "video_mtime": null
    },
    {
     "audio": {},
     "character": {},
-    "created": 1796891433.737329,
+    "created": 1797291320.003834,
     "edit": {},
     "error": null,
     "has_video": false,
@@ -4693,7 +4713,7 @@
     "status": "draft",
     "theme": "Сон",
     "title": "Как засыпать быстрее",
-    "updated": 1796891433.737329,
+    "updated": 1797291320.003834,
     "video_mtime": null
    }
   ],
@@ -4843,6 +4863,18 @@
    "description": "Простая фигура-иконка и короткий текст",
    "id": "icon_text",
    "name": "Иконка + текст"
+  },
+  {
+   "base": true,
+   "description": "Карта шагов: 3–6 пронумерованных шагов на линии, появляются по ходу озвучки",
+   "id": "step_map",
+   "name": "Карта шагов"
+  },
+  {
+   "base": true,
+   "description": "Сетка карточек: 2–6 карточек (эмодзи или картинка, заголовок, короткий текст)",
+   "id": "card_grid",
+   "name": "Сетка карточек"
   },
   {
    "base": false,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { modelBadge } from "../lib/modelLabel";
-import { ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
+import { AI_TEMPLATES, ANIMATION_LABELS, TEMPLATE_LABELS } from "../types";
 import type { Animation, Project, Scene, Script, Settings, TemplateId } from "../types";
 import { TranslateDialog } from "./TranslateDialog";
 import { ConfirmDialog, Field, MoreMenu, RegenerateDialog, StatusPill } from "../ui";
@@ -10,6 +10,7 @@ import { Icon } from "../icons";
 import type { Character, CharacterUse } from "../types";
 import { RecordingEditor } from "../myvoice";
 import { LiveSection, RenderProgress } from "../live";
+import { CardsEditor, StepsEditor, withTemplate } from "./sceneLayouts";
 
 const STEPS = ["Сценарий", "Сцены", "Озвучка", "Рендер"];
 const ICONS = ["circle", "square", "triangle", "star", "ring", "bolt"];
@@ -118,6 +119,11 @@ export default function EditorPage({
   function updateScene(i: number, patch: Partial<Scene>) {
     if (!script) return;
     update({ ...script, scenes: script.scenes.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
+  }
+
+  function setScene(i: number, next: Scene) {
+    if (!script) return;
+    update({ ...script, scenes: script.scenes.map((s, k) => (k === i ? next : s)) });
   }
 
   function moveScene(i: number, d: number) {
@@ -320,6 +326,12 @@ export default function EditorPage({
                         onChange={(e) => updateScene(i, { items: e.target.value.split("\n") })}
                       />
                     )}
+                    {s.template === "step_map" && (
+                      <StepsEditor steps={s.steps ?? []} onChange={(steps) => updateScene(i, { steps })} />
+                    )}
+                    {s.template === "card_grid" && (
+                      <CardsEditor projectId={id} cards={s.cards ?? []} onChange={(cards) => updateScene(i, { cards })} />
+                    )}
                   </div>
                 </div>
               ))}
@@ -360,13 +372,24 @@ export default function EditorPage({
                       <Field label="Шаблон">
                         <select
                           value={s.template}
-                          onChange={(e) => updateScene(i, { template: e.target.value as TemplateId })}
+                          onChange={(e) => setScene(i, withTemplate(s, e.target.value as TemplateId))}
                         >
-                          {Object.entries(TEMPLATE_LABELS).map(([k, v]) => (
-                            <option key={k} value={k}>
-                              {v}
-                            </option>
-                          ))}
+                          <optgroup label="ИИ выбирает сам">
+                            {AI_TEMPLATES.map((k) => (
+                              <option key={k} value={k}>
+                                {TEMPLATE_LABELS[k]}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Из шаблонов роликов">
+                            {(Object.keys(TEMPLATE_LABELS) as TemplateId[])
+                              .filter((k) => !AI_TEMPLATES.includes(k))
+                              .map((k) => (
+                                <option key={k} value={k}>
+                                  {TEMPLATE_LABELS[k]}
+                                </option>
+                              ))}
+                          </optgroup>
                         </select>
                       </Field>
                       <Field label="Анимация">

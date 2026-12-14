@@ -268,7 +268,7 @@ def test_director_actions(good_script):
 # ---------- templates ----------
 def test_templates_gallery():
     pub = templates_lib.public()
-    assert len(pub) == 14 and len({g["id"] for g in pub}) == 14
+    assert len(pub) == 16 and len({g["id"] for g in pub}) == 16
     for g in templates_lib.GALLERY:
         templates_lib.sample_script(g)  # пример валиден
         assert g["category"] in templates_lib.CATEGORIES

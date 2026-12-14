@@ -23,7 +23,7 @@ def make(tmp_path, replies=None):
 def test_meta(tmp_path):
     _app, c, _pid, _ = make(tmp_path)
     m = c.get("/api/editor/meta").json()
-    assert len(m["formats"]) == 5 and len(m["templates"]) == 14
+    assert len(m["formats"]) == 5 and len(m["templates"]) == 16
     assert {r["id"] for r in m["roles"]} == {"hook", "problem", "demo", "twist", "cta"}
     assert any(d["id"] == "hook" for d in m["director"]) and m["stickers"]
     r = c.get("/api/edit-templates/kinetic/preview.png?scale=0.15")

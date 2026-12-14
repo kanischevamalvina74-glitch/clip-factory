@@ -21,7 +21,7 @@ import pytest
 
 # Шаблоны галереи редактора из scenes_extra.EXTRA_DRAW (порядок не важен).
 GALLERY = ("kinetic", "compare", "before_after", "stat", "timeline",
-           "quiz", "meme", "fact", "step")
+           "quiz", "meme", "fact", "step", "step_map", "card_grid")
 
 
 def _run(code: str) -> subprocess.CompletedProcess:
@@ -38,9 +38,10 @@ def _run(code: str) -> subprocess.CompletedProcess:
     )
 
 
-@pytest.mark.parametrize("first", ["clipfactory.scenes_extra", "clipfactory.render", "clipfactory.formats"])
+@pytest.mark.parametrize("first", ["clipfactory.scenes_extra", "clipfactory.scenes_layouts", "clipfactory.render",
+                                   "clipfactory.formats"])
 def test_gallery_registered_in_any_import_order(first):
-    """Кто бы ни импортировался первым, 9 шаблонов галереи должны быть на месте."""
+    """Кто бы ни импортировался первым, 9 шаблонов галереи и 2 макета (карта шагов, сетка карточек) на месте."""
     code = (
         f"import {first}\n"
         "import clipfactory.render as r\n"
@@ -59,4 +60,12 @@ def test_direct_scenes_extra_import_works():
     """Ровно тот вызов, который падал: прямой импорт модуля галереи."""
     result = _run("import clipfactory.scenes_extra as se; print(len(se.EXTRA_DRAW))")
     assert result.returncode == 0, result.stderr[-2000:]
-    assert result.stdout.strip() == str(len(GALLERY))
+    assert result.stdout.strip() == str(len(GALLERY) - 2)  # 9 галереи; карта шагов и сетка — в scenes_layouts
+
+
+def test_direct_scenes_layouts_import_works():
+    """Тот же разрыв цикла для модуля макетов «Карта шагов» и «Сетка карточек»."""
+    result = _run("import clipfactory.scenes_layouts as sl; import clipfactory.render as r; "
+                  "print(sorted(k for k in sl.LAYOUT_DRAW if k in r.TEMPLATE_DRAW))")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip() == "['card_grid', 'step_map']"

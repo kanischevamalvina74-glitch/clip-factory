@@ -152,6 +152,7 @@
 |---|---|---|
 | GET | `/api/templates` | Все макеты сцен: базовые (их выбирает ИИ) и макеты шаблонов роликов |
 | GET | `/api/templates/{tid}/preview.png` | Миниатюра макета сцены. `?scale` |
+| POST | `/api/projects/{pid}/card-image` | Картинка для карточки «Сетки карточек» (файл PNG/JPG/WEBP). Ответ: `path` для `cards[i].image` |
 | POST | `/api/storyboard/parse` | Разобрать раскадровку из текста или таблицы. Тело: `text*`, `llm`, `voice_speed` |
 | POST | `/api/storyboard/check` | Проверить раскадровку: тайминги, длина текста. Тело: `storyboard*`, `voice_speed` |
 | POST | `/api/storyboard/create` | Ролик по раскадровке. Тело: `storyboard*`, `character_id`, `voice`, `live`, `engine`, `skill_id`, `render` |

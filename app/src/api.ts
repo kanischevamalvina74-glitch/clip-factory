@@ -124,6 +124,12 @@ export const api = {
   render: (id: string) => req<Job>(`/api/projects/${id}/render`, { method: "POST" }),
   jobs: () => req<Job[]>("/api/jobs"),
   workers: () => req<WorkersInfo>("/api/workers"),
+  /** Картинка карточки «Сетки карточек»: ядро сохраняет файл и отдаёт путь для cards[i].image. */
+  uploadCardImage: (id: string, f: File) => {
+    const fd = new FormData();
+    fd.append("file", f);
+    return req<{ path: string }>(`/api/projects/${id}/card-image`, { method: "POST", body: fd });
+  },
   uploadMusic: (id: string, f: File) => {
     const fd = new FormData();
     fd.append("file", f);

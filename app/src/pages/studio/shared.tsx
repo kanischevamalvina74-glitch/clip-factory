@@ -238,7 +238,14 @@ export function sameJSON(a: unknown, b: unknown) {
 }
 
 export function speechOf(s: Script["scenes"][number]): string {
-  return (s.voiceover || [s.text, ...(s.items ?? [])].join(" ")).trim();
+  // как core script.speech_text: без voiceover голос читает текст и пункты макета (шаги, карточки или items)
+  const lines =
+    s.template === "step_map" && s.steps?.length
+      ? s.steps.map((x) => x.title)
+      : s.template === "card_grid" && s.cards?.length
+        ? s.cards.map((x) => x.title)
+        : (s.items ?? []);
+  return (s.voiceover || [s.text, ...lines].join(" ")).trim();
 }
 
 export function normEdit(e: Partial<ProjectEdit> | undefined): ProjectEdit {
