@@ -1,4 +1,35 @@
-export type TemplateId = "title" | "bullets" | "bar_chart" | "quote" | "cta" | "icon_text";
+export type TemplateId =
+  | "title"
+  | "bullets"
+  | "bar_chart"
+  | "quote"
+  | "cta"
+  | "icon_text"
+  | "step_map"
+  | "card_grid"
+  | "kinetic"
+  | "compare"
+  | "before_after"
+  | "stat"
+  | "timeline"
+  | "quiz"
+  | "meme"
+  | "fact"
+  | "step";
+
+/** Шаг макета «Карта шагов» (core: script.StepPoint). */
+export interface StepPoint {
+  title: string;
+  subtitle?: string | null;
+}
+
+/** Карточка макета «Сетка карточек» (core: script.CardItem): эмодзи/фигура или картинка. */
+export interface CardItem {
+  title: string;
+  text?: string | null;
+  icon?: string | null;
+  image?: string | null;
+}
 export type Animation = "auto" | "fade" | "slide" | "pop" | "typewriter";
 
 export interface Scene {
@@ -16,6 +47,9 @@ export interface Scene {
   mute?: boolean;
   fixed?: boolean;
   footnote?: string | null;
+  // макеты «Карта шагов» (3–6 шагов) и «Сетка карточек» (2–6 карточек)
+  steps?: StepPoint[] | null;
+  cards?: CardItem[] | null;
 }
 
 export interface Script {
@@ -251,7 +285,30 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   quote: "Цитата",
   cta: "Призыв",
   icon_text: "Иконка + текст",
+  step_map: "Карта шагов",
+  card_grid: "Сетка карточек",
+  kinetic: "Кинетические титры",
+  compare: "Сравнение",
+  before_after: "До / После",
+  stat: "Статистика",
+  timeline: "Таймлайн",
+  quiz: "Опрос / Викторина",
+  meme: "Мем",
+  fact: "Факт дня",
+  step: "Шаг туториала",
 };
+
+/** Макеты, которые ИИ выбирает сам (core: script.TEMPLATES); остальные обычно ставят шаблоны роликов. */
+export const AI_TEMPLATES: TemplateId[] = [
+  "title",
+  "bullets",
+  "bar_chart",
+  "quote",
+  "cta",
+  "icon_text",
+  "step_map",
+  "card_grid",
+];
 
 export const ANIMATION_LABELS: Record<Animation, string> = {
   auto: "Авто",

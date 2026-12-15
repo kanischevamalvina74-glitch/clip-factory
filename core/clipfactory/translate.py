@@ -43,7 +43,7 @@ def langs_public() -> list[dict]:
 
 SYSTEM = ("You translate scripts of short vertical videos (TikTok, Reels, Shorts) from Russian. "
           "Write the way native creators speak in that language: short, punchy, natural; adapt idioms instead of "
-          "translating word for word. Keep numbers, names and emojis. Never add or remove scenes or list items. "
+          "translating word for word. Keep numbers, names and emojis. Never add or remove scenes, list items, steps or cards. "
           "In list items of the form «Label: number» keep the colon and the number. Answer with JSON only.")
 
 
@@ -55,6 +55,10 @@ def _payload(script: Script, cover_title: Optional[str], stickers: list[str]) ->
             d["subtext"] = s.subtext
         if s.items:
             d["items"] = list(s.items)
+        if s.steps:  # «Карта шагов»
+            d["steps"] = [st.model_dump(exclude_none=True) for st in s.steps]
+        if s.cards:  # «Сетка карточек»: значок и картинка не переводятся
+            d["cards"] = [c.model_dump(include={"title", "text"}, exclude_none=True) for c in s.cards]
         if s.voiceover:
             d["voiceover"] = s.voiceover
         scenes.append(d)
@@ -69,6 +73,10 @@ def _payload(script: Script, cover_title: Optional[str], stickers: list[str]) ->
 def _schema(n: int, cover: bool, stickers: int) -> dict:
     scene = {"type": "object", "properties": {"text": {"type": "string"}, "subtext": {"type": "string"},
                                               "items": {"type": "array", "items": {"type": "string"}},
+                                              "steps": {"type": "array", "items": {"type": "object", "properties": {
+                                                  "title": {"type": "string"}, "subtitle": {"type": "string"}}}},
+                                              "cards": {"type": "array", "items": {"type": "object", "properties": {
+                                                  "title": {"type": "string"}, "text": {"type": "string"}}}},
                                               "voiceover": {"type": "string"}}, "required": ["text"]}
     props: dict[str, Any] = {"title": {"type": "string"},
                              "scenes": {"type": "array", "items": scene, "minItems": n, "maxItems": n}}
@@ -100,6 +108,10 @@ def _apply(script: Script, data: Any, cover_title: Optional[str], stickers: list
             if not isinstance(items, list) or len(items) != len(src.items):
                 items = src.items  # пункты не совпали по числу — оставляем оригинал, а не ломаем диаграмму
             upd["items"] = [clean_text(str(x), 60) or o for x, o in zip(items, src.items)]
+        if src.steps:
+            upd["steps"] = _merge(src.steps, tr.get("steps"), ("title", "subtitle"))
+        if src.cards:
+            upd["cards"] = _merge(src.cards, tr.get("cards"), ("title", "text"))
         upd["voiceover"] = (clean_text(tr.get("voiceover"), 600) or None) if src.voiceover else None
         scenes.append(Scene.model_validate({**src.model_dump(), **upd}))
     title = clean_text(data.get("title"), 120) or script.title
@@ -109,6 +121,21 @@ def _apply(script: Script, data: Any, cover_title: Optional[str], stickers: list
         st = stickers  # наклейки не совпали по числу — остаются как были
     st_out = [clean_text(str(x), 24) or o for x, o in zip(st, stickers)]
     return Translated(Script(title=title, scenes=scenes), cover, st_out)
+
+
+def _merge(src: list, tr: Any, keys: tuple[str, ...]) -> list[dict]:
+    """Переведённые шаги/карточки поверх исходных: число не совпало или поле пустое — остаётся оригинал
+    (значки и картинки карточек не трогаются)."""
+    out = [x.model_dump() for x in src]
+    if not isinstance(tr, list) or len(tr) != len(src):
+        return out
+    for o, t in zip(out, tr):
+        if not isinstance(t, dict):
+            continue
+        for k in keys:
+            if o.get(k) and isinstance(t.get(k), str) and clean_text(t[k], 200):
+                o[k] = t[k]
+    return out
 
 
 def translate_script(llm: LLMClient, script: Script, lang: str, cover_title: Optional[str] = None,

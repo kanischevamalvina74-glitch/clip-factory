@@ -5,7 +5,7 @@ import json
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from .llm import LLMClient, LLMError
 
@@ -16,9 +16,11 @@ TEMPLATES: dict[str, str] = {
     "quote": "Цитата или яркий факт, печатается как на машинке",
     "cta": "Призыв к действию с кнопкой — финал ролика",
     "icon_text": "Простая фигура-иконка и короткий текст",
+    "step_map": "Карта шагов: 3–6 пронумерованных шагов на линии, появляются по ходу озвучки",
+    "card_grid": "Сетка карточек: 2–6 карточек (эмодзи или картинка, заголовок, короткий текст)",
 }
 # Шаблоны сцен редактора (галерея «Шаблоны»): модель их не выбирает сама — их ставит шаблон ролика,
-# поэтому в JSON-схеме генерации остаются только базовые TEMPLATES.
+# поэтому в JSON-схеме генерации остаются только базовые TEMPLATES (их модель выбирает сама).
 EXTRA_TEMPLATES: dict[str, str] = {
     "kinetic": "Кинетические титры: слова по одному крупно, ключевые — плашкой",
     "compare": "Сравнение в две колонки: subtext «А | Б», пункты «А: …» / «Б: …»",
@@ -31,8 +33,8 @@ EXTRA_TEMPLATES: dict[str, str] = {
     "step": "Шаг туториала: окно терминала/экрана, строки печатаются, стрелка",
 }
 ALL_TEMPLATES: dict[str, str] = {**TEMPLATES, **EXTRA_TEMPLATES}
-TemplateName = Literal["title", "bullets", "bar_chart", "quote", "cta", "icon_text", "kinetic", "compare",
-                       "before_after", "stat", "timeline", "quiz", "meme", "fact", "step"]
+TemplateName = Literal["title", "bullets", "bar_chart", "quote", "cta", "icon_text", "step_map", "card_grid",
+                       "kinetic", "compare", "before_after", "stat", "timeline", "quiz", "meme", "fact", "step"]
 # Роль сцены в драматургии ролика (чипы «Сцены от ИИ» на таймлайне)
 ROLES: dict[str, str] = {"hook": "Хук", "problem": "Проблема", "demo": "Демонстрация", "twist": "Поворот",
                          "cta": "Призыв"}
@@ -56,6 +58,143 @@ def clean_text(s: str | None, limit: int) -> str:
     return s[:limit].strip()
 
 
+# ---------- поля макетов «Карта шагов» и «Сетка карточек» ----------
+STEP_MAP_MIN, STEP_MAP_MAX = 3, 6
+CARD_GRID_MIN, CARD_GRID_MAX = 2, 6
+STEP_TITLE_MAX, STEP_SUB_MAX = 48, 90
+CARD_TITLE_MAX, CARD_TEXT_MAX = 40, 100
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+_PAIR_SPLIT = re.compile(r"\s+[—–-]\s+|:\s+")
+
+
+def clip_text(v: str, limit: int) -> str:
+    """Чистит и укорачивает по границе слова с «…» (а не обрывает посреди слова)."""
+    return shorten(clean_text(v, 2000), limit - 1)
+
+
+def split_pair_text(s: str) -> tuple[str, str]:
+    """«Заголовок — подпись» / «Заголовок: подпись» → (заголовок, подпись)."""
+    parts = _PAIR_SPLIT.split(str(s).strip(), maxsplit=1)
+    return parts[0].strip(), (parts[1].strip() if len(parts) > 1 else "")
+
+
+def lead_emoji(s: str) -> tuple[str, str]:
+    """Отделяет эмодзи или символ в начале строки: «🚀 Быстро» → («🚀», «Быстро»)."""
+    s = str(s).strip()
+    m = re.match(r"^([^\w\s«\"'(\[]{1,8})\s+(.+)$", s)
+    return (m.group(1), m.group(2).strip()) if m else ("", s)
+
+
+class StepPoint(BaseModel):
+    """Шаг «Карты шагов»: короткое название и необязательная подпись."""
+    title: str = Field(..., min_length=1, max_length=STEP_TITLE_MAX)
+    subtitle: Optional[str] = Field(None, max_length=STEP_SUB_MAX)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, v):
+        return clip_text(v, STEP_TITLE_MAX) if isinstance(v, str) else v
+
+    @field_validator("subtitle", mode="before")
+    @classmethod
+    def _sub(cls, v):
+        return (clip_text(v, STEP_SUB_MAX) or None) if isinstance(v, str) else v
+
+
+class CardItem(BaseModel):
+    """Карточка «Сетки карточек»: эмодзи/иконка или картинка, заголовок, короткий текст."""
+    title: str = Field(..., min_length=1, max_length=CARD_TITLE_MAX)
+    text: Optional[str] = Field(None, max_length=CARD_TEXT_MAX)
+    icon: Optional[str] = Field(None, max_length=16)     # эмодзи («🚀») или фигура из ICONS
+    image: Optional[str] = Field(None, max_length=500)   # путь к загруженной картинке (вместо иконки)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _title(cls, v):
+        return clip_text(v, CARD_TITLE_MAX) if isinstance(v, str) else v
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _text(cls, v):
+        return (clip_text(v, CARD_TEXT_MAX) or None) if isinstance(v, str) else v
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _icon(cls, v):
+        if not isinstance(v, str):
+            return v
+        v = _CTRL.sub("", v).strip()
+        return v[:16] or None
+
+    @field_validator("image")
+    @classmethod
+    def _image(cls, v):
+        if v is None or not v.strip():
+            return None
+        v = v.strip()
+        if not v.lower().endswith(IMAGE_EXTS):
+            raise ValueError("картинка карточки — PNG, JPG или WebP")
+        return v
+
+
+def _steps_in(v) -> Optional[list]:
+    """Шаги из чего угодно: [{title, subtitle}] или строки «Шаг — подпись». Пустые — прочь."""
+    if v is None:
+        return None
+    if not isinstance(v, list):
+        raise ValueError("steps — список шагов")
+    out: list = []
+    for it in v:
+        if isinstance(it, StepPoint):
+            it = it.model_dump()
+        if isinstance(it, str):
+            t, sub = split_pair_text(it)
+            it = {"title": t, "subtitle": sub or None}
+        if isinstance(it, dict):
+            low = {str(k).lower(): x for k, x in it.items()}
+            title = low.get("title") or low.get("name") or low.get("text") or ""
+            subtitle = low.get("subtitle") or low.get("subtext") or low.get("description")
+            if clean_text(str(title), STEP_TITLE_MAX):
+                out.append({"title": str(title), "subtitle": str(subtitle) if subtitle else None})
+    return out[:STEP_MAP_MAX] or None
+
+
+def _cards_in(v) -> Optional[list]:
+    """Карточки из [{icon, title, text, image}] или строк «🚀 Заголовок: текст»."""
+    if v is None:
+        return None
+    if not isinstance(v, list):
+        raise ValueError("cards — список карточек")
+    out: list = []
+    for it in v:
+        if isinstance(it, CardItem):
+            it = it.model_dump()
+        if isinstance(it, str):
+            icon, rest = lead_emoji(it)
+            t, txt = split_pair_text(rest)
+            it = {"icon": icon or None, "title": t, "text": txt or None}
+        if isinstance(it, dict):
+            low = {str(k).lower(): x for k, x in it.items()}
+            t = low.get("title") or low.get("name") or ""
+            if not clean_text(str(t), CARD_TITLE_MAX):
+                continue
+            card = {"title": str(t), "text": low.get("text") or low.get("description") or None,
+                    "icon": low.get("icon") or low.get("emoji") or None}
+            if low.get("image"):
+                card["image"] = low["image"]
+            out.append(card)
+    return out[:CARD_GRID_MAX] or None
+
+
+def steps_from(items: Optional[list[str]]) -> list[StepPoint]:
+    """Шаги из пунктов items (запасной путь: модель или старый сценарий заполнили только items)."""
+    return [StepPoint.model_validate(x) for x in (_steps_in(list(items or [])) or [])]
+
+
+def cards_from(items: Optional[list[str]]) -> list[CardItem]:
+    return [CardItem.model_validate(x) for x in (_cards_in(list(items or [])) or [])]
+
+
 class Scene(BaseModel):
     template: TemplateName = "title"
     duration_s: float = Field(4.0, ge=1.5, le=15)
@@ -72,6 +211,9 @@ class Scene(BaseModel):
     mute: bool = False            # сцена без голоса («—» в колонке озвучки)
     fixed: bool = False           # длина задана раскадровкой: голос ускоряется под окно сцены
     footnote: Optional[str] = Field(None, max_length=160)  # мелкая подпись внизу кадра (дисклеймер)
+    # макеты «Карта шагов» (step_map) и «Сетка карточек» (card_grid); у остальных — None
+    steps: Optional[list[StepPoint]] = None
+    cards: Optional[list[CardItem]] = None
 
     @field_validator("items")
     @classmethod
@@ -81,12 +223,48 @@ class Scene(BaseModel):
         v = [clean_text(x, 60) for x in v if clean_text(x, 60)]
         return v[:6] or None
 
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _steps(cls, v):
+        return _steps_in(v)
+
+    @field_validator("cards", mode="before")
+    @classmethod
+    def _cards(cls, v):
+        return _cards_in(v)
+
+    @model_validator(mode="after")
+    def _layout_fields(self):
+        # шаги и карточки можно задать и пунктами items — так их пишет старый сценарий или слабая модель
+        if self.template == "step_map":
+            if not self.steps:
+                self.steps = steps_from(self.items) or None
+            n = len(self.steps or [])
+            if not STEP_MAP_MIN <= n <= STEP_MAP_MAX:
+                raise ValueError(f"«Карта шагов»: нужно от {STEP_MAP_MIN} до {STEP_MAP_MAX} шагов, сейчас {n}")
+        elif self.template == "card_grid":
+            if not self.cards:
+                self.cards = cards_from(self.items) or None
+            n = len(self.cards or [])
+            if not CARD_GRID_MIN <= n <= CARD_GRID_MAX:
+                raise ValueError(f"«Сетка карточек»: нужно от {CARD_GRID_MIN} до {CARD_GRID_MAX} карточек, сейчас {n}")
+        return self
+
 
 def speech_text(s: Scene) -> str:
     """Что произносит голос в сцене: voiceover, иначе экранный текст; у немой сцены — ничего."""
     if s.mute:
         return ""
-    return (s.voiceover or " ".join([s.text] + (s.items or []))).strip()
+    return (s.voiceover or " ".join([s.text] + layout_lines(s))).strip()
+
+
+def layout_lines(s: Scene) -> list[str]:
+    """Что макет сцены показывает пунктами: шаги, карточки или items — для голоса без voiceover."""
+    if s.template == "step_map" and s.steps:
+        return [p.title for p in s.steps]
+    if s.template == "card_grid" and s.cards:
+        return [c.title for c in s.cards]
+    return list(s.items or [])
 
 
 STORY_FIELDS = ("visual", "camera", "mute", "fixed", "footnote")
@@ -198,7 +376,9 @@ def sanitize_raw(data, theme: str = "") -> dict:
             text = shorten(text, 80)
         icon = str(raw.get("icon") or "").lower() or None
         role = str(raw.get("role") or "").strip().lower()
+        layout, tpl, items = _layout_raw(raw, tpl, items)
         scenes.append({
+            **layout,
             **({"role": role} if role in ROLES else {}),
             "template": tpl,
             "duration_s": max(1.5, min(15.0, dur)),
@@ -214,6 +394,30 @@ def sanitize_raw(data, theme: str = "") -> dict:
         title = clean_text(data.get("название") or data.get("name"), 120)
     return {"title": title or clean_text(theme, 120) or (scenes[0]["text"] if scenes else "Без названия"),
             "scenes": scenes}
+
+
+def _layout_raw(raw: dict, tpl: str, items: Optional[list]) -> tuple[dict, str, Optional[list]]:
+    """Шаги/карточки из ответа модели. Не хватает — сцена становится списком (bullets), а не ошибкой.
+    Картинки карточек модель не задаёт: их выбирает человек в редакторе."""
+    if tpl == "step_map":
+        try:
+            steps = _steps_in(raw.get("steps") if isinstance(raw.get("steps"), list) else None) \
+                or _steps_in(items or [])
+        except ValueError:
+            steps = None
+        if steps and len(steps) >= STEP_MAP_MIN:
+            return {"steps": steps}, tpl, items
+        return {}, "bullets", items or [x["title"] for x in steps or []] or None
+    if tpl == "card_grid":
+        try:
+            cards = _cards_in(raw.get("cards") if isinstance(raw.get("cards"), list) else None) \
+                or _cards_in(items or [])
+        except ValueError:
+            cards = None
+        if cards and len(cards) >= CARD_GRID_MIN:
+            return {"cards": [{k: v for k, v in c.items() if k != "image"} for c in cards]}, tpl, items
+        return {}, "bullets", items or [x["title"] for x in cards or []] or None
+    return {}, tpl, items
 
 
 def shorten(s: str, limit: int) -> str:
@@ -387,6 +591,13 @@ SCRIPT_SCHEMA: dict = {
                     "subtext": {"type": "string"},
                     "items": {"type": "array", "items": {"type": "string"}},
                     "icon": {"type": "string", "enum": list(ICONS)},
+                    "steps": {"type": "array", "maxItems": STEP_MAP_MAX, "items": {
+                        "type": "object", "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}},
+                        "required": ["title"]}},
+                    "cards": {"type": "array", "maxItems": CARD_GRID_MAX, "items": {
+                        "type": "object", "properties": {"icon": {"type": "string"}, "title": {"type": "string"},
+                                                         "text": {"type": "string"}},
+                        "required": ["title"]}},
                     "voiceover": {"type": "string"},
                 },
                 "required": ["template", "duration_s", "text", "voiceover"],
@@ -407,16 +618,21 @@ SYSTEM_PROMPT = """Ты сценарист коротких вертикальн
 Отвечай ТОЛЬКО одним JSON-объектом без пояснений и без markdown.
 Поля объекта: "title" (строка) и "scenes" (массив сцен, НЕ пустой).
 Поля сцены:
-- "template": одно из title, bullets, bar_chart, quote, cta, icon_text
+- "template": одно из title, bullets, bar_chart, quote, cta, icon_text, step_map, card_grid
 - "duration_s": число секунд от 2 до 8
 - "text": главный текст сцены, до 60 символов (обязательно)
 - "subtext": необязательная подпись, до 90 символов
 - "items": для bullets — 2–5 коротких пунктов; для bar_chart — строки «Подпись: число»
 - "icon": для icon_text — circle, square, triangle, star, ring или bolt
+- "steps": для step_map — 3–6 шагов по порядку: {"title": до 28 символов, "subtitle": до 50 символов, можно без него};
+  voiceover называет шаги в том же порядке (шаги появляются по ходу озвучки)
+- "cards": для card_grid — 2–6 карточек: {"icon": один эмодзи, "title": до 24 символов, "text": до 60 символов}
 - "voiceover": текст закадрового голоса для этой сцены (обязательно)
 Правила: первая сцена — title с хуком на первые 3 секунды: voiceover начинается сразу с главного (до 45 символов
 в первой фразе), без приветствий и «сегодня расскажу»; приём — вопрос, неожиданная цифра, запрет («Не делай…»)
 или интрига. Последняя сцена — cta. Пиши на русском, коротко и ёмко.
+step_map бери, когда есть порядок действий (инструкция, план, путь), card_grid — когда есть несколько
+равноправных вариантов, идей или инструментов; не больше одной такой сцены подряд.
 Не выдумывай точные статистические данные: в bar_chart используй условные или общеизвестные значения.
 Пример ответа:
 """ + json.dumps(EXAMPLE, ensure_ascii=False)

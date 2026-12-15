@@ -21,12 +21,14 @@ def make(tmp_path, replies=None):
     return app, TestClient(app), llm
 
 
-def test_scene_layouts_list_all_fifteen(tmp_path):
+def test_scene_layouts_list_all_seventeen(tmp_path):
     _app, c, _ = make(tmp_path)
     got = c.get("/api/templates").json()
-    assert [t["id"] for t in got] == list(ALL_TEMPLATES) and len(got) == 15
+    assert [t["id"] for t in got] == list(ALL_TEMPLATES) and len(got) == 17
     assert all(t["name"] and t["description"] for t in got)
-    assert sum(t["base"] for t in got) == 6
+    assert sum(t["base"] for t in got) == 8
+    names = {t["id"]: t["name"] for t in got}
+    assert names["step_map"] == "Карта шагов" and names["card_grid"] == "Сетка карточек"
     assert next(t for t in got if t["id"] == "stat")["name"] == "Статистика"
 
 
@@ -43,7 +45,7 @@ def test_scene_layout_preview_png_for_every_layout_and_cached(tmp_path):
 
 def test_gallery_public_has_description():
     pub = templates_lib.public()
-    assert len(pub) == 14 and all(g["description"] for g in pub)
+    assert len(pub) == 16 and all(g["description"] for g in pub)
     assert all(g["category"] in templates_lib.CATEGORIES for g in pub)
 
 

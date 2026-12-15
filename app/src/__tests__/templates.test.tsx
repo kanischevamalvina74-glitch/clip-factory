@@ -32,15 +32,15 @@ type Meta = { templates: { id: string; name: string; category: string; new: bool
 type Layout = { id: string; name: string };
 
 describe("Шаблоны", () => {
-  it("показывает 14 шаблонов роликов с превью ядра и 15 макетов сцен", async () => {
+  it("показывает 16 шаблонов роликов с превью ядра и 17 макетов сцен", async () => {
     const meta = fix<Meta>("GET /api/editor/meta");
     const layouts = fix<Layout[]>("GET /api/templates");
-    expect(meta.templates).toHaveLength(14);
-    expect(layouts).toHaveLength(15);
+    expect(meta.templates).toHaveLength(16);
+    expect(layouts).toHaveLength(17);
     open();
     expect(await screen.findByRole("heading", { name: "Шаблоны" })).toBeTruthy();
     const videos = await screen.findByRole("region", { name: "Шаблоны роликов" });
-    await waitFor(() => expect(within(videos).getAllByRole("article")).toHaveLength(14));
+    await waitFor(() => expect(within(videos).getAllByRole("article")).toHaveLength(16));
     const kinetic = within(videos).getByRole("article", { name: "Кинетические титры" });
     const img = within(kinetic).getByRole("img") as HTMLImageElement;
     expect(img.src).toContain("/api/edit-templates/kinetic/preview.png");
@@ -49,9 +49,15 @@ describe("Шаблоны", () => {
     expect(within(videos).getAllByText("NEW")).toHaveLength(fresh);
 
     const scenes = screen.getByRole("region", { name: "Макеты сцен" });
-    await waitFor(() => expect(within(scenes).getAllByRole("article")).toHaveLength(15));
+    await waitFor(() => expect(within(scenes).getAllByRole("article")).toHaveLength(17));
     const stat = within(scenes).getByRole("article", { name: "Статистика" });
     expect((within(stat).getByRole("img") as HTMLImageElement).src).toContain("/api/templates/stat/preview.png");
+    // новые макеты: ИИ выбирает их сам — без пометки «из шаблона»
+    for (const [name, id] of [["Карта шагов", "step_map"], ["Сетка карточек", "card_grid"]]) {
+      const card = within(scenes).getByRole("article", { name });
+      expect((within(card).getByRole("img") as HTMLImageElement).src).toContain(`/api/templates/${id}/preview.png`);
+      expect(within(card).queryByText("из шаблона")).toBeNull();
+    }
     expect(within(scenes).getByText(/ИИ выбирает макет сам, в монтаже его можно сменить/)).toBeTruthy();
     expect(errors).toEqual([]);
     expect(core.missing).toEqual([]);
@@ -61,13 +67,13 @@ describe("Шаблоны", () => {
     const meta = fix<Meta>("GET /api/editor/meta");
     open();
     const videos = await screen.findByRole("region", { name: "Шаблоны роликов" });
-    await waitFor(() => expect(within(videos).getAllByRole("article")).toHaveLength(14));
+    await waitFor(() => expect(within(videos).getAllByRole("article")).toHaveLength(16));
     const chips = within(videos).getByRole("group", { name: "Категории" });
     fireEvent.click(within(chips).getByRole("button", { name: meta.categories.compare }));
     const want = meta.templates.filter((g) => g.category === "compare").map((g) => g.name);
     expect(within(videos).getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual(want);
     fireEvent.click(within(chips).getByRole("button", { name: "Все" }));
-    expect(within(videos).getAllByRole("article")).toHaveLength(14);
+    expect(within(videos).getAllByRole("article")).toHaveLength(16);
   });
 
   it("создаёт ролик по шаблону и уводит в «Ролики»", async () => {

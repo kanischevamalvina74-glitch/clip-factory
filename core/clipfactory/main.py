@@ -24,7 +24,8 @@ from .llm import LLMClient, LLMError, list_ollama_models, make_client, test_conn
 from .product import PRODUCT
 from .render import FPS, preview_png, render_video
 from .edit import ProjectEdit
-from .script import Script, clean_text, generate_script, human_error, revise_script
+from .scenes_layouts import allow_image_dir
+from .script import IMAGE_EXTS, Script, clean_text, generate_script, human_error, revise_script
 from .hook import apply_hook, check_hook, check_script, suggest_hooks
 from . import accounts as acc
 from .blobs import is_ref as is_blob_ref
@@ -211,6 +212,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
     ensure_on_path(data, apply_pending_install=not worker_mode)
     (data / "renders").mkdir(parents=True, exist_ok=True)
     (data / "uploads").mkdir(parents=True, exist_ok=True)
+    allow_image_dir(data / "uploads")  # картинки карточек «Сетки карточек» читаются только отсюда
     settings = SettingsStore(data)
     store = Store(data / "clipfactory.sqlite3", recover=not worker_mode)
     voices = voices or VoiceManager(data)
@@ -613,6 +615,8 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
             f.unlink(missing_ok=True)
         for f in (data / "uploads").glob(f"rec_{pid}_*"):
             f.unlink(missing_ok=True)
+        for f in (data / "uploads" / "cards").glob(f"{pid}_*"):  # картинки карточек
+            f.unlink(missing_ok=True)
         try:
             recordings.delete(pid)
         except ValueError:
@@ -750,7 +754,7 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
 
     @app.get("/api/templates")
     def templates():
-        """Макеты сцен (все 15): базовые ИИ ставит сам, остальные — шаблоны роликов и монтаж."""
+        """Макеты сцен (все 17): базовые ИИ ставит сам, остальные — шаблоны роликов и монтаж."""
         return templates_lib.scene_layouts()
 
     scene_previews: dict[tuple, bytes] = {}
@@ -784,6 +788,24 @@ def create_app(data_dir: Optional[Path] = None, llm_factory: Optional[Callable[[
         await save_upload(file, dst, 10_000_000, "Логотип")
         settings.update({"brand": {"logo_path": str(dst)}})
         return settings.public()
+
+    @app.post("/api/projects/{pid}/card-image")
+    async def upload_card_image(pid: str, file: UploadFile = File(...)):
+        """Картинка для карточки «Сетки карточек». Возвращает путь — его редактор кладёт в cards[i].image."""
+        must(pid)
+        ext = Path(file.filename or "card.png").suffix.lower()
+        if ext not in IMAGE_EXTS:
+            raise HTTPException(400, "Картинка карточки: PNG, JPG или WEBP")
+        dst = data / "uploads" / "cards" / f"{pid}_{uuid.uuid4().hex[:16]}{ext}"
+        await save_upload(file, dst, 15_000_000, "Картинка")
+        try:
+            from PIL import Image
+            with Image.open(dst) as im:
+                im.verify()
+        except Exception:  # noqa: BLE001 — не картинка: удаляем и говорим по-человечески
+            dst.unlink(missing_ok=True)
+            raise HTTPException(400, "Файл не похож на картинку") from None
+        return {"path": str(dst)}
 
     @app.delete("/api/brand/logo")
     def delete_logo():

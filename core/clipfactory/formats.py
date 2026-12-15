@@ -21,8 +21,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from . import safezones
 from .edit import ProjectEdit, scene_roles, scene_speech, word_timeline
-from .render import (FADE_IN, FADE_OUT, WIPE, Ctx, _a, clamp, composite_layer, draw_lines, ease_back,
-                     ease_out, prog, rgb, template_layer)
+from .render import (FADE_IN, FADE_OUT, TEMPLATE_DRAW, WIPE, Ctx, _a, clamp, composite_layer, draw_lines,
+                     ease_back, ease_out, prog, rgb, template_layer)
+from .scenes_layouts import layout_scale
 from .scenes_extra import INK, YELLOW, draw_arrow, draw_window, step_lines
 from .script import Scene, Script
 from .textlayout import fit_text, get_font, wrap
@@ -65,6 +66,8 @@ def _text_case(w: str, case: str) -> str:
 
 
 PUNCH_S = 0.6
+# макеты, которые в «Туториале» рисуются целиком, а не окном терминала
+SELF_CONTAINED = ("step_map", "card_grid")
 
 
 def hook_punch(img: Image.Image, t: float) -> Image.Image:
@@ -334,6 +337,9 @@ class Composer:
 
     def _paste_fit(self, frame: Image.Image, ctx: Ctx, scene: Scene, index: int, t: float, ga: float,
                    box: tuple[int, int, int, int], max_scale: float = 1.0) -> None:
+        if scene.template in SELF_CONTAINED:
+            self._paste_native(frame, ctx, scene, t, ga, box)
+            return
         lay = self._scene_layer(ctx, scene, t, ga)
         sx0, sy0, sx1, sy1 = self._content_box(ctx, scene, index)
         bw, bh = box[2] - box[0], box[3] - box[1]
@@ -344,6 +350,17 @@ class Composer:
         x = box[0] + (bw - nw) // 2
         y = box[1] + (bh - nh) // 2
         _paste(frame, crop, x, y)
+
+    def _paste_native(self, frame: Image.Image, ctx: Ctx, scene: Scene, t: float, ga: float,
+                      box: tuple[int, int, int, int]) -> None:
+        """Макет, который сам раскладывается под форму области («Карта шагов», «Сетка карточек»), рисуется
+        прямо в размер области, а не уменьшенной копией кадра 9:16: текст остаётся крупным."""
+        bw, bh = max(2, box[2] - box[0]), max(2, box[3] - box[1])
+        sub = Ctx(brand=ctx.brand, scale=layout_scale(bw, bh), w=bw, h=bh, font_path=ctx.font_path,
+                  speech=ctx.speech)
+        lay = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+        TEMPLATE_DRAW[scene.template](ImageDraw.Draw(lay), sub, scene, t, ga)
+        _paste(frame, lay, box[0], box[1])
 
     # ---------- форматы ----------
     def _talking(self, frame, d, ctx, scene, index, t, dur, gt, ga):
@@ -513,6 +530,9 @@ class Composer:
         n = len(self.script.scenes)
         if scene.template in ("title", "cta") and (index == 0 or index == n - 1):
             self._paste_fit(frame, ctx, scene, index, t, ga, (0, ctx.u(140), ctx.w, int(ctx.h * 0.8)))
+        elif scene.template in SELF_CONTAINED:
+            # «Карта шагов» и «Сетка карточек» сами показывают шаги — вместо окна терминала рисуем макет
+            self._paste_fit(frame, ctx, scene, index, t, ga, (0, ctx.u(110), ctx.w, int(ctx.h * 0.76)))
         else:
             step = index if n > 2 else index + 1
             p = ease_out(prog(t, 0, 0.4))

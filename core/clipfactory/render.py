@@ -133,6 +133,9 @@ class Ctx:
     # устоявшиеся слои шаблонов сцен: ключ -> (обрезанный слой, левый верхний угол) или None (пустой)
     _layers: dict = field(default_factory=dict, repr=False)
     _layers_lock: Lock = field(default_factory=Lock, repr=False)
+    # озвучка сцен для синхронизации макетов («Карта шагов»): id(сцены) -> (начало голоса от начала сцены, с;
+    # длина голоса, с; время слов [(слово, начало, конец)] от начала голоса или None)
+    speech: dict = field(default_factory=dict, repr=False)
 
     def u(self, v: float) -> int:
         return int(round(v * self.scale))
@@ -393,6 +396,29 @@ except ImportError:
 
 TEMPLATE_DRAW.update(EXTRA_DRAW)
 DEFAULT_ANIM.update(EXTRA_ANIM)
+try:
+    from .scenes_layouts import LAYOUT_ANIM, LAYOUT_DRAW  # noqa: E402 — «Карта шагов», «Сетка карточек»
+except ImportError:
+    # тот же разрыв цикла, что и у scenes_extra: модуль импортировали первым, он зарегистрируется сам
+    if f"{__package__}.scenes_layouts" not in sys.modules:
+        raise
+    LAYOUT_ANIM, LAYOUT_DRAW = {}, {}
+
+TEMPLATE_DRAW.update(LAYOUT_DRAW)
+DEFAULT_ANIM.update(LAYOUT_ANIM)
+
+
+def bind_speech(ctx: Ctx, script: Script, durations: Sequence[float], spans: Sequence[tuple[int, float, float]],
+                timed: Optional[dict] = None) -> None:
+    """Кладёт в ctx.speech, когда в каждой сцене звучит голос: по нему «Карта шагов» показывает шаги."""
+    starts, st = [], 0.0
+    for d in durations:
+        starts.append(st)
+        st += d
+    ctx.speech.clear()
+    for i, a, dur in spans:
+        if 0 <= i < len(script.scenes):
+            ctx.speech[id(script.scenes[i])] = (a - starts[i], dur, (timed or {}).get(i))
 
 
 # ---------- кэш устоявшихся слоёв ----------
@@ -801,8 +827,17 @@ def render_video(script: Script, brand: BrandSettings, out: Path, *, tts=None, m
                 got = word_timer.scene(wav, split_words(scene_speech(script.scenes[i])), dur)
                 if got:
                     timed[i] = got
+        if word_timer is not None:
+            # «Карта шагов» показывает шаг по точному времени слова, даже когда субтитры выключены
+            from .edit import scene_speech, split_words
+            for i, (wav, dur) in clips.items():
+                if i not in timed and script.scenes[i].template == "step_map":
+                    got = word_timer.scene(wav, split_words(scene_speech(script.scenes[i])), dur)
+                    if got:
+                        timed[i] = got
         from .motion.layout import report as motion_layout  # «Моушн»: раскладка для слоя поверх ролика
         motion_layout(durations, spans, timed)
+        bind_speech(ctx, script, durations, spans, timed)
         if composer is not None:
             composer.bind(ctx, durations, voice, spans, fps, timed)
             if getattr(composer, "broll", None):
@@ -838,6 +873,7 @@ def composer_frame_png(composer, script: Script, brand: BrandSettings, t: float,
     ctx = Ctx(brand=brand, scale=scale, w=int(W * scale) // 2 * 2, h=int(H * scale) // 2 * 2)
     durations = durations or [s.duration_s for s in script.scenes]
     composer.bind(ctx, durations, [], spans or [], FPS)
+    bind_speech(ctx, script, durations, spans or [])
     total = sum(durations)
     t = max(0.0, min(total - 0.01, t))
     st, idx = 0.0, 0
