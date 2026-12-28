@@ -45,6 +45,9 @@ jobs:
 
       - name: Android SDK и NDK
         uses: android-actions/setup-android@v3
+        with:
+          # пакет «tools» убран из репозитория SDK, а по умолчанию экшен ставит именно его
+          packages: 'platform-tools'
 
       - name: Пакеты SDK
         run: |
